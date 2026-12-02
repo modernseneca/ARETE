@@ -1,6 +1,7 @@
 package org.arete.discipline;
 import android.animation.ValueAnimator;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.graphics.*;
 import android.graphics.drawable.*;
 import android.view.View;
@@ -10,45 +11,100 @@ final class Visuals {
     static int dp(Context c,float n) {
         return Math.round(n*c.getResources().getDisplayMetrics().density);
     }
+    interface ThemeHost {
+        DayTheme theme();
+    }
+
+    static DayTheme themeOf(Context context) {
+        while(context!=null) {
+            if(context instanceof ThemeHost host)return host.theme();
+            if(!(context instanceof ContextWrapper wrapper))break;
+            Context base=wrapper.getBaseContext();
+            if(base==context)break;
+            context=base;
+        }
+        return DayTheme.DAY;
+    }
+
     static GradientDrawable shape(Context c,int radius,int... colors) {
-        GradientDrawable g=colors.length>1?new GradientDrawable(GradientDrawable.Orientation.TL_BR,colors):new GradientDrawable();
-        if(colors.length==1)g.setColor(colors[0]);
-        g.setCornerRadius(dp(c,radius));
-        return g;
+        return gradient(c,radius,themeOf(c).surfaceColors(colors));
     }
+
+    private static GradientDrawable gradient(Context c,int radius,int[] colors) {
+        GradientDrawable drawable=colors.length>1?
+            new GradientDrawable(GradientDrawable.Orientation.TL_BR,colors):new GradientDrawable();
+        if(colors.length==1)drawable.setColor(colors[0]);
+        drawable.setCornerRadius(dp(c,radius));
+        return drawable;
+    }
+
     static GradientDrawable glass(Context c,int radius,int... colors) {
-        GradientDrawable g=shape(c,radius,colors);
-        g.setStroke(dp(c,1),0xeaffffff);
-        return g;
+        GradientDrawable drawable=shape(c,radius,colors);
+        drawable.setStroke(dp(c,1),themeOf(c).glassStroke);
+        return drawable;
     }
+
     static Drawable ripple(Context c,Drawable base,int radius) {
-        return new RippleDrawable(android.content.res.ColorStateList.valueOf(0x24426c7c),base,shape(c,radius,0xffffffff));
+        return new RippleDrawable(android.content.res.ColorStateList.valueOf(themeOf(c).ripple),
+            base,gradient(c,radius,new int[]{WHITE}));
     }
+
+    /** Soft, original gradient artwork. Its shaders only rebuild when bounds or phase change. */
     static final class Backdrop extends View {
-        final Paint p=new Paint(3);
-        Backdrop(Context c) {
-            super(c);
+        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.DITHER_FLAG);
+        private DayTheme theme;
+        private Shader sky,highLight,leftLight,lowLight;
+
+        Backdrop(Context context) {
+            this(context,themeOf(context));
+        }
+
+        Backdrop(Context context,DayTheme theme) {
+            super(context);
+            this.theme=theme;
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
-        @Override protected void onDraw(Canvas c) {
-            float w=getWidth(),h=getHeight();
-            if(w<=0||h<=0)return;
-            p.setShader(new LinearGradient(0,0,w,h,new int[] {
-                0xfff1f3ed,0xffe1eae8,0xfff0eeea,0xffe8eaf2
-            },new float[] {
-                0,.4f,.72f,1
-            },Shader.TileMode.CLAMP));
-            c.drawRect(0,0,w,h,p);
-            glow(c,w*.88f,h*.12f,w*.9f,0x80c7dadd);
-            glow(c,w*.05f,h*.78f,w*.8f,0x65d0cce7);
-            glow(c,w*.82f,h*.9f,w*.65f,0x56e9cdb4);
-            p.setShader(null);
+
+        void setTheme(DayTheme newTheme) {
+            if(theme==newTheme)return;
+            theme=newTheme;
+            updateShaders(getWidth(),getHeight());
+            invalidate();
         }
-        void glow(Canvas c,float x,float y,float r,int color) {
-            p.setShader(new RadialGradient(x,y,Math.max(1,r),new int[] {
-                color,color&0xffffff
-            },null,Shader.TileMode.CLAMP));
-            c.drawCircle(x,y,r,p);
+
+        @Override protected void onSizeChanged(int w,int h,int oldWidth,int oldHeight) {
+            super.onSizeChanged(w,h,oldWidth,oldHeight);
+            updateShaders(w,h);
+        }
+
+        private void updateShaders(float width,float height) {
+            if(width<=0||height<=0)return;
+            sky=new LinearGradient(0,0,width*.77f,height,new int[]{
+                theme.skyTop,theme.skyMiddle,theme.skyBase
+            },new float[]{0,.48f,1},Shader.TileMode.CLAMP);
+            highLight=glow(width*.83f,height*.07f,width*1.06f,theme.highGlow);
+            leftLight=glow(-width*.16f,height*.63f,width*1.27f,theme.sideGlow);
+            lowLight=glow(width*.91f,height*.92f,width*1.02f,theme.lowGlow);
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            if(sky==null)return;
+            drawLayer(canvas,sky);
+            drawLayer(canvas,highLight);
+            drawLayer(canvas,leftLight);
+            drawLayer(canvas,lowLight);
+            paint.setShader(null);
+        }
+
+        private void drawLayer(Canvas canvas,Shader shader) {
+            paint.setShader(shader);
+            canvas.drawRect(0,0,getWidth(),getHeight(),paint);
+        }
+
+        private static Shader glow(float x,float y,float radius,int color) {
+            return new RadialGradient(x,y,Math.max(1,radius),new int[]{
+                color,(color&0xffffff)|((color>>>24)/2<<24),color&0xffffff
+            },new float[]{0,.41f,1},Shader.TileMode.CLAMP);
         }
     }
     /** The orbit draws inside fixed bounds. Time and progress only change paint. */
@@ -62,6 +118,7 @@ final class Visuals {
         private final float[] cosine=new float[SAMPLES], sine=new float[SAMPLES];
         private final float[] detail=new float[2*SAMPLES];
         private final boolean motion;
+        private final DayTheme theme;
         private final float density;
         private final DashPathEffect dotted;
         private Shader atmosphere,orbFace,orbRim,progressTint;
@@ -71,7 +128,12 @@ final class Visuals {
         private ValueAnimator ambience,progressAnimation;
 
         Orbit(Context context,boolean reduced) {
+            this(context,reduced,themeOf(context));
+        }
+
+        Orbit(Context context,boolean reduced,DayTheme theme) {
             super(context);
+            this.theme=theme;
             motion=!reduced;
             density=context.getResources().getDisplayMetrics().density;
             dotted=new DashPathEffect(new float[]{density,5*density},0);
@@ -114,17 +176,19 @@ final class Visuals {
             y=height/2f;
             radius=Math.min(height*.272f,width*.29f);
             if(radius<=0)return;
+            int luminousEdge=theme.dark?0x9cc2cdfd:0xfcf5fcff;
+            int nebula=theme.highGlow&0x00ffffff;
             atmosphere=new RadialGradient(x,y,radius*1.79f,new int[]{
-                0x0bffffff,0x687ab0ce,0x7087b9d5,0x277fa6ce,0x00ffffff
-            },new float[]{0,.38f,.61f,.82f,1},Shader.TileMode.CLAMP);
+                nebula,nebula|0x30000000,nebula|0x64000000,nebula|0x26000000,nebula
+            },new float[]{0,.36f,.61f,.81f,1},Shader.TileMode.CLAMP);
             orbFace=new RadialGradient(x-radius*.37f,y-radius*.48f,radius*1.66f,new int[]{
-                0xffffffff,0xfff3fafb,0xffcee6ed,0xff93b6ca
+                theme.dark?0xff424c71:WHITE,theme.surface,theme.surfaceAlt,theme.dark?0xff151b2f:0xffb2c4d6
             },new float[]{0,.46f,.81f,1},Shader.TileMode.CLAMP);
             orbRim=new RadialGradient(x,y,radius,new int[]{
-                0x00ffffff,0x00ffffff,0x72ffffff,0xfcf5fcff
+                0x00ffffff,0x00ffffff,0x72ffffff,luminousEdge
             },new float[]{0,.77f,.94f,1},Shader.TileMode.CLAMP);
             progressTint=new LinearGradient(x-radius,y+radius,x+radius,y-radius,
-                0xff316c87,0xff5495a8,Shader.TileMode.CLAMP);
+                theme.accent,theme.dark?0xff8acdc5:0xff5495a8,Shader.TileMode.CLAMP);
             setTrack(progressRing,1.01f,1.01f);
             setTrack(innerTrack,1.28f,1.18f);
             setTrack(outerTrack,1.57f,1.40f);
@@ -242,10 +306,12 @@ final class Visuals {
         final String name;
         final int color;
         final int size;
-        final Paint p=new Paint(3);
+        final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private int drawableAlpha=255;
+
         Icon(Context c,String n,int col,int dp) {
             name=n;
-            color=col;
+            color=themeOf(c).foreground(col);
             size=Visuals.dp(c,dp);
             setBounds(0,0,size,size);
         }
@@ -255,11 +321,17 @@ final class Visuals {
         @Override public int getIntrinsicHeight() {
             return size;
         }
-        @Override public void setAlpha(int a) {
-            p.setAlpha(a);
+        @Override public void setAlpha(int alpha) {
+            if(drawableAlpha==alpha)return;
+            drawableAlpha=alpha;
+            invalidateSelf();
         }
-        @Override public void setColorFilter(ColorFilter f) {
-            p.setColorFilter(f);
+        @Override public int getAlpha() {
+            return drawableAlpha;
+        }
+        @Override public void setColorFilter(ColorFilter filter) {
+            p.setColorFilter(filter);
+            invalidateSelf();
         }
         @Override public int getOpacity() {
             return PixelFormat.TRANSLUCENT;
@@ -279,9 +351,11 @@ final class Visuals {
         @Override public void draw(Canvas c) {
             Rect b=getBounds();
             c.save();
-            c.translate(b.left,b.top);
-            c.scale(b.width()/24f,b.height()/24f);
+            float side=Math.min(b.width(),b.height());
+            c.translate(b.exactCenterX()-side/2,b.exactCenterY()-side/2);
+            c.scale(side/24f,side/24f);
             p.setColor(color);
+            p.setAlpha((color>>>24)*drawableAlpha/255);
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(1.55f);
             p.setStrokeJoin(Paint.Join.ROUND);
@@ -305,11 +379,27 @@ final class Visuals {
                 line(c,2,22,22,22);
                 for(int x=6;x<=18;x+=6)line(c,x,10,x,18);
                 break;
-                case "mind":circ(c,12,12,8);
-                line(c,12,5,12,19);
-                c.drawArc(new RectF(7,5,17,19),-90,180,false,p);
-                c.drawArc(new RectF(7,5,17,19),90,180,false,p);
-                line(c,5,12,19,12);
+                case "mind": {
+                    Path eye=new Path();
+                    eye.moveTo(2.5f,12);
+                    eye.cubicTo(5.5f,7.7f,8.4f,6.5f,12,6.5f);
+                    eye.cubicTo(15.6f,6.5f,18.5f,7.7f,21.5f,12);
+                    eye.cubicTo(18.5f,16.3f,15.6f,17.5f,12,17.5f);
+                    eye.cubicTo(8.4f,17.5f,5.5f,16.3f,2.5f,12);
+                    eye.close();
+                    c.drawPath(eye,p);
+                    circ(c,12,12,2.35f);
+                    break;
+                }
+                case "widgets":
+                    rect(c,3.5f,3.5f,10.2f,10.2f,1.75f);
+                    rect(c,13.8f,3.5f,20.5f,10.2f,1.75f);
+                    rect(c,3.5f,13.8f,10.2f,20.5f,1.75f);
+                    rect(c,13.8f,13.8f,20.5f,20.5f,1.75f);
+                    break;
+                case "up":line(c,6,15,12,9,18,15);
+                break;
+                case "down":line(c,6,9,12,15,18,9);
                 break;
                 case "plus":line(c,12,5,12,19);
                 line(c,5,12,19,12);
@@ -324,9 +414,18 @@ final class Visuals {
                 break;
                 case "activity":line(c,2,12,7,12,10,5,14,19,17,12,22,12);
                 break;
-                case "moon":c.drawArc(new RectF(4,4,20,20),35,280,false,p);
-                c.drawArc(new RectF(12,2,24,14),95,133,false,p);
-                break;
+                case "moon": {
+                    Path crescent=new Path();
+                    crescent.moveTo(13.6f,3.6f);
+                    crescent.cubicTo(10,6,9.7f,11.5f,12.9f,14.6f);
+                    crescent.cubicTo(14.9f,16.5f,17.6f,17,20.1f,16.1f);
+                    crescent.cubicTo(18.1f,19.9f,13.2f,21.7f,9.1f,19.6f);
+                    crescent.cubicTo(4.9f,17.7f,3.2f,12.7f,5.2f,8.5f);
+                    crescent.cubicTo(6.7f,5.5f,9.8f,3.5f,13.6f,3.6f);
+                    crescent.close();
+                    c.drawPath(crescent,p);
+                    break;
+                }
                 case "arrow":line(c,4,12,20,12,14,6);
                 line(c,20,12,14,18);
                 break;

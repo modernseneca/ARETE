@@ -244,6 +244,8 @@ final class Store {
         put(next,"reviewTime",DailyMath.validTime(src.optString("reviewTime"))?src.optString("reviewTime"):"");
         put(next,"reducedMotion",src.optBoolean("reducedMotion"));
         put(next,"batterySaver",src.optBoolean("batterySaver"));
+        TodayBoard layout=new TodayBoard(src.has("todayOrder")||src.has("todayHidden")?src:data);
+        layout.write(next);
         put(next,"books",get("books"));
         data=next;
         save();

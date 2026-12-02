@@ -1,6 +1,12 @@
 
 # Verification
 
+## ARETĒ 0.6.0
+
+The signed redesign installed over 0.5.2 in the Windows Android 15 emulator. The emulator's stored app state had the same checksum immediately before and after the upgrade. The app and instrumentation packages compiled, Android instrumentation passed, and the native UI smoke suite passed.
+
+Instrumentation covers the light and dark phases at the same UTC instant in different zones, daytime and evening boundaries, and backup restoration of widget visibility and order. The native UI suite also exercises habit progress, task creation, lesson completion and the dock destinations. Windows emulator checks exercised live palette and clock changes after changing the Android time zone, content moving under the dock, saved widget choices, philosopher-profile navigation and guide selection, and a 320 dp layout.
+
 ## ARETĒ 0.5.2
 
 The contrast and large-text patch compiled on Windows and installed over 0.5.1 using the same signing key. The saved app-state file on the emulator had the same checksum immediately before and after the in-place update. The installed APK matched the signed local build. Native instrumentation and the complete UI smoke suite passed again on Android 15. At 320 dp, the inactive dock icons and text were visually reviewed over the photograph.

@@ -22,16 +22,25 @@ The five supplied Pinterest screens are references, not assets to redistribute. 
 - Native system sans for controls; native serif for philosophical reflection, main headings and EPUB reading.
 - Original native vector iconography; no licensed typefaces or copied Pinterest imagery.
 
+## Local-time appearance
+
+The app reads the device clock and time zone. Morning starts at 05:00, daytime at 12:00, evening at 17:00 and night at 21:00. The device time zone controls all four boundaries. The morning and daytime palettes use pale mineral colors. Evening shifts to lavender and warm highlights. Night uses dark blue and lavender with light text. The clock is shown on Today, and Settings shows the active device time zone.
+
 ## Today and the navigation dock
 
-The 0.5.1 Today layout puts the luminous orb directly on the mineral backdrop. The four check-in pills sit at staggered positions around the ring. They retain native focus, click and accessibility states. The color and length of the ring show progress alongside the numeric count. The fixed stage is 258 dp on narrow phones or 286 dp at standard widths, with 36 dp added for large text. Drawing coordinates depend only on measured bounds. Checking in updates existing views.
+Today uses a set of individually styled native widgets. Focus and Rhythm sit side by side where width and text size allow. The daily reading pairs a source-labelled passage with the Cape Sounion photograph. The fixed check-in stage keeps its dimensions while habits are marked. The customization screen stores widget order and visibility on the device, and tracking backups preserve them.
 
-The floating dock is 66 dp tall. It samples the separate backdrop and scroll content into a reusable downsampled bitmap. Android 12 and later apply a native blur. Earlier versions use a softened sample. The blurred image is blended with a light glass surface so the icons and text retain contrast over darker content. Navigation has a 48 dp create button and 54 dp tab targets. The selected icon has a highlighted surface and a separate selected state for accessibility.
+The compact dock has a translucent tint, edge and directional sheen. Actual content scrolls behind it. The dock keeps no sampled image or screenshot of the page. Each destination has a centered vector icon, label and accessible selected state. The referenced interfaces informed the grouping, visual hierarchy and translucency. Their art and brands remain outside the app.
 
 On Today the ambient animation pauses when the orbit leaves the scroll viewport or when the app goes to the background. Reduced motion and battery saver also pause orbit and navigation animation. The OpenGL sculpture viewport is fixed at 260 dp and renders only when needed. The packaged Marcus scan uses its source Y-up orientation. User-imported scans retain the Z-up default and a manual axis control.
+
+## Guide profiles
+
+The full-page profiles use an artwork-led hero with the guide’s name, school and era above the biography, teachings, recommended reading and a practical reflection. Portraits are used when there is suitable verified artwork. The remaining profiles use original architecturally inspired artwork.
 
 ## Asset credits
 
 - Cape Sounion and the Temple of Poseidon, photograph by George E. Koronaios, 9 June 2018. Resized and cropped within the app. CC0 1.0. [Wikimedia Commons source](https://commons.wikimedia.org/wiki/File:Cape_Sounion_and_the_Temple_of_Poseidon_on_June_9,_2018.jpg)
+- Marcus Aurelius, Italian, late 16th century, bronze and brass. The Metropolitan Museum of Art, Gift of Ogden Mills, 1927, 27.36.10. Public Domain. The app renders a desaturated crop. [The Met collection](https://www.metmuseum.org/art/collection/search/195735)
 - Bust of Marcus Aurelius, Ra 61 b. Musée Saint-Raymond and IMA Solutions. CC0 1.0. [Wikimedia Commons source and scan](https://commons.wikimedia.org/wiki/File:MSR-Marc_Aur%C3%A8le-Ra61b.stl)
 - The source-text catalogue links to named editions, including public-domain editions from Project Gutenberg. External catalogue links require a browser connection. The app bundles its own practical exercises and clearly labels modern reflections.

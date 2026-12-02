@@ -1,83 +1,63 @@
 package org.arete.discipline;
+
 import android.content.Context;
-import android.graphics.*;
-import android.os.Build;
+import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.Shader;
 import android.view.View;
-/** A downsampled live sample of the underlying scroll content, clipped by the parent pill.
-* No recursive capture: only the independent background and scroll views are drawn. */
+
+/** A translucent glass surface composed directly over the live screen. */
 final class FrostedDock extends View {
-    private final View backdrop,content;
-    private Bitmap sample;
-    private Canvas sampleCanvas;
-    private final int[] dockLocation=new int[2],viewLocation=new int[2];
-    private final Rect destination=new Rect();
-    private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
-    private boolean queued;
-    FrostedDock(Context c,View backdrop,View content) {
-        super(c);
-        this.backdrop=backdrop;
-        this.content=content;
+    private static final float[] TINT_STOPS={0f,.52f,1f};
+    private final Paint surface=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint edge=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF bounds=new RectF();
+    private final float density;
+    private float radius;
+    private boolean night;
+
+    FrostedDock(Context context) {
+        super(context);
+        density=context.getResources().getDisplayMetrics().density;
+        edge.setStyle(Paint.Style.STROKE);
+        edge.setStrokeWidth(density);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        // The dock surface remains light even when the captured content is dark.
-        paint.setAlpha(112);
-        if(Build.VERSION.SDK_INT>=31)setRenderEffect(RenderEffect.createBlurEffect(Visuals.dp(c,11),Visuals.dp(c,11),Shader.TileMode.CLAMP));
     }
-    void refresh() {
-        if(queued)return;
-        queued=true;
-        postOnAnimation(()-> {
-            queued=false;capture();
-        });
-    }
-    @Override protected void onSizeChanged(int w,int h,int oldw,int oldh) {
-        super.onSizeChanged(w,h,oldw,oldh);
-        destination.set(0,0,w,h);
-        refresh();
-    }
-    @Override protected void onAttachedToWindow() {
-        super.onAttachedToWindow();
-        refresh();
-    }
-    private void capture() {
-        if(!isAttachedToWindow()||!isShown()||getWidth()<1||getHeight()<1)return;
-        int w=Math.max(1,getWidth()/5),h=Math.max(1,getHeight()/5);
-        try {
-            if(sample==null||sample.getWidth()!=w||sample.getHeight()!=h) {
-                sample=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
-                sampleCanvas=new Canvas(sample);
-            }
-            sample.eraseColor(Visuals.PAPER);
-            int state=sampleCanvas.save();
-            try {
-                sampleCanvas.scale(w/(float)getWidth(),h/(float)getHeight());
-                getLocationInWindow(dockLocation);
-                sampleView(backdrop);
-                sampleView(content);
-            } finally {
-                sampleCanvas.restoreToCount(state);
-            }
-        } catch(RuntimeException error) {
-            sample=null;
-            sampleCanvas=null;
-        }
+
+    void setNight(boolean night) {
+        if(this.night==night)return;
+        this.night=night;
+        updateGlass();
         invalidate();
     }
-    private void sampleView(View view) {
-        view.getLocationInWindow(viewLocation);
-        int state=sampleCanvas.save();
-        try {
-            sampleCanvas.translate(viewLocation[0]-dockLocation[0],viewLocation[1]-dockLocation[1]);
-            view.draw(sampleCanvas);
-        } finally {
-            sampleCanvas.restoreToCount(state);
-        }
+
+    @Override protected void onSizeChanged(int width,int height,int oldWidth,int oldHeight) {
+        super.onSizeChanged(width,height,oldWidth,oldHeight);
+        float inset=edge.getStrokeWidth()/2f;
+        bounds.set(inset,inset,width-inset,height-inset);
+        radius=Math.min(24*density,bounds.height()/2f);
+        updateGlass();
     }
+
+    private void updateGlass() {
+        if(bounds.isEmpty())return;
+        int[] tint=night
+            ?new int[]{0xcc263447,0xae172334,0xc718243a}
+            :new int[]{0xcaf8fcff,0xa9eaf3fa,0xc6f1f4fb};
+        int[] rim=night
+            ?new int[]{0x85d3e6fb,0x56acc4de,0x3785a0c4}
+            :new int[]{0xf0ffffff,0x96ffffff,0xa6b7c9de};
+        surface.setShader(new LinearGradient(bounds.left,bounds.top,bounds.right*.4f,bounds.bottom,
+            tint,TINT_STOPS,Shader.TileMode.CLAMP));
+        edge.setShader(new LinearGradient(bounds.left,bounds.top,bounds.right,bounds.bottom,
+            rim,TINT_STOPS,Shader.TileMode.CLAMP));
+    }
+
     @Override protected void onDraw(Canvas canvas) {
-        if(sample!=null)canvas.drawBitmap(sample,null,destination,paint);
-    }
-    @Override protected void onDetachedFromWindow() {
-        sample=null;
-        sampleCanvas=null;
-        super.onDetachedFromWindow();
+        if(bounds.isEmpty())return;
+        canvas.drawRoundRect(bounds,radius,radius,surface);
+        canvas.drawRoundRect(bounds,radius,radius,edge);
     }
 }

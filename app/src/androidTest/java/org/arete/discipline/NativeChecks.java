@@ -4,7 +4,9 @@ import android.os.Bundle;
 import org.json.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
@@ -26,6 +28,11 @@ public final class NativeChecks extends Instrumentation {
     @Override public void onStart() {
         Bundle results=new Bundle();
         try {
+            Instant sameInstant=Instant.parse("2026-12-03T02:00:00Z");
+            check(DayTheme.at(sameInstant.atZone(ZoneId.of("Africa/Dar_es_Salaam")))==DayTheme.MORNING,"morning from local zone");
+            check(DayTheme.at(sameInstant.atZone(ZoneId.of("UTC")))==DayTheme.NIGHT,"night at the same instant");
+            check(DayTheme.at(sameInstant.atZone(ZoneId.of("Asia/Tokyo")).plusHours(1))==DayTheme.DAY,"day starts at noon");
+            check(DayTheme.at(sameInstant.atZone(ZoneId.of("Asia/Tokyo")).plusHours(6))==DayTheme.EVENING,"evening begins at 17:00");
             Store store=new Store(getTargetContext());
             store.data=Store.fresh();
             store.save();
@@ -51,11 +58,20 @@ public final class NativeChecks extends Instrumentation {
             JSONObject backup=new JSONObject(again.data.toString());
             Store.put(backup,"philosopher","confucius");
             Store.put(backup,"batterySaver",true);
+            TodayBoard board=new TodayBoard(backup);
+            check(board.visible(TodayBoard.Tile.REFLECTION),"older layouts show reflection");
+            board.move(TodayBoard.Tile.RHYTHM,-1);
+            board.setVisible(TodayBoard.Tile.REFLECTION,false);
+            board.write(backup);
             Set<String> guides=new HashSet<>(Arrays.asList("marcus","confucius"));
             again.restore(backup,guides);
             Store restored=new Store(getTargetContext());
             check("confucius".equals(restored.data.optString("philosopher")),"expanded guide restored");
             check(restored.data.optBoolean("batterySaver"),"battery preference restored");
+            TodayBoard layout=new TodayBoard(restored.data);
+            check(layout.order.get(1)==TodayBoard.Tile.RHYTHM,"widget order restored");
+            check(!layout.visible(TodayBoard.Tile.REFLECTION),"widget visibility restored");
+            check(layout.order.size()==TodayBoard.Tile.values().length,"each widget appears once");
             Store.put(backup,"philosopher","unknown");
             again.restore(backup,guides);
             check("marcus".equals(again.data.optString("philosopher")),"unknown guide falls back");

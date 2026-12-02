@@ -1,12 +1,12 @@
-# ARETĒ — The Art of Living · 0.5.2
+# ARETĒ — The Art of Living · 0.6.0
 
 ARETĒ is a native, offline-first personal discipline and philosophy app for Android 8.0 and newer. It uses Android Views, Canvas, OpenGL ES and local storage. There are no accounts, ads, analytics or in-app network requests.
 
 ## The app
 
-- **Today** shows a daily greeting, habit check-ins and progress, daily wisdom, a focus timer, due and upcoming tasks, and shortcuts for goals, reading, reminders and evening reflection.
+- **Today** is a customizable board for habit check-ins, Focus, Rhythm, daily reflection, plans, commitments and tasks. Customize Today lets you hide, reorder or restore the default widgets. The greeting, clock and appearance follow the device time zone.
 - **Practice** supports custom daily habits, reminders, dated tasks, goals, check-in history and streaks. Trading habits track following a plan and other behaviour.
-- **Academy** includes 15 philosophical guides, nine lessons, a private EPUB bookshelf and a touch-controlled 3D sculpture studio. Guide reflections and direct quotations carry source labels. For thinkers whose works are lost, profiles identify the surviving testimony.
+- **Academy** includes full-page profiles for 15 philosophical guides, nine lessons, a private EPUB bookshelf and a touch-controlled 3D sculpture studio. Guide reflections and direct quotations carry source labels. For thinkers whose works are lost, profiles identify the surviving testimony.
 - **Mind** includes five guided reflection exercises and a private journal. The exercises are educational.
 - **Settings** includes reduced motion, battery saver, notification controls and local tracking backup and restore. Tracking and journals use app-private storage. Exported JSON contains personal information and should be kept private.
 

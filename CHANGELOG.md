@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0
+
+- Added automatic morning, daytime, evening and night palettes using the device clock and time zone.
+- Replaced the sampled navigation blur with a translucent dock that shows live content and centered the affected icons.
+- Made Today widgets individually visible and reorderable, with refreshed Focus, Rhythm and daily reflection layouts.
+- Added a dedicated philosopher profile view, source and practice actions, and a public-domain portrait for Marcus Aurelius.
+
 ## 0.5.2
 
 - Improved floating navigation contrast over photographs and darker content on narrow phones.
