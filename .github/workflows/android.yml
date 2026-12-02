@@ -12,8 +12,20 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: bash tools/check_host.sh
-      - uses: android-actions/setup-android@v3
-      - run: sdkmanager 'platforms;android-35' 'build-tools;34.0.0'
+      - name: Prepare Android SDK using runner tools
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          SDK_MANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDK_MANAGER" ]; then
+            SDK_MANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          fi
+          test -x "$SDK_MANAGER"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          echo "$(dirname "$SDK_MANAGER")" >> "$GITHUB_PATH"
+          "$SDK_MANAGER" --sdk_root="$SDK_ROOT" --install 'platforms;android-35' 'build-tools;34.0.0' 'platform-tools'
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
@@ -21,6 +33,12 @@ jobs:
         run: python3 tools/fetch_museum_scan.py || echo 'Museum scan unavailable; original portico remains available.'
       - name: Compile native application and instrumentation
         run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Upload compiled debug APK (device tests pending)
+        uses: actions/upload-artifact@v4
+        with:
+          name: arete-native-debug-compiled
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
       - name: Enable KVM for Android emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
