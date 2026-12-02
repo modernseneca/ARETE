@@ -16,17 +16,50 @@ def dump():
         time.sleep(.6)
     raise RuntimeError('Could not obtain a fresh Android UI hierarchy')
 
+def dismiss_launcher_dialog(snapshot):
+    nodes=list(snapshot.iter('node'))
+    if not any(n.get('package')=='android' and n.get('text')=="Pixel Launcher isn't responding" for n in nodes):
+        return
+    close=next((n for n in nodes if n.get('resource-id')=='android:id/aerr_close'),None)
+    if close is not None:
+        touch(close)
+        print('Closed the isolated emulator Pixel Launcher dialog',flush=True)
+
 def node(name, root=None):
-    for _ in range(1 if root is not None else 4):
+    for _ in range(1 if root is not None else 6):
         snapshot=root if root is not None else dump()
+        if root is None:
+            dismiss_launcher_dialog(snapshot)
         for n in snapshot.iter('node'):
             if n.get('text')==name or n.get('content-desc')==name:
                 return n
         time.sleep(.4)
     raise AssertionError(f'Native control not found: {name}')
 def bounds(n):return tuple(map(int,re.findall(r'\d+',n.get('bounds',''))))
+def touch(control):
+    x,y,x2,y2=bounds(control)
+    adb('shell','input','tap',str((x+x2)//2),str((y+y2)//2))
+    time.sleep(.65)
+
 def tap(name):
-    x,y,x2,y2=bounds(node(name));adb('shell','input','tap',str((x+x2)//2),str((y+y2)//2));time.sleep(.65)
+    touch(node(name))
+
+def task_title_field():
+    return next(n for n in dump().iter('node') if n.get('class')=='android.widget.EditText')
+
+def enter_task_title(title):
+    touch(task_title_field())
+    remaining=title
+    for _ in range(3):
+        adb('shell','input','text',remaining.replace(' ','%s'))
+        actual=task_title_field().get('text','')
+        if actual==title:
+            return
+        if not actual or not title.startswith(actual):
+            raise AssertionError(f'Unexpected title in task field: {actual!r}')
+        remaining=title[len(actual):]
+        adb('shell','input','keyevent','KEYCODE_MOVE_END')
+    raise AssertionError(f'Task field did not receive the full title: {title!r}')
 def screenshot(name):
     with (OUT/(name+'.png')).open('wb') as f:sp.run(['adb','exec-out','screencap','-p'],stdout=f,check=True)
 def require(name):node(name)
@@ -38,7 +71,15 @@ try:
     original=bounds(node('0 / 4'));tap('Read philosophy, incomplete');require('1 / 4');assert bounds(node('1 / 4'))==original,'Orb height/position changed after check-in';time.sleep(2);assert bounds(node('1 / 4'))==original,'Orb layout moved over time';screenshot('02-habit-checked')
     tap('Practice');require('Daily commitments');screenshot('03-practice');tap('Today');require('1 / 4')
     adb('shell','am','force-stop',PKG);launch();require('1 / 4')
-    tap('Create');tap('New task');r=dump();edit=next(n for n in r.iter('node') if n.get('class')=='android.widget.EditText');x,y,x2,y2=bounds(edit);adb('shell','input','tap',str((x+x2)//2),str((y+y2)//2));adb('shell','input','text','Review%schapter');time.sleep(.5);adb('shell','input','keyevent','4');time.sleep(.5);tap('Save');tap('Practice');tap('Tasks');require('Review chapter');screenshot('04-tasks')
+    tap('Create')
+    tap('New task')
+    enter_task_title('Review chapter')
+    adb('shell','input','keyevent','4')
+    tap('Save')
+    tap('Practice')
+    tap('Tasks')
+    require('Review chapter')
+    screenshot('04-tasks')
     tap('Academy');tap('Lessons');tap('The sphere of control');tap('Mark lesson complete');require('FOUNDATION · COMPLETE');screenshot('05-lessons')
     tap('Mind');require('A clearer mind.');screenshot('06-mind')
     print('Native UI smoke checks passed')
