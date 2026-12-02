@@ -80,7 +80,7 @@ final class Visuals {
             super.onWindowVisibilityChanged(v);
             update();
         }
-        @Override protected void onVisibilityAggregated(boolean visible) {
+        @Override public void onVisibilityAggregated(boolean visible) {
             super.onVisibilityAggregated(visible);
             if(visible)update();
             else stop();
