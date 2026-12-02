@@ -1,0 +1,17 @@
+PASS active habit
+PASS future habit excluded
+PASS archived habit excluded
+PASS progress calculation and empty denominator
+PASS streak not broken before today's check-in
+PASS streak stops at missed day
+PASS focus countdown rounding
+PASS date/time validation
+PASS EPUB relative URI
+PASS EPUB traversal/external path rejected
+PASS native STL geometry and buffer
+PASS original 3D portico geometry
+PASS truncated STL rejected
+PASS non-finite STL rejected
+14 host logic checks passed
+12 Java source files parsed successfully (syntax only; not Android type checking)
+XML, native-only structure and philosophy corpus checks passed

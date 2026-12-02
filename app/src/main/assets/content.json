@@ -1,0 +1,351 @@
+{
+  "philosophers": [
+    {
+      "id": "marcus",
+      "name": "Marcus Aurelius",
+      "school": "Stoicism",
+      "era": "121–180 CE",
+      "focus": "Duty · perspective · character",
+      "source": 2680,
+      "book": "Meditations",
+      "bio": "The Roman emperor’s private reflections return repeatedly to duty, reason, the brevity of life and how to act justly under pressure.",
+      "readings": [
+        {
+          "quote": "it is to go about a man’s work that I am stirred up.",
+          "ref": "Meditations, Book V, §1 · Meric Casaubon translation · Project Gutenberg #2680",
+          "practice": "Begin the task you have been postponing. Work for ten minutes before deciding whether to continue."
+        },
+        {
+          "text": "Meet the difficult person without becoming difficult yourself.",
+          "ref": "Meditations, Book I, §15",
+          "practice": "Before a difficult conversation, decide which qualities you want to embody."
+        },
+        {
+          "text": "Use today well; the length of your life is not yours to command.",
+          "ref": "Meditations, Book II",
+          "practice": "Choose one action you would be glad to have done at the end of today."
+        },
+        {
+          "text": "Treat the obstacle as material for practising your character.",
+          "ref": "Meditations, Book IV",
+          "practice": "Identify a setback and the virtue it gives you an opportunity to practise."
+        },
+        {
+          "text": "Make goodness an action rather than a subject of endless discussion.",
+          "ref": "Meditations, Book X",
+          "practice": "Do a useful thing for another person without expecting recognition."
+        }
+      ]
+    },
+    {
+      "id": "seneca",
+      "name": "Seneca",
+      "school": "Stoicism",
+      "era": "c. 4 BCE–65 CE",
+      "focus": "Time · anger · moderation",
+      "source": 56075,
+      "book": "Morals of a Happy Life",
+      "bio": "A Roman writer and statesman who examined anger, generosity, adversity and the use of time. His writings are often frank about the gap between ideals and conduct.",
+      "readings": [
+        {
+          "text": "Spend your attention as carefully as your money.",
+          "ref": "On the Shortness of Life, §§1–3",
+          "practice": "Remove one low-value commitment from today’s schedule."
+        },
+        {
+          "quote": "Reason deliberates before it judges; but anger passes sentence without deliberation.",
+          "ref": "Of Anger, ch. II · Roger L’Estrange’s English rendering (Gutenberg #56075)",
+          "practice": "Delay a reactive message; write a more deliberate response."
+        },
+        {
+          "text": "Practise sufficiency so that your happiness is less dependent on luxury.",
+          "ref": "Moral Letters, Letter 18",
+          "practice": "Choose a modest convenience you can comfortably do without today."
+        },
+        {
+          "text": "A favour is measured by the intention behind it, not only by its material value.",
+          "ref": "On Benefits, Book I",
+          "practice": "Offer help without treating it as a transaction."
+        },
+        {
+          "text": "Observe your conduct each evening without hiding from your mistakes.",
+          "ref": "On Anger, Book III, §36",
+          "practice": "Write one thing you did well and one thing to improve tomorrow."
+        }
+      ]
+    },
+    {
+      "id": "epictetus",
+      "name": "Epictetus",
+      "school": "Stoicism",
+      "era": "c. 50–135 CE",
+      "focus": "Agency · judgment · freedom",
+      "source": 10661,
+      "book": "Discourses and Encheiridion",
+      "bio": "Born enslaved, Epictetus later taught that moral freedom depends on our judgments and choices rather than on commanding external circumstances.",
+      "readings": [
+        {
+          "quote": "Of things some are in our power, and others are not.",
+          "ref": "Encheiridion §1 · George Long translation",
+          "practice": "Write what you can choose today and what you must accept or influence."
+        },
+        {
+          "text": "An impression is not yet a verdict; examine it before agreeing with it.",
+          "ref": "Encheiridion §1",
+          "practice": "Separate the facts of a situation from your first interpretation."
+        },
+        {
+          "text": "Remember the kind of person you intend to be before you act.",
+          "ref": "Encheiridion §33",
+          "practice": "Write a personal conduct rule before a stressful meeting."
+        },
+        {
+          "text": "Progress begins with your choices, not with your reputation as a philosopher.",
+          "ref": "Discourses, Book I",
+          "practice": "Practise one principle privately, without announcing it."
+        },
+        {
+          "text": "Prepare for ordinary setbacks without assuming disaster.",
+          "ref": "Encheiridion §4",
+          "practice": "Identify one foreseeable interruption and a reasonable response."
+        }
+      ]
+    },
+    {
+      "id": "aristotle",
+      "name": "Aristotle",
+      "school": "Virtue ethics",
+      "era": "384–322 BCE",
+      "focus": "Habituation · judgment · flourishing",
+      "source": 8438,
+      "book": "Nicomachean Ethics",
+      "bio": "Aristotle considered flourishing a life of excellent activity, sustained by good habits, practical judgment and relationships. His approach is not Stoicism.",
+      "readings": [
+        {
+          "quote": "the habits are produced from the acts of working like to them",
+          "ref": "Nicomachean Ethics, Book II, ch. 1 · D. P. Chase translation",
+          "practice": "Repeat a small action that expresses the kind of character you want."
+        },
+        {
+          "text": "Good judgment attends to the particulars of a situation.",
+          "ref": "Nicomachean Ethics, Book VI",
+          "practice": "Consider the context before applying a rigid rule."
+        },
+        {
+          "text": "Courage is not the absence of fear, nor is it reckless excess.",
+          "ref": "Nicomachean Ethics, Book III",
+          "practice": "Choose one measured act of courage."
+        },
+        {
+          "text": "A flourishing life includes friendship and shared activity.",
+          "ref": "Nicomachean Ethics, Books VIII–IX",
+          "practice": "Invest time in a meaningful friendship."
+        },
+        {
+          "text": "Virtue becomes reliable through repeated practice, not knowledge alone.",
+          "ref": "Nicomachean Ethics, Book II",
+          "practice": "Connect one lesson you read with a specific action."
+        }
+      ]
+    }
+  ],
+  "lessons": [
+    {
+      "id": "control",
+      "level": "Foundation",
+      "title": "The sphere of control",
+      "ref": "Epictetus, Encheiridion §1",
+      "body": "Distinguish what you can choose directly from outcomes you cannot guarantee. You may influence health, markets, relationships and reputation, but you cannot command them. The distinction is about moral agency, not giving up on external problems.",
+      "exercise": "List a worry. Separate your next action, matters you can influence, and matters outside your control."
+    },
+    {
+      "id": "virtues",
+      "level": "Foundation",
+      "title": "The four Stoic virtues",
+      "ref": "Stoic ethical tradition; Marcus Aurelius, Meditations",
+      "body": "Wisdom concerns judgment; justice concerns how we treat others; courage concerns meeting difficulty; temperance concerns the proper use of desires. The virtues work together, so discipline without fairness is not sufficient.",
+      "exercise": "Choose one virtue and express it in a concrete action today."
+    },
+    {
+      "id": "time",
+      "level": "Foundation",
+      "title": "Attention and finite time",
+      "ref": "Seneca, On the Shortness of Life",
+      "body": "Time is finite. Using it well does not require filling every minute with work. Rest, relationships and service can be worthwhile activities. Examine whether a task is aligned with your values instead of merely urgent.",
+      "exercise": "Protect one uninterrupted block for an important task, then take a deliberate rest."
+    },
+    {
+      "id": "impressions",
+      "level": "Intermediate",
+      "title": "Impressions and assent",
+      "ref": "Epictetus, Discourses and Encheiridion",
+      "body": "An impression may arise involuntarily. Assent is the process of accepting a judgment as true. Examine an impression against the evidence before acting on it. Emotions need not be suppressed; they can be acknowledged while choosing a considered response.",
+      "exercise": "Record an event, an initial interpretation, evidence for and against it, and your chosen action."
+    },
+    {
+      "id": "obstacles",
+      "level": "Intermediate",
+      "title": "Adversity as practice",
+      "ref": "Marcus Aurelius, Meditations, Book IV",
+      "body": "An obstacle can create an opportunity to exercise courage, patience or practical intelligence. That does not mean adversity is good or should be sought. Distinguish the harm itself from the constructive action available to you.",
+      "exercise": "Name a real difficulty and one reasonable action that expresses your values."
+    },
+    {
+      "id": "mean",
+      "level": "Intermediate",
+      "title": "The mean and practical judgment",
+      "ref": "Aristotle, Nicomachean Ethics, Books II and VI",
+      "body": "Virtuous action responds to circumstances. The mean is not a numerical average but an appropriate response between certain kinds of excess and deficiency. Some acts are wrong regardless of amount. Practical wisdom helps judge what is suitable.",
+      "exercise": "Find an area where you tend towards excess or avoidance. Identify a measured response."
+    },
+    {
+      "id": "preferred",
+      "level": "Advanced",
+      "title": "Preferred indifferents",
+      "ref": "Stoic ethical tradition",
+      "body": "Stoics distinguish moral good from things such as wealth and health, which may be reasonably preferred but do not by themselves make a person virtuous. The distinction does not justify ignoring health or responsibilities. It asks whether you pursue them honestly and prudently.",
+      "exercise": "Describe a financial goal and the ethical boundaries you will not cross to achieve it."
+    },
+    {
+      "id": "roles",
+      "level": "Advanced",
+      "title": "Roles, duties and justice",
+      "ref": "Epictetus, Discourses, Book II; Marcus Aurelius, Meditations",
+      "body": "Human beings live in relationships and communities. Your obligations arise partly from roles such as colleague, friend or citizen. Duties can conflict; reflection must account for competing interests, practical limits and justice, not simply personal efficiency.",
+      "exercise": "Identify two competing duties. Consider who is affected and what a fair decision would look like."
+    },
+    {
+      "id": "compare",
+      "level": "Advanced",
+      "title": "Stoicism and Aristotelian flourishing",
+      "ref": "Epictetus, Encheiridion; Aristotle, Nicomachean Ethics, Book I",
+      "body": "Stoicism treats virtue as sufficient for a good life; Aristotle treats excellent activity as central but also recognises a role for external goods. Both value cultivated character, though they disagree about how circumstances affect flourishing. Compare their arguments instead of merging them into a single doctrine.",
+      "exercise": "Consider a person who acts virtuously under severe hardship. Compare the two accounts of that person’s flourishing."
+    }
+  ],
+  "tools": [
+    {
+      "id": "control",
+      "title": "Control audit",
+      "desc": "Separate agency from uncertainty.",
+      "fields": [
+        [
+          "Event",
+          "What is troubling you?"
+        ],
+        [
+          "Control",
+          "What can you choose directly?"
+        ],
+        [
+          "Influence",
+          "What can you influence but not guarantee?"
+        ],
+        [
+          "Action",
+          "What is the next reasonable action?"
+        ]
+      ]
+    },
+    {
+      "id": "reframe",
+      "title": "Thought examination",
+      "desc": "Question unhelpful assumptions without dismissing emotions.",
+      "fields": [
+        [
+          "Situation",
+          "What happened? Facts only."
+        ],
+        [
+          "Feeling",
+          "What did you feel?"
+        ],
+        [
+          "Thought",
+          "What was your automatic interpretation?"
+        ],
+        [
+          "Evidence",
+          "What supports it? What challenges it?"
+        ],
+        [
+          "Alternative",
+          "What is a more balanced interpretation?"
+        ],
+        [
+          "Action",
+          "What can you do now?"
+        ]
+      ]
+    },
+    {
+      "id": "trade",
+      "title": "Trading discipline review",
+      "desc": "Evaluate process, not profit or loss.",
+      "fields": [
+        [
+          "Plan",
+          "What was the plan and its risk limit?"
+        ],
+        [
+          "Execution",
+          "Did you follow your rules?"
+        ],
+        [
+          "Pressure",
+          "Did fear, urgency or overconfidence affect you?"
+        ],
+        [
+          "Next",
+          "What will you change in your process?"
+        ]
+      ]
+    },
+    {
+      "id": "evening",
+      "title": "Evening examination",
+      "desc": "Review conduct without self-condemnation.",
+      "fields": [
+        [
+          "Good",
+          "What did you do well?"
+        ],
+        [
+          "Improve",
+          "What could have been done better?"
+        ],
+        [
+          "Learn",
+          "What did you learn?"
+        ],
+        [
+          "Tomorrow",
+          "What is one commitment for tomorrow?"
+        ]
+      ]
+    },
+    {
+      "id": "urge",
+      "title": "Impulse interruption",
+      "desc": "Create distance between urge and action.",
+      "fields": [
+        [
+          "Trigger",
+          "What triggered the urge?"
+        ],
+        [
+          "Urge",
+          "What do you want to do?"
+        ],
+        [
+          "Cost",
+          "What are the likely consequences?"
+        ],
+        [
+          "Choice",
+          "What alternative action supports your values?"
+        ]
+      ]
+    }
+  ]
+}

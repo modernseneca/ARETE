@@ -1,0 +1,1309 @@
+package org.arete.discipline;
+import android.Manifest;
+import android.app.*;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.*;
+import android.provider.Settings;
+import android.text.InputType;
+import android.view.*;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.*;
+import org.json.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.time.*;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import static org.arete.discipline.Visuals.*;
+import static org.arete.discipline.Store.*;
+/** Native Views throughout: no WebView, browser canvas, JavaScript or remote services. */
+public final class MainActivity extends Activity {
+    private static final int IMPORT_EPUB=101, NOTIFY=102, EXPORT=103, RESTORE=104, IMPORT_STL=105;
+    private static final int MATCH=-1, WRAP=-2;
+    private static final Typeface SANS=Typeface.create("sans-serif",Typeface.NORMAL), MEDIUM=Typeface.create("sans-serif-medium",Typeface.NORMAL), SERIF=Typeface.create("serif",Typeface.NORMAL);
+    private Store store;
+    private JSONObject corpus;
+    private FrameLayout root;
+    private ScrollView scroll;
+    private LinearLayout page,dock;
+    private FrameLayout dockShell;
+    private FrostedDock frosted;
+    private TextView timerLabel;
+    private Visuals.Orbit orbit;
+    private final ArrayList<Runnable> checkBindings=new ArrayList<>();
+    private String screen="Today", practiceTab="Habits", academyTab="Wisdom", day=Store.today();
+    private JSONObject lesson,readerMeta,readerBook;
+    private SculptureView sculpture;
+    private boolean running;
+    private final Handler handler=new Handler(Looper.getMainLooper());
+    private final ExecutorService io=Executors.newSingleThreadExecutor();
+    private final Runnable ticker=new Runnable() {
+        public void run() {
+            if(!running)return;
+            boolean finished=store.finishFocus(System.currentTimeMillis());
+            if(finished) {
+                toast("Focus session completed");
+                render(false,true);
+            }
+            updateTimer();
+            if(!day.equals(today())) {
+                day=today();
+                render(false,false);
+                store.sync();
+            }
+            handler.postDelayed(this,1000);
+        }
+    };
+    @Override public void onCreate(Bundle b) {
+        super.onCreate(b);
+        store=new Store(this);
+        try(InputStream in=getAssets().open("content.json")) {
+            corpus=new JSONObject(new String(EpubBook.read(in,500000),StandardCharsets.UTF_8));
+        }
+        catch(Exception e) {
+            corpus=obj("philosophers",new JSONArray(),"lessons",new JSONArray(),"tools",new JSONArray());
+        }
+        ReminderScheduler.ensureChannel(this);
+        store.finishFocus(System.currentTimeMillis());
+        store.sync();
+        root=new FrameLayout(this);
+        root.setClipChildren(false);
+        root.setBackgroundColor(PAPER);
+        setContentView(root);
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        if(Build.VERSION.SDK_INT>=29) {
+            getWindow().setNavigationBarContrastEnforced(false);
+            getWindow().setStatusBarContrastEnforced(false);
+        }
+        if(Build.VERSION.SDK_INT>=30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            root.setOnApplyWindowInsetsListener((v,i)-> {
+                android.graphics.Insets bars=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());android.graphics.Insets ime=i.getInsets(WindowInsets.Type.ime());v.setPadding(bars.left,bars.top,bars.right,Math.max(bars.bottom,ime.bottom));return WindowInsets.CONSUMED;
+            });
+            root.requestApplyInsets();
+        }
+        else {
+            getWindow().setStatusBarColor(PAPER);
+            getWindow().setNavigationBarColor(PAPER);
+        }
+        Visuals.Backdrop backdrop=new Visuals.Backdrop(this);
+        root.addView(backdrop,new FrameLayout.LayoutParams(MATCH,MATCH));
+        scroll=new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.setClipToPadding(false);
+        scroll.setVerticalScrollBarEnabled(false);
+        root.addView(scroll,new FrameLayout.LayoutParams(MATCH,MATCH));
+        dock=new LinearLayout(this);
+        dock.setOrientation(LinearLayout.HORIZONTAL);
+        dock.setGravity(Gravity.CENTER_VERTICAL);
+        dock.setPadding(d(7),d(6),d(7),d(6));
+        dock.setClipChildren(false);
+        dock.setBackground(glass(this,36,0x94ffffff,0x78dce6e8));
+        dockShell=new FrameLayout(this);
+        dockShell.setBackground(glass(this,36,0x94ffffff,0x78dce6e8));
+        dockShell.setClipToOutline(true);
+        dockShell.setElevation(d(14));
+        frosted=new FrostedDock(this,backdrop,scroll);
+        dockShell.addView(frosted,new FrameLayout.LayoutParams(MATCH,MATCH));
+        dockShell.addView(dock,new FrameLayout.LayoutParams(MATCH,MATCH));
+        scroll.setOnScrollChangeListener((v,x,y,ox,oy)-> {
+            if(dockShell.isShown())frosted.refresh();
+        });
+        FrameLayout.LayoutParams dl=new FrameLayout.LayoutParams(d(Math.min(490,Math.max(280,widthDp()-24))),d(76),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+        dl.bottomMargin=d(12);
+        root.addView(dockShell,dl);
+        render(false,false);
+    }
+    @Override protected void onStart() {
+        super.onStart();
+        running=true;
+        if(sculpture!=null)sculpture.onResume();
+        handler.removeCallbacks(ticker);
+        handler.post(ticker);
+    }
+    @Override protected void onStop() {
+        running=false;
+        if(sculpture!=null)sculpture.onPause();
+        handler.removeCallbacks(ticker);
+        super.onStop();
+    }
+    @Override protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
+        io.shutdownNow();
+        super.onDestroy();
+    }
+    @Override public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        ViewGroup.LayoutParams lp=dockShell.getLayoutParams();
+        lp.width=d(Math.min(490,Math.max(280,widthDp()-24)));
+        dockShell.setLayoutParams(lp);
+        render(false,true);
+    }
+    @Override public void onBackPressed() {
+        switch(screen) {
+            case "Reader":case "Lesson":case "Studio":screen="Academy";
+            break;
+            case "Settings":screen="Today";
+            break;
+            case "Today":super.onBackPressed();
+            return;
+            default:screen="Today";
+        }
+        render(false,false);
+    }
+    private int d(float n) {
+        return Visuals.dp(this,n);
+    }
+    private int widthDp() {
+        return getResources().getConfiguration().screenWidthDp;
+    }
+    private boolean reduced() {
+        return store.data.optBoolean("reducedMotion")||!android.animation.ValueAnimator.areAnimatorsEnabled();
+    }
+    private LinearLayout col() {
+        LinearLayout l=new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setClipChildren(false);
+        return l;
+    }
+    private LinearLayout row() {
+        LinearLayout l=new LinearLayout(this);
+        l.setOrientation(LinearLayout.HORIZONTAL);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        l.setClipChildren(false);
+        return l;
+    }
+    private TextView text(String s,float sp,int color,Typeface type) {
+        TextView t=new TextView(this);
+        t.setText(s);
+        t.setTextSize(sp);
+        t.setTextColor(color);
+        t.setTypeface(type);
+        t.setIncludeFontPadding(false);
+        t.setLineSpacing(d(2),1.04f);
+        return t;
+    }
+    private TextView label(String s) {
+        TextView t=text(s.toUpperCase(Locale.ROOT),11,AEGEAN,MEDIUM);
+        t.setLetterSpacing(.13f);
+        return t;
+    }
+    private TextView small(String s) {
+        return text(s,13,MUTED,SANS);
+    }
+    private TextView title(String s) {
+        return text(s,24,INK,MEDIUM);
+    }
+    private void add(LinearLayout parent,View view,int top) {
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(MATCH,WRAP);
+        p.topMargin=d(top);
+        parent.addView(view,p);
+    }
+    private void weighted(LinearLayout parent,View v,float weight,int height,int margin) {
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,height<0?height:d(height),weight);
+        p.leftMargin=d(margin);
+        parent.addView(v,p);
+    }
+    private void spacer(LinearLayout p,int h) {
+        View v=new View(this);
+        p.addView(v,new LinearLayout.LayoutParams(1,d(h)));
+    }
+    private void pad(View v,int x,int y) {
+        v.setPadding(d(x),d(y),d(x),d(y));
+    }
+    private LinearLayout card(int radius,int... colors) {
+        LinearLayout v=col();
+        v.setBackground(glass(this,radius,colors));
+        pad(v,17,17);
+        return v;
+    }
+    private void tap(View v,Runnable r) {
+        v.setClickable(true);
+        v.setFocusable(true);
+        v.setOnClickListener(x-> {
+            x.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);r.run();
+        });
+    }
+    private TextView button(String label,String icon,boolean primary,Runnable r) {
+        TextView t=text(label,14,primary?WHITE:INK,MEDIUM);
+        t.setGravity(Gravity.CENTER);
+        t.setMinHeight(d(46));
+        t.setPadding(d(12),d(10),d(12),d(10));
+        t.setBackground(ripple(this,primary?shape(this,26,0xff355c6d,0xff477f8c):glass(this,26,0xcfffffff,0xa4e5edeb),26));
+        if(!icon.isEmpty()) {
+            t.setCompoundDrawablesRelativeWithIntrinsicBounds(new Icon(this,icon,primary?WHITE:AEGEAN,18),null,null,null);
+            t.setCompoundDrawablePadding(d(7));
+        }
+        tap(t,r);
+        return t;
+    }
+    private ImageView iconButton(String icon,String desc,Runnable r) {
+        ImageView v=new ImageView(this);
+        v.setImageDrawable(new Icon(this,icon,INK,22));
+        v.setScaleType(ImageView.ScaleType.CENTER);
+        v.setBackground(ripple(this,glass(this,28,0xe9ffffff,0xbee1e9e9),28));
+        v.setContentDescription(desc);
+        tap(v,r);
+        return v;
+    }
+    private void section(String name,String action,Runnable click) {
+        LinearLayout bar=row();
+        weighted(bar,title(name),1,WRAP,0);
+        if(action!=null) {
+            TextView b=text(action,13,AEGEAN,MEDIUM);
+            b.setMinHeight(d(44));
+            b.setGravity(Gravity.CENTER_VERTICAL);
+            pad(b,8,0);
+            tap(b,click);
+            bar.addView(b,new LinearLayout.LayoutParams(WRAP,WRAP));
+        }
+        add(page,bar,21);
+    }
+    private void top(String eyebrow,String headline,String subtitle) {
+        LinearLayout head=row();
+        LinearLayout words=col();
+        add(words,label(eyebrow),0);
+        TextView h=text(headline,36,INK,SERIF);
+        h.setLetterSpacing(-.035f);
+        add(words,h,8);
+        weighted(head,words,1,WRAP,0);
+        ImageView settings=iconButton("settings","Settings",()->navigate("Settings"));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(d(48),d(48));
+        p.leftMargin=d(8);
+        head.addView(settings,p);
+        add(page,head,4);
+        if(!subtitle.isEmpty())add(page,small(subtitle),8);
+    }
+    private void navigate(String destination) {
+        screen=destination;
+        render(true,false);
+    }
+    private void render(boolean animation,boolean preserve) {
+        if(root==null)return;
+        int old=preserve?scroll.getScrollY():0;
+        timerLabel=null;
+        orbit=null;
+        sculpture=null;
+        checkBindings.clear();
+        scroll.removeAllViews();
+        FrameLayout wrapper=new FrameLayout(this);
+        page=col();
+        page.setPadding(d(20),d(16),d(20),d(118));
+        int max=widthDp()>650?d(650):MATCH;
+        wrapper.addView(page,new FrameLayout.LayoutParams(max,WRAP,Gravity.TOP|Gravity.CENTER_HORIZONTAL));
+        scroll.addView(wrapper,new ScrollView.LayoutParams(MATCH,WRAP));
+        boolean main=Arrays.asList("Today","Practice","Academy","Mind").contains(screen);
+        dockShell.setVisibility(main?View.VISIBLE:View.GONE);
+        page.setPadding(d(20),d(16),d(20),d(main?114:32));
+        if(main)buildDock();
+        switch(screen) {
+            case "Today":todayPage();
+            break;
+            case "Practice":practicePage();
+            break;
+            case "Academy":academyPage();
+            break;
+            case "Mind":mindPage();
+            break;
+            case "Settings":settingsPage();
+            break;
+            case "Lesson":lessonPage();
+            break;
+            case "Reader":readerPage();
+            break;
+            case "Studio":studioPage();
+            break;
+            default:screen="Today";
+            todayPage();
+        }
+        scroll.post(()-> {
+            scroll.scrollTo(0,old);if(dockShell.isShown())frosted.refresh();
+        });
+        if(animation&&!reduced()) {
+            page.setAlpha(.72f);
+            page.setTranslationY(d(7));
+            page.animate().alpha(1).translationY(0).setDuration(180).start();
+        }
+        updateTimer();
+    }
+    private void buildDock() {
+        dock.removeAllViews();
+        String[] names= {
+            "Today","Practice","Create","Academy","Mind"
+        };
+        String[] icons= {
+            "home","practice","plus","academy","mind"
+        };
+        for(int i=0;i<names.length;i++) {
+            String name=names[i];
+            if(i==2) {
+                FrameLayout frame=new FrameLayout(this);
+                ImageView plus=new ImageView(this);
+                plus.setImageDrawable(new Icon(this,"plus",WHITE,25));
+                plus.setScaleType(ImageView.ScaleType.CENTER);
+                plus.setContentDescription("Create");
+                plus.setBackground(ripple(this,shape(this,32,0xff294d60,0xff76a7ac),32));
+                plus.setElevation(d(6));
+                frame.addView(plus,new FrameLayout.LayoutParams(d(52),d(52),Gravity.CENTER));
+                tap(plus,this::createSheet);
+                weighted(dock,frame,1.10f,64,0);
+                continue;
+            }
+            boolean active=screen.equals(name);
+            LinearLayout nav=col();
+            nav.setGravity(Gravity.CENTER);
+            nav.setContentDescription(name);
+            nav.setBackground(ripple(this,active?glass(this,26,0xd3ffffff,0xb9bad5d9):shape(this,26,0x00ffffff),26));
+            ImageView img=new ImageView(this);
+            img.setImageDrawable(new Icon(this,icons[i],active?INK:MUTED,22));
+            img.setScaleType(ImageView.ScaleType.CENTER);
+            nav.addView(img,new LinearLayout.LayoutParams(d(30),d(29)));
+            TextView t=text(name,10,active?INK:MUTED,active?MEDIUM:SANS);
+            t.setGravity(Gravity.CENTER);
+            nav.addView(t,new LinearLayout.LayoutParams(MATCH,WRAP));
+            nav.setSelected(active);
+            tap(nav,()->navigate(name));
+            weighted(dock,nav,1,64,0);
+        }
+    }
+    private JSONObject philosopher() {
+        for(JSONObject p:items(array(corpus,"philosophers")))if(p.optString("id").equals(store.data.optString("philosopher")))return p;
+        return array(corpus,"philosophers").optJSONObject(0)==null?obj("name","The Stoa","readings",new JSONArray()):array(corpus,"philosophers").optJSONObject(0);
+    }
+    private JSONObject dailyReading(JSONObject p) {
+        JSONArray a=array(p,"readings");
+        return a.length()==0?obj("text","Choose a considered action.","practice","Reflect on your next action.","ref","Original reflection"):a.optJSONObject(Math.floorMod((int)LocalDate.now().toEpochDay(),a.length()));
+    }
+    private String dateLabel() {
+        return LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, dd MMM",Locale.ENGLISH));
+    }
+    private void todayPage() {
+        top("ARETĒ   /   "+dateLabel(),"The day is yours.","A little better, one deliberate action at a time.");
+        LinearLayout orbitCard=card(34,0xd8ffffff,0xbcdce9ea,0xbfe2e1ee);
+        pad(orbitCard,12,14);
+        LinearLayout header=row();
+        weighted(header,label("YOUR DAILY ORBIT"),1,WRAP,0);
+        TextView date=small("ἀρετή");
+        date.setTypeface(SERIF);
+        header.addView(date);
+        pad(header,5,0);
+        add(orbitCard,header,0);
+        FrameLayout stage=new FrameLayout(this);
+        stage.setClipChildren(false);
+        stage.setBackground(shape(this,28,0x00ffffff));
+        orbit=new Visuals.Orbit(this,reduced());
+        stage.addView(orbit,new FrameLayout.LayoutParams(MATCH,MATCH));
+        LinearLayout center=col();
+        center.setGravity(Gravity.CENTER);
+        TextView count=text("",38,INK,SERIF);
+        count.setGravity(Gravity.CENTER);
+        TextView cap=text("commitments",11,AEGEAN,MEDIUM);
+        cap.setGravity(Gravity.CENTER);
+        TextView percent=text("",11,MUTED,SANS);
+        percent.setGravity(Gravity.CENTER);
+        center.addView(count);
+        center.addView(cap);
+        center.addView(percent);
+        stage.addView(center,new FrameLayout.LayoutParams(d(140),d(112),Gravity.CENTER));
+        checkBindings.add(()-> {
+            int[] s=store.stats(LocalDate.now());count.setText(s[0]+" / "+s[1]);int p=DailyMath.percent(s[0],s[1]);percent.setText(p+"% complete");if(orbit!=null)orbit.progress(p);
+        });
+        ArrayList<JSONObject> habits=store.active(LocalDate.now());
+        String[] shortNames= {
+            "Read","Finance","Move","Reflect"
+        };
+        for(int i=0;i<Math.min(4,habits.size());i++) {
+            JSONObject h=habits.get(i);
+            String id=h.optString("id");
+            TextView chip=text(id.equals("reading")?shortNames[0]:id.equals("finance")?shortNames[1]:id.equals("exercise")?shortNames[2]:id.equals("reflection")?shortNames[3]:h.optString("name"),12,INK,MEDIUM);
+            chip.setSingleLine(true);
+            chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            chip.setGravity(Gravity.CENTER);
+            chip.setPadding(d(9),d(5),d(9),d(5));
+            int w=Math.min(132,Math.max(95,(widthDp()-72)/2-8));
+            FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(d(w),d(44),(i<2?Gravity.TOP:Gravity.BOTTOM)|(i%2==0?Gravity.LEFT:Gravity.RIGHT));
+            bp.topMargin=d(19);
+            bp.bottomMargin=d(19);
+            bp.leftMargin=d(2);
+            bp.rightMargin=d(2);
+            stage.addView(chip,bp);
+            checkBindings.add(()-> {
+                boolean done=store.done(id,today());chip.setBackground(ripple(this,done?glass(this,25,0xe5cce7df,0xd2aed0ca):glass(this,25,0xebffffff,0xbadbe7e7),25));chip.setCompoundDrawablesRelativeWithIntrinsicBounds(new Icon(this,done?"check":h.optString("icon","check"),done?SUCCESS:AEGEAN,16),null,null,null);chip.setCompoundDrawablePadding(d(5));chip.setContentDescription(h.optString("name")+(done?", completed":", incomplete"));
+            });
+            tap(chip,()->toggleToday(id));
+        }
+        orbitCard.addView(stage,new LinearLayout.LayoutParams(MATCH,d(widthDp()<360?251:283)));
+        TextView prompt=small(habits.isEmpty()?"Create a commitment to begin your practice.":"Tap a bubble to check in. Keep showing up.");
+        prompt.setGravity(Gravity.CENTER);
+        add(orbitCard,prompt,1);
+        add(page,orbitCard,19);
+        // Compact, overlapping gallery-style reflection card, not a stretched full-screen canvas.
+        JSONObject p=philosopher(),r=dailyReading(p);
+        LinearLayout reflection=card(30,0xe7f7f6ee,0xc6d6e6e4);
+        LinearLayout quoteTop=row();
+        weighted(quoteTop,label(r.has("quote")?"DAILY QUOTATION":"DAILY REFLECTION"),1,WRAP,0);
+        TextView phi=text("✦",18,AEGEAN,SANS);
+        quoteTop.addView(phi);
+        add(reflection,quoteTop,0);
+        add(reflection,sceneStrip(),9);
+        TextView quote=text(r.has("quote")?"“"+r.optString("quote")+"”":r.optString("text"),24,INK,SERIF);
+        add(reflection,quote,10);
+        add(reflection,small(p.optString("name")+"  ·  "+(r.has("quote")?r.optString("ref"):"Modern reflection inspired by "+r.optString("ref"))),9);
+        TextView more=button("Explore wisdom","arrow",false,()-> {
+            academyTab="Wisdom";navigate("Academy");
+        });
+        add(reflection,more,12);
+        add(page,reflection,12);
+        LinearLayout bento=row();
+        bento.setGravity(Gravity.TOP);
+        LinearLayout focus=card(28,0xe8dce7e5,0xd7e6e8f1);
+        add(focus,label("FOCUS"),0);
+        timerLabel=text("25:00",32,INK,SERIF);
+        add(focus,timerLabel,13);
+        add(focus,small("A protected moment"),5);
+        add(focus,button("Focus","play",true,this::focusDialog),13);
+        weighted(bento,focus,1,WRAP,0);
+        LinearLayout week=card(28,0xe9f6f1e9,0xe3e3e8ee);
+        add(week,label("RHYTHM"),0);
+        TextView w=text("",31,INK,SERIF);
+        add(week,w,13);
+        add(week,small("Last seven days"),5);
+        LinearLayout dots=row();
+        for(int i=6;i>=0;i--) {
+            LocalDate dt=LocalDate.now().minusDays(i);
+            TextView dot=text(dt.format(DateTimeFormatter.ofPattern("EE",Locale.ENGLISH)).substring(0,1),10,INK,MEDIUM);
+            dot.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,d(23),1);
+            lp.rightMargin=d(2);
+            dots.addView(dot,lp);
+            checkBindings.add(()-> {
+                int[] s=store.stats(dt);dot.setBackground(shape(this,12,s[1]>0&&s[0]==s[1]?0xffaccfc8:0x78ffffff));dot.setContentDescription(dt+": "+s[0]+" of "+s[1]);
+            });
+        }
+        add(week,dots,16);
+        tap(week,()-> {
+            practiceTab="Progress";navigate("Practice");
+        });
+        weighted(bento,week,1,WRAP,10);
+        checkBindings.add(()-> {
+            int n=0,t=0;for(int i=0;i<7;i++) {
+                int[] s=store.stats(LocalDate.now().minusDays(i));n+=s[0];t+=s[1];
+            }
+            w.setText(DailyMath.percent(n,t)+"%");
+        });
+        add(page,bento,12);
+        section("Commitments","Manage",()-> {
+            practiceTab="Habits";navigate("Practice");
+        });
+        for(JSONObject h:habits)add(page,habitRow(h,today(),true),9);
+        if(habits.isEmpty())add(page,button("Add a habit","plus",true,()->habitForm(null)),10);
+        section("Today's tasks","+ Add",()->taskForm(null));
+        int due=0;
+        for(JSONObject t:items(store.get("tasks")))if(!t.optBoolean("done")&&t.optString("due",today()).compareTo(today())<=0) {
+            add(page,taskRow(t),9);
+            due++;
+        }
+        if(due==0)add(page,small("Nothing due. Protect your attention."),5);
+        for(Runnable b:checkBindings)b.run();
+    }
+    private FrameLayout sceneStrip() {
+        FrameLayout box=new FrameLayout(this);
+        box.setBackground(shape(this,23,0xffd7e4e4));
+        box.setClipToOutline(true);
+        box.addView(new Visuals.AegeanScene(this),new FrameLayout.LayoutParams(MATCH,d(108)));
+        TextView badge=text("THE STOA  /  ΑΘΗΝΑ",9,INK,MEDIUM);
+        badge.setLetterSpacing(.07f);
+        badge.setBackground(glass(this,18,0xd6ffffff,0x9ce6eee9));
+        pad(badge,10,7);
+        FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(WRAP,WRAP,Gravity.BOTTOM|Gravity.LEFT);
+        p.leftMargin=d(9);
+        p.bottomMargin=d(9);
+        box.addView(badge,p);
+        return box;
+    }
+    private void toggleToday(String id) {
+        store.toggle(id,today());
+        for(Runnable b:checkBindings)b.run();
+        if(frosted!=null)frosted.refresh();
+    }
+    private LinearLayout habitRow(JSONObject h,String date,boolean todayBinding) {
+        LinearLayout line=row();
+        line.setBackground(glass(this,25,0xdfffffff,0xbdedf1ed));
+        pad(line,12,10);
+        String id=h.optString("id");
+        TextView badge=text("",17,AEGEAN,MEDIUM);
+        badge.setGravity(Gravity.CENTER);
+        line.addView(badge,new LinearLayout.LayoutParams(d(44),d(44)));
+        LinearLayout words=col();
+        TextView n=text(h.optString("name"),15,INK,MEDIUM);
+        add(words,n,0);
+        TextView s=small(h.optString("target")+(h.optString("time").isEmpty()?"":" · "+h.optString("time")));
+        add(words,s,4);
+        weighted(line,words,1,WRAP,10);
+        ImageView edit=iconButton("settings","Edit "+h.optString("name"),()->habitForm(h));
+        line.addView(edit,new LinearLayout.LayoutParams(d(40),d(40)));
+        Runnable update=()-> {
+            boolean done=store.done(id,date);
+            badge.setBackground(glass(this,23,done?0xffb4d6cb:0xffdfe9e8,done?0xffd0e6dc:0xfff7faf8));
+            badge.setCompoundDrawablesRelativeWithIntrinsicBounds(null,new Icon(this,done?"check":h.optString("icon","check"),done?SUCCESS:AEGEAN,21),null,null);
+            badge.setGravity(Gravity.CENTER);
+            badge.setContentDescription(h.optString("name")+(done?", completed":", incomplete"));
+        };
+        update.run();
+        if(todayBinding)checkBindings.add(update);
+        tap(badge,()-> {
+            if(todayBinding)toggleToday(id);else {
+                store.toggle(id,date);render(false,true);
+            }
+        });
+        tap(words,()-> {
+            if(todayBinding)toggleToday(id);else {
+                store.toggle(id,date);render(false,true);
+            }
+        });
+        return line;
+    }
+    private LinearLayout taskRow(JSONObject t) {
+        LinearLayout r=row();
+        r.setBackground(glass(this,24,0xe7ffffff,0xcce8ece7));
+        pad(r,12,10);
+        boolean done=t.optBoolean("done");
+        ImageView b=new ImageView(this);
+        b.setScaleType(ImageView.ScaleType.CENTER);
+        b.setImageDrawable(new Icon(this,done?"check":"target",done?SUCCESS:AEGEAN,22));
+        b.setBackground(glass(this,24,done?0xffc4dfd4:0xffe5eceb));
+        b.setContentDescription(t.optString("name")+(done?", completed":", incomplete"));
+        r.addView(b,new LinearLayout.LayoutParams(d(44),d(44)));
+        tap(b,()-> {
+            put(t,"done",!done);store.save();render(false,true);
+        });
+        LinearLayout words=col();
+        add(words,text(t.optString("name"),15,INK,MEDIUM),0);
+        add(words,small(t.optString("priority","Normal")+" · "+t.optString("due")+(t.optString("reminder").isEmpty()?"":" · reminder")),4);
+        weighted(r,words,1,WRAP,10);
+        tap(words,()->taskForm(t));
+        return r;
+    }
+    private void tabs(String[] names,String selected,java.util.function.Consumer<String> callback) {
+        HorizontalScrollView h=new HorizontalScrollView(this);
+        h.setHorizontalScrollBarEnabled(false);
+        LinearLayout bar=row();
+        bar.setBackground(glass(this,30,0xa0ffffff,0x80dce7e9));
+        pad(bar,5,4);
+        for(String n:names) {
+            TextView b=text(n,13,n.equals(selected)?WHITE:INK,MEDIUM);
+            b.setGravity(Gravity.CENTER);
+            b.setMinHeight(d(43));
+            pad(b,16,8);
+            b.setBackground(ripple(this,n.equals(selected)?shape(this,25,0xff426c7c,0xff72a0a5):shape(this,25,0x00ffffff),25));
+            tap(b,()->callback.accept(n));
+            bar.addView(b,new LinearLayout.LayoutParams(WRAP,WRAP));
+        }
+        h.addView(bar);
+        add(page,h,18);
+    }
+    private void practicePage() {
+        top("02   /   PRAXIS","Make it a practice.","Track your actions, not just your intentions.");
+        tabs(new String[] {
+            "Habits","Tasks","Goals","Progress"
+        },practiceTab,n-> {
+            practiceTab=n;render(false,false);
+        });
+        switch(practiceTab) {
+            case "Habits":section("Daily commitments","+ New",()->habitForm(null));
+            for(JSONObject h:store.active(LocalDate.now()))add(page,habitRow(h,today(),false),10);
+            add(page,button("Create a habit","plus",true,()->habitForm(null)),16);
+            break;
+            case "Tasks":section("Your tasks","+ New",()->taskForm(null));
+            ArrayList<JSONObject> ts=items(store.get("tasks"));
+            ts.sort(Comparator.comparing((JSONObject t)->t.optBoolean("done")).thenComparing(t->t.optString("due")));
+            for(JSONObject t:ts)add(page,taskRow(t),10);
+            if(ts.isEmpty())add(page,small("No tasks yet. Start with one."),10);
+            break;
+            case "Goals":section("Long-term goals","+ New",()->goalForm(null));
+            for(JSONObject g:items(store.get("goals")))add(page,goalCard(g),12);
+            add(page,button("Set a goal","target",true,()->goalForm(null)),16);
+            break;
+            case "Progress":progressPage();
+            break;
+        }
+    }
+    private LinearLayout goalCard(JSONObject g) {
+        LinearLayout c=card(28,0xeaffffff,0xbfe1e9e5);
+        add(c,label("PURPOSE"),0);
+        add(c,text(g.optString("name"),23,INK,SERIF),9);
+        if(!g.optString("why").isEmpty())add(c,small(g.optString("why")),7);
+        int count=g.optInt("count"),target=Math.max(1,g.optInt("target",1));
+        add(c,small(count+" / "+target+" "+g.optString("unit")+(g.optString("due").isEmpty()?"":"  ·  "+g.optString("due"))),12);
+        ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);
+        bar.setProgress(DailyMath.percent(count,target));
+        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(AEGEAN));
+        add(c,bar,7);
+        LinearLayout controls=row();
+        weighted(controls,button("− 1","",false,()-> {
+            put(g,"count",Math.max(0,count-1));store.save();render(false,true);
+        }),1,WRAP,0);
+        weighted(controls,button("+ 1","",true,()-> {
+            put(g,"count",Math.min(100000,count+1));store.save();render(false,true);
+        }),1,WRAP,8);
+        weighted(controls,button("Edit","",false,()->goalForm(g)),1,WRAP,8);
+        add(c,controls,13);
+        return c;
+    }
+    private void progressPage() {
+        int done=0,total=0;
+        for(int i=0;i<7;i++) {
+            int[] st=store.stats(LocalDate.now().minusDays(i));
+            done+=st[0];
+            total+=st[1];
+        }
+        LinearLayout c=card(32,0xebffffff,0xbdd8e7e7);
+        add(c,label("SEVEN-DAY RHYTHM"),0);
+        add(c,text(DailyMath.percent(done,total)+"%",48,INK,SERIF),10);
+        add(c,small(done+" completed commitments out of "+total),3);
+        LinearLayout bars=row();
+        bars.setGravity(Gravity.BOTTOM);
+        for(int i=6;i>=0;i--) {
+            LocalDate date=LocalDate.now().minusDays(i);
+            int[] st=store.stats(date);
+            LinearLayout block=col();
+            block.setGravity(Gravity.CENTER_HORIZONTAL|Gravity.BOTTOM);
+            View v=new View(this);
+            v.setBackground(shape(this,15,0xffb1d2d1,0xff508391));
+            block.addView(v,new LinearLayout.LayoutParams(d(23),d(12+DailyMath.percent(st[0],st[1])*.80f)));
+            TextView dt=small(date.format(DateTimeFormatter.ofPattern("EE",Locale.ENGLISH)).substring(0,1));
+            block.addView(dt);
+            weighted(bars,block,1,116,0);
+            tap(block,()->dayDialog(date));
+        }
+        add(c,bars,16);
+        add(c,small("Tap a day to correct its check-ins."),9);
+        add(page,c,18);
+        section("28-day history",null,null);
+        LinearLayout calendar=card(26,0xdfffffff,0xc3e9eeee);
+        for(int r=0;r<4;r++) {
+            LinearLayout week=row();
+            for(int j=0;j<7;j++) {
+                LocalDate dt=LocalDate.now().minusDays(27-r*7-j);
+                int[] s=store.stats(dt);
+                TextView x=text(String.valueOf(dt.getDayOfMonth()),11,INK,MEDIUM);
+                x.setGravity(Gravity.CENTER);
+                x.setBackground(shape(this,13,s[1]>0&&s[0]==s[1]?0xffa9cec2:s[0]>0?0xffd1e5df:0x90ffffff));
+                weighted(week,x,1,34,j==0?0:4);
+                tap(x,()->dayDialog(dt));
+            }
+            add(calendar,week,5);
+        }
+        add(page,calendar,10);
+        section("Personal milestones",null,null);
+        add(page,small(store.focusMinutes()+" focus minutes · "+store.get("lessons").length()+" lessons complete"),8);
+        for(JSONObject h:store.active(LocalDate.now()))add(page,small(h.optString("name")+"  ·  "+store.streak(h)+"-day streak"),10);
+    }
+    private void academyPage() {
+        top("03   /   SOPHIA","The Academy.","Study the past. Practise it in the present.");
+        tabs(new String[] {
+            "Wisdom","Lessons","Library","Gallery"
+        },academyTab,n-> {
+            academyTab=n;render(false,false);
+        });
+        switch(academyTab) {
+            case "Wisdom":wisdomPage();
+            break;
+            case "Lessons":section("Your curriculum",null,null);
+            for(JSONObject l:items(array(corpus,"lessons"))) {
+                LinearLayout c=card(27,0xe9ffffff,0xcbe6e9e5);
+                add(c,label(l.optString("level")+(store.hasLesson(l.optString("id"))?" · COMPLETE":"")),0);
+                add(c,text(l.optString("title"),23,INK,SERIF),8);
+                add(c,small(l.optString("ref")),6);
+                tap(c,()-> {
+                    lesson=l;navigate("Lesson");
+                });
+                add(page,c,11);
+            }
+            break;
+            case "Library":libraryPage();
+            break;
+            case "Gallery":LinearLayout c=card(32,0xf0ffffff,0xc9d8e5e6);
+            add(c,label("THE STOA"),0);
+            add(c,text("Sculpture studio",28,INK,SERIF),10);
+            add(c,small("Explore an original Doric-inspired architectural study. Import an eligible binary STL museum scan for a true native 3D view."),8);
+            add(c,button("Open 3D studio","academy",true,()->navigate("Studio")),15);
+            add(page,c,16);
+            break;
+        }
+    }
+    private void wisdomPage() {
+        JSONObject p=philosopher(),r=dailyReading(p);
+        LinearLayout q=card(33,0xe6ffffff,0xd6dce9e5,0xb8e1e1ed);
+        add(q,label(p.optString("school")+"  /  "+p.optString("era")),0);
+        add(q,sceneStrip(),10);
+        add(q,text(p.optString("name"),32,INK,SERIF),11);
+        add(q,text(r.has("quote")?"“"+r.optString("quote")+"”":r.optString("text"),24,INK,SERIF),14);
+        add(q,small((r.has("quote")?"Quotation · ":"Modern reflection · ")+r.optString("ref")),9);
+        add(q,label("PRACTISE TODAY"),18);
+        add(q,text(r.optString("practice"),15,INK,SANS),7);
+        add(page,q,18);
+        section("Choose your guide",null,null);
+        ArrayList<JSONObject> ps=items(array(corpus,"philosophers"));
+        for(int i=0;i<ps.size();i++) {
+            JSONObject ph=ps.get(i);
+            boolean active=ph.optString("id").equals(p.optString("id"));
+            LinearLayout c=card(28,active?0xffd0e3e1:0xe7ffffff,active?0xffe4e7ef:0xcde9edeb);
+            LinearLayout head=row();
+            weighted(head,label(ph.optString("school")),1,WRAP,0);
+            if(active)head.addView(text("Selected",11,SUCCESS,MEDIUM));
+            add(c,head,0);
+            add(c,text(ph.optString("name"),23,INK,SERIF),7);
+            add(c,small(ph.optString("focus")),4);
+            add(c,small(ph.optString("bio")),9);
+            tap(c,()-> {
+                put(store.data,"philosopher",ph.optString("id"));store.save();render(false,true);
+            });
+            add(page,c,10);
+        }
+    }
+    private void detailBack(String name) {
+        LinearLayout b=row();
+        ImageView back=iconButton("back","Back",()->onBackPressed());
+        b.addView(back,new LinearLayout.LayoutParams(d(45),d(45)));
+        TextView l=label(name);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(WRAP,WRAP);
+        lp.leftMargin=d(12);
+        b.addView(l,lp);
+        add(page,b,0);
+    }
+    private void lessonPage() {
+        if(lesson==null) {
+            navigate("Academy");
+            return;
+        }
+        detailBack("ACADEMY / "+lesson.optString("level"));
+        add(page,text(lesson.optString("title"),36,INK,SERIF),20);
+        add(page,small(lesson.optString("ref")),10);
+        LinearLayout c=card(30,0xe8ffffff,0xbce5ebe8);
+        add(c,text(lesson.optString("body"),19,INK,SERIF),0);
+        add(c,label("YOUR EXERCISE"),22);
+        add(c,text(lesson.optString("exercise"),16,INK,SANS),9);
+        add(page,c,18);
+        add(page,button(store.hasLesson(lesson.optString("id"))?"Completed":"Mark lesson complete","check",true,()-> {
+            store.finishLesson(lesson.optString("id"));screen="Academy";academyTab="Lessons";render(false,false);
+        }),20);
+    }
+    private void libraryPage() {
+        LinearLayout c=card(31,0xe8e6e7f0,0xd7e0ebe7);
+        add(c,label("YOUR PRIVATE LIBRARY"),0);
+        add(c,text("A shelf for wisdom.",28,INK,SERIF),9);
+        add(c,small("Read DRM-free text EPUB books, offline. Your reading position stays on this device."),9);
+        add(c,button("Import an EPUB","book",true,()->pick(IMPORT_EPUB,"application/epub+zip")),15);
+        add(page,c,18);
+        section("Your books",null,null);
+        for(JSONObject b:items(store.get("books"))) {
+            LinearLayout book=card(26,0xeaffffff,0xc9e1e8e7);
+            add(book,label("EPUB   /   "+(b.optInt("chapter")+1)+" OF "+b.optInt("chapters")),0);
+            add(book,text(b.optString("title"),23,INK,SERIF),8);
+            add(book,small(b.optString("author")),4);
+            LinearLayout controls=row();
+            weighted(controls,button("Read","book",true,()->openBook(b)),1,WRAP,0);
+            weighted(controls,button("Remove","close",false,()->confirm("Remove this book?",()-> {
+                new File(getFilesDir(),"book-"+b.optString("id")+".json").delete();store.remove("books",b.optString("id"));render(false,true);
+            })),1,WRAP,9);
+            add(book,controls,12);
+            add(page,book,10);
+        }
+        section("Classical texts",null,null);
+        for(JSONObject p:items(array(corpus,"philosophers"))) {
+            LinearLayout r=card(24,0xdfffffff,0xafe5ebe9);
+            add(r,text(p.optString("book"),20,INK,SERIF),0);
+            add(r,small(p.optString("name")+" · Project Gutenberg"),5);
+            tap(r,()->openUrl("https://www.gutenberg.org/ebooks/"+p.optInt("source")));
+            add(page,r,10);
+        }
+    }
+    private void openBook(JSONObject b) {
+        try(InputStream in=new FileInputStream(new File(getFilesDir(),"book-"+b.optString("id")+".json"))) {
+            readerBook=new JSONObject(new String(EpubBook.read(in,16*1024*1024),StandardCharsets.UTF_8));
+            readerMeta=b;
+            navigate("Reader");
+        }
+        catch(Exception e) {
+            toast("Book file is unavailable. Import the EPUB again.");
+        }
+    }
+    private static final int READER_PAGE=10000;
+    private void readerPage() {
+        if(readerBook==null||readerMeta==null) {
+            navigate("Academy");
+            return;
+        }
+        detailBack("LIBRARY  /  READING");
+        JSONArray chapters=array(readerBook,"chapters");
+        int chapter=Math.max(0,Math.min(chapters.length()-1,readerMeta.optInt("chapter")));
+        String body=chapters.optJSONObject(chapter).optString("text");
+        int pages=Math.max(1,(body.length()+READER_PAGE-1)/READER_PAGE),part=Math.max(0,Math.min(pages-1,readerMeta.optInt("page")));
+        add(page,text(readerMeta.optString("title"),28,INK,SERIF),18);
+        add(page,small("Section "+(chapter+1)+" / "+chapters.length()+" · Page "+(part+1)+" / "+pages),7);
+        LinearLayout sizes=row();
+        weighted(sizes,button("A−","",false,()-> {
+            put(store.data,"font",Math.max(15,store.data.optInt("font",20)-1));store.save();render(false,true);
+        }),1,WRAP,0);
+        weighted(sizes,button("A+","",false,()-> {
+            put(store.data,"font",Math.min(28,store.data.optInt("font",20)+1));store.save();render(false,true);
+        }),1,WRAP,8);
+        add(page,sizes,14);
+        LinearLayout book=card(29,0xf9fffdf4,0xf0f7f5ed);
+        TextView passage=text(body.substring(part*READER_PAGE,Math.min(body.length(),(part+1)*READER_PAGE)),store.data.optInt("font",20),INK,SERIF);
+        passage.setLineSpacing(d(6),1.2f);
+        passage.setTextIsSelectable(true);
+        add(book,passage,0);
+        add(page,book,16);
+        LinearLayout nav=row();
+        weighted(nav,button("Previous","back",false,()-> {
+            if(part>0) {
+                put(readerMeta,"page",part-1);
+            }
+            else if(chapter>0) {
+                put(readerMeta,"chapter",chapter-1);String prev=chapters.optJSONObject(chapter-1).optString("text");put(readerMeta,"page",Math.max(0,(prev.length()-1)/READER_PAGE));
+            }
+            else return;store.save();render(false,false);
+        }),1,WRAP,0);
+        weighted(nav,button("Next","arrow",true,()-> {
+            if(part+1<pages)put(readerMeta,"page",part+1);else if(chapter+1<chapters.length()) {
+                put(readerMeta,"chapter",chapter+1);put(readerMeta,"page",0);
+            }
+            else {
+                toast("End of book");return;
+            }
+            store.save();render(false,false);
+        }),1,WRAP,8);
+        add(page,nav,18);
+    }
+    private void mindPage() {
+        top("04   /   PSYCHE","A clearer mind.","Notice your thoughts. Choose your response.");
+        LinearLayout hero=card(34,0xe5dfe3ef,0xcbd9e9e4);
+        add(hero,label("THE INNER CITADEL"),0);
+        add(hero,text("Between impulse and action, create space.",28,INK,SERIF),10);
+        add(hero,small("Private exercises for reflection, not diagnosis or treatment."),10);
+        add(hero,button("Write a reflection","journal",true,()->journalForm(null)),14);
+        add(page,hero,19);
+        section("Guided practices",null,null);
+        String[] icons= {
+            "target","mind","chart","moon","activity"
+        };
+        int i=0;
+        for(JSONObject tool:items(array(corpus,"tools"))) {
+            LinearLayout c=row();
+            c.setBackground(glass(this,26,0xe9ffffff,0xc5e0e9e6));
+            pad(c,14,14);
+            ImageView icon=new ImageView(this);
+            icon.setImageDrawable(new Icon(this,icons[i++%icons.length],AEGEAN,23));
+            icon.setScaleType(ImageView.ScaleType.CENTER);
+            icon.setBackground(glass(this,24,0xffd9e7e5,0xffedf1ef));
+            c.addView(icon,new LinearLayout.LayoutParams(d(50),d(50)));
+            LinearLayout words=col();
+            add(words,text(tool.optString("title"),17,INK,MEDIUM),0);
+            add(words,small(tool.optString("desc")),5);
+            weighted(c,words,1,WRAP,12);
+            tap(c,()->toolForm(tool));
+            add(page,c,10);
+        }
+        section("Your journal","+ New",()->journalForm(null));
+        ArrayList<JSONObject> js=items(store.get("journal"));
+        Collections.reverse(js);
+        for(JSONObject j:js) {
+            LinearLayout c=card(26,0xe7ffffff,0xbfe7e9ed);
+            add(c,label(j.optString("date")),0);
+            add(c,text(j.optString("title","Reflection"),21,INK,SERIF),7);
+            TextView excerpt=small(j.optString("text"));
+            excerpt.setMaxLines(3);
+            excerpt.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            add(c,excerpt,5);
+            tap(c,()->journalForm(j));
+            add(page,c,9);
+        }
+    }
+    private void settingsPage() {
+        detailBack("ARETĒ / SETTINGS");
+        add(page,text("Make it yours.",34,INK,SERIF),20);
+        LinearLayout c=card(30,0xe7ffffff,0xc8e0e9e7);
+        add(c,label("ACCESSIBILITY & REMINDERS"),0);
+        Switch motion=new Switch(this);
+        motion.setText("Reduce motion");
+        motion.setTextColor(INK);
+        motion.setChecked(store.data.optBoolean("reducedMotion"));
+        motion.setOnCheckedChangeListener((b,v)-> {
+            put(store.data,"reducedMotion",v);store.save();
+        });
+        add(c,motion,16);
+        add(c,button("Notification permissions","bell",false,this::requestNotifications),14);
+        TextView time=button(store.data.optString("reviewTime").isEmpty()?"Set evening reminder":"Evening: "+store.data.optString("reviewTime"),"moon",false,()->timePicker(store.data.optString("reviewTime"),v-> {
+            put(store.data,"reviewTime",v);store.save();render(false,true);
+        }));
+        add(c,time,10);
+        add(c,button("Clear evening reminder","close",false,()-> {
+            put(store.data,"reviewTime","");store.save();render(false,true);
+        }),8);
+        add(page,c,18);
+        LinearLayout backup=card(30,0xe7ffffff,0xc7e5e8ee);
+        add(backup,label("LOCAL DATA"),0);
+        add(backup,small("No account, cloud service or analytics. JSON backups contain private tracking and journal data; EPUB books and imported models are separate."),10);
+        add(backup,button("Export tracking backup","journal",true,()-> {
+            Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE,"arete-backup.json");startActivityForResult(i,EXPORT);
+        }),14);
+        add(backup,button("Restore V1–V5 tracking backup","book",false,()->pick(RESTORE,"application/json")),10);
+        add(page,backup,14);
+        add(page,small("ARETĒ 0.5.0 · MIT · Native Android · Educational content"),20);
+    }
+    private void studioPage() {
+        detailBack("ACADEMY / SCULPTURE");
+        add(page,text("The marble study.",33,INK,SERIF),18);
+        add(page,small("Drag to rotate. The 3D viewport has a fixed native height."),8);
+        sculpture=new SculptureView(this);
+        LinearLayout card=card(32,0xeaffffff,0xc5cbdde2);
+        card.addView(sculpture,new LinearLayout.LayoutParams(MATCH,d(260)));
+        add(card,small("Original Doric-inspired study, or your imported model."),9);
+        add(page,card,18);
+        add(page,button("Import binary STL","plus",true,()->pick(IMPORT_STL,"*/*")),13);
+        LinearLayout controls=row();
+        weighted(controls,button("Reset view","target",false,()->sculpture.reset()),1,WRAP,0);
+        weighted(controls,button("Change axis","activity",false,()->sculpture.axis()),1,WRAP,8);
+        add(page,controls,9);
+        add(page,button("Remove imported model","close",false,()-> {
+            new File(getFilesDir(),"sculpture.stl").delete();render(false,false);
+        }),10);
+        add(page,button("CC0 museum scan source","arrow",false,()->openUrl("https://commons.wikimedia.org/wiki/File:MSR-Marc_Aur%C3%A8le-Ra61b.stl")),10);
+    }
+    private void updateTimer() {
+        if(timerLabel==null)return;
+        long end=store.data.optLong("focusEnd"),seconds=end>0?DailyMath.secondsRemaining(end,System.currentTimeMillis()):25*60;
+        timerLabel.setText(String.format(Locale.ROOT,"%02d:%02d",seconds/60,seconds%60));
+    }
+    private void focusDialog() {
+        long end=store.data.optLong("focusEnd");
+        if(end>System.currentTimeMillis()) {
+            confirm("End this focus session?",()-> {
+                store.data.remove("focusEnd");store.data.remove("focusMinutes");store.save();updateTimer();
+            });
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle("Protect your attention").setItems(new String[] {
+            "25 minutes","50 minutes"
+        },(a,i)-> {
+            int m=i==0?25:50;put(store.data,"focusEnd",System.currentTimeMillis()+m*60000L);put(store.data,"focusMinutes",m);store.save();updateTimer();toast("Focus session started");
+        }).setNegativeButton("Cancel",null).show();
+    }
+    private void dayDialog(LocalDate date) {
+        LinearLayout l=col();
+        for(JSONObject h:store.active(date)) {
+            CheckBox c=new CheckBox(this);
+            c.setText(h.optString("name"));
+            c.setChecked(store.done(h.optString("id"),date.toString()));
+            c.setOnCheckedChangeListener((b,v)-> {
+                if(store.done(h.optString("id"),date.toString())!=v)store.toggle(h.optString("id"),date.toString());
+            });
+            add(l,c,7);
+        }
+        if(l.getChildCount()==0)add(l,small("No habits active on this date."),5);
+        new AlertDialog.Builder(this).setTitle(date.toString()).setView(l).setPositiveButton("Done",(a,b)->render(false,true)).setOnCancelListener(a->render(false,true)).show();
+    }
+    private interface FormSave {
+        boolean save();
+    }
+    private EditText field(LinearLayout l,String name,String value,int lines,int input) {
+        add(l,label(name),13);
+        EditText e=new EditText(this);
+        e.setText(value);
+        e.setTextColor(INK);
+        e.setTextSize(16);
+        e.setTypeface(SANS);
+        e.setInputType(input|(lines>1?InputType.TYPE_TEXT_FLAG_MULTI_LINE:0));
+        e.setSingleLine(lines==1);
+        if(lines>1) {
+            e.setMinLines(lines);
+            e.setMaxLines(10);
+            e.setGravity(Gravity.TOP|Gravity.START);
+        }
+        e.setBackground(glass(this,20,0xf4ffffff,0xccecf0ec));
+        pad(e,13,12);
+        add(l,e,6);
+        return e;
+    }
+    private String val(EditText e) {
+        return e.getText().toString().trim();
+    }
+    private void form(String name,LinearLayout body,FormSave save) {
+        Dialog dialog=new Dialog(this);
+        LinearLayout shell=card(32,0xfff3f5f0,0xffe6eeeb);
+        shell.setPadding(d(20),d(20),d(20),d(18));
+        add(shell,label("ARETĒ  /  CREATE"),0);
+        add(shell,text(name,28,INK,SERIF),7);
+        ScrollView sv=new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.addView(body,new ScrollView.LayoutParams(MATCH,WRAP));
+        shell.addView(sv,new LinearLayout.LayoutParams(MATCH,0,1));
+        LinearLayout buttons=row();
+        weighted(buttons,button("Cancel","",false,dialog::dismiss),1,WRAP,0);
+        weighted(buttons,button("Save","check",true,()-> {
+            if(save.save()) {
+                dialog.dismiss();render(false,true);
+            }
+        }),1,WRAP,8);
+        add(shell,buttons,13);
+        dialog.setContentView(shell);
+        dialog.show();
+        Window window=dialog.getWindow();
+        if(window!=null) {
+            window.setBackgroundDrawableResource(android.R.color.transparent);
+            window.setLayout(Math.min(d(620),getResources().getDisplayMetrics().widthPixels-d(16)),Math.min(d(690),Math.round(getResources().getDisplayMetrics().heightPixels*.83f)));
+            window.setGravity(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
+    }
+    private TextView pickDate(LinearLayout l,String title,String value) {
+        add(l,label(title),13);
+        TextView b=button(value.isEmpty()?"Choose date":value,"target",false,()-> {
+        });
+        tap(b,()-> {
+            LocalDate a;try {
+                a=LocalDate.parse(b.getText().toString());
+            }
+            catch(Exception e) {
+                a=LocalDate.now();
+            }
+            new DatePickerDialog(this,(v,y,m,d)->b.setText(LocalDate.of(y,m+1,d).toString()),a.getYear(),a.getMonthValue()-1,a.getDayOfMonth()).show();
+        });
+        add(l,b,6);
+        return b;
+    }
+    private TextView pickTime(LinearLayout l,String name,String value) {
+        add(l,label(name),13);
+        TextView b=button(value.isEmpty()?"No reminder":value,"bell",false,()-> {
+        });
+        tap(b,()->new AlertDialog.Builder(this).setTitle(name).setItems(new String[] {
+            "Choose time","No reminder"
+        },(a,i)-> {
+            if(i==1)b.setText("No reminder");else timePicker(b.getText().toString(),b::setText);
+        }).show());
+        add(l,b,6);
+        return b;
+    }
+    private void timePicker(String old,java.util.function.Consumer<String> cb) {
+        LocalTime t;
+        try {
+            t=LocalTime.parse(old);
+        }
+        catch(Exception e) {
+            t=LocalTime.of(20,0);
+        }
+        new TimePickerDialog(this,(v,h,m)->cb.accept(String.format(Locale.ROOT,"%02d:%02d",h,m)),t.getHour(),t.getMinute(),true).show();
+    }
+    private void habitForm(JSONObject existing) {
+        LinearLayout l=col();
+        EditText name=field(l,"Habit name",existing==null?"":existing.optString("name"),1,InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        EditText target=field(l,"Daily intention",existing==null?"":existing.optString("target"),1,InputType.TYPE_CLASS_TEXT);
+        TextView reminder=pickTime(l,"Daily reminder",existing==null?"":existing.optString("time"));
+        if(existing!=null)add(l,button("Archive habit","close",false,()-> {
+            confirm("Archive this habit? History will remain.",()-> {
+                put(existing,"end",LocalDate.now().plusDays(1).toString());store.save();toast("Archived from tomorrow");
+            });
+        }),18);
+        form(existing==null?"A new commitment":"Edit commitment",l,()-> {
+            if(val(name).isEmpty()) {
+                name.setError("Required");return false;
+            }
+            JSONObject h=existing==null?obj("id",id(),"start",today(),"icon","check"):existing;put(h,"name",clip(val(name),100));put(h,"target",clip(val(target),120));String time=reminder.getText().toString();put(h,"time",DailyMath.validTime(time)?time:"");if(existing==null)store.get("habits").put(h);store.save();return true;
+        });
+    }
+    private void taskForm(JSONObject existing) {
+        LinearLayout l=col();
+        EditText name=field(l,"Task name",existing==null?"":existing.optString("name"),1,InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        TextView due=pickDate(l,"Due date",existing==null?today():existing.optString("due",today()));
+        String old=existing==null?"":existing.optString("reminder");
+        TextView time=pickTime(l,"Reminder on due date",old.contains("T")?old.substring(old.indexOf('T')+1):"");
+        add(l,label("Priority"),13);
+        Spinner priority=new Spinner(this);
+        ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[] {
+            "Normal","High","Low"
+        });
+        priority.setAdapter(adapter);
+        priority.setSelection(existing!=null&&existing.optString("priority").equals("High")?1:existing!=null&&existing.optString("priority").equals("Low")?2:0);
+        add(l,priority,6);
+        form(existing==null?"A deliberate task":"Edit task",l,()-> {
+            if(val(name).isEmpty()) {
+                name.setError("Required");return false;
+            }
+            JSONObject t=existing==null?obj("id",id(),"done",false):existing;String date=due.getText().toString(),tm=time.getText().toString();put(t,"name",clip(val(name),180));put(t,"due",DailyMath.validDate(date)?date:today());put(t,"priority",priority.getSelectedItem().toString());put(t,"reminder",DailyMath.validTime(tm)?date+"T"+tm:"");if(existing==null)store.get("tasks").put(t);store.save();return true;
+        });
+    }
+    private void goalForm(JSONObject existing) {
+        LinearLayout l=col();
+        EditText name=field(l,"Goal",existing==null?"":existing.optString("name"),1,InputType.TYPE_CLASS_TEXT);
+        EditText why=field(l,"Why it matters",existing==null?"":existing.optString("why"),3,InputType.TYPE_CLASS_TEXT);
+        EditText target=field(l,"Target number",existing==null?"10":existing.optString("target"),1,InputType.TYPE_CLASS_NUMBER);
+        EditText unit=field(l,"Unit",existing==null?"sessions":existing.optString("unit"),1,InputType.TYPE_CLASS_TEXT);
+        TextView date=pickDate(l,"Target date (optional)",existing==null?"":existing.optString("due"));
+        form(existing==null?"A meaningful goal":"Edit goal",l,()-> {
+            if(val(name).isEmpty()) {
+                name.setError("Required");return false;
+            }
+            int n;try {
+                n=Integer.parseInt(val(target));if(n<1||n>100000)throw new Exception();
+            }
+            catch(Exception e) {
+                target.setError("1 to 100000");return false;
+            }
+            JSONObject g=existing==null?obj("id",id(),"count",0):existing;put(g,"name",clip(val(name),200));put(g,"why",clip(val(why),500));put(g,"target",n);put(g,"unit",clip(val(unit),40));put(g,"due",DailyMath.validDate(date.getText().toString())?date.getText().toString():"");if(existing==null)store.get("goals").put(g);store.save();return true;
+        });
+    }
+    private void journalForm(JSONObject existing) {
+        LinearLayout l=col();
+        EditText title=field(l,"Title",existing==null?"Reflection":existing.optString("title"),1,InputType.TYPE_CLASS_TEXT);
+        EditText entry=field(l,"Your thoughts",existing==null?"":existing.optString("text"),7,InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        form("Private reflection",l,()-> {
+            if(val(entry).isEmpty()) {
+                entry.setError("Write a reflection");return false;
+            }
+            JSONObject j=existing==null?obj("id",id(),"date",today()):existing;put(j,"title",clip(val(title),200));put(j,"text",clip(val(entry),10000));if(existing==null)store.get("journal").put(j);store.save();return true;
+        });
+    }
+    private void toolForm(JSONObject tool) {
+        LinearLayout l=col();
+        ArrayList<EditText> fields=new ArrayList<>();
+        JSONArray f=array(tool,"fields");
+        for(int i=0;i<f.length();i++) {
+            JSONArray pair=f.optJSONArray(i);
+            if(pair==null)continue;
+            EditText e=field(l,pair.optString(0),"",3,InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+            e.setHint(pair.optString(1));
+            fields.add(e);
+        }
+        form(tool.optString("title"),l,()-> {
+            StringBuilder b=new StringBuilder();boolean any=false;for(int i=0;i<fields.size();i++) {
+                String value=val(fields.get(i));if(!value.isEmpty())any=true;b.append(f.optJSONArray(i).optString(0)).append(":\n").append(value).append("\n\n");
+            }
+            if(!any) {
+                toast("Write at least one response");return false;
+            }
+            store.get("journal").put(obj("id",id(),"date",today(),"title",tool.optString("title"),"text",clip(b.toString(),10000)));store.save();return true;
+        });
+    }
+    private void createSheet() {
+        new AlertDialog.Builder(this).setTitle("Create something deliberate").setItems(new String[] {
+            "New habit","New task","New goal","Private reflection","Import EPUB"
+        },(a,i)-> {
+            switch(i) {
+                case 0:habitForm(null);break;case 1:taskForm(null);break;case 2:goalForm(null);break;case 3:journalForm(null);break;case 4:pick(IMPORT_EPUB,"application/epub+zip");break;
+            }
+        }).setNegativeButton("Cancel",null).show();
+    }
+    private void confirm(String prompt,Runnable yes) {
+        new AlertDialog.Builder(this).setTitle(prompt).setNegativeButton("Cancel",null).setPositiveButton("Confirm",(a,b)->yes.run()).show();
+    }
+    private void toast(String t) {
+        Toast.makeText(this,t,Toast.LENGTH_SHORT).show();
+    }
+    private void pick(int request,String type) {
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type);
+        if(request==IMPORT_EPUB||request==RESTORE)i.setType("*/*");
+        try {
+            startActivityForResult(i,request);
+        }
+        catch(Exception e) {
+            toast("File picker unavailable");
+        }
+    }
+    private void openUrl(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));
+        }
+        catch(Exception e) {
+            toast("No browser available");
+        }
+    }
+    private void requestNotifications() {
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[] {
+            Manifest.permission.POST_NOTIFICATIONS
+        },NOTIFY);
+        else startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data) {
+        super.onActivityResult(request,result,data);
+        if(result!=RESULT_OK||data==null||data.getData()==null)return;
+        Uri uri=data.getData();
+        if(request==EXPORT) {
+            try(OutputStream out=getContentResolver().openOutputStream(uri)) {
+                if(out==null)throw new IOException();
+                out.write(store.data.toString(2).getBytes(StandardCharsets.UTF_8));
+                toast("Backup saved");
+            }
+            catch(Exception e) {
+                toast("Export failed");
+            }
+            return;
+        }
+        if(request==RESTORE) {
+            try(InputStream in=getContentResolver().openInputStream(uri)) {
+                if(in==null)throw new IOException();
+                JSONObject backup=new JSONObject(new String(EpubBook.read(in,5*1024*1024),StandardCharsets.UTF_8));
+                confirm("Replace your tracking and journal data?",()-> {
+                    try {
+                        store.restore(backup);render(false,false);toast("Backup restored. Books remain separate.");
+                    }
+                    catch(Exception e) {
+                        toast("Invalid Areté backup");
+                    }
+                });
+            }
+            catch(Exception e) {
+                toast("Cannot read backup");
+            }
+            return;
+        }
+        if(request==IMPORT_EPUB||request==IMPORT_STL) {
+            toast(request==IMPORT_EPUB?"Reading EPUB…":"Reading 3D model…");
+            io.execute(()-> {
+                try(InputStream in=getContentResolver().openInputStream(uri)) {
+                    if(in==null)throw new IOException("Cannot open file");if(request==IMPORT_EPUB) {
+                        JSONObject book=EpubBook.parse(in);String id=id();File f=new File(getFilesDir(),"book-"+id+".json");try(FileOutputStream o=new FileOutputStream(f)) {
+                            o.write(book.toString().getBytes(StandardCharsets.UTF_8));
+                        }
+                        runOnUiThread(()-> {
+                            if(isDestroyed()) {
+                                f.delete();return;
+                            }
+                            store.get("books").put(obj("id",id,"title",book.optString("title"),"author",book.optString("author"),"chapters",array(book,"chapters").length(),"chapter",0,"page",0));store.save();academyTab="Library";navigate("Academy");toast("Book imported");
+                        });
+                    }
+                    else {
+                        byte[] bytes=EpubBook.read(in,30*1024*1024);SculptureView.validate(bytes);File temp=new File(getFilesDir(),"sculpture.tmp");try(FileOutputStream o=new FileOutputStream(temp)) {
+                            o.write(bytes);
+                        }
+                        File dest=new File(getFilesDir(),"sculpture.stl");if(!temp.renameTo(dest)) {
+                            temp.delete();throw new IOException("Could not save model");
+                        }
+                        runOnUiThread(()-> {
+                            if(!isDestroyed()) {
+                                navigate("Studio");toast("Model imported");
+                            }
+                        });
+                    }
+                }
+                catch(Exception e) {
+                    runOnUiThread(()-> {
+                        if(!isDestroyed())toast(e.getMessage()==null?"Import failed":clip(e.getMessage(),180));
+                    });
+                }
+            });
+        }
+    }
+}

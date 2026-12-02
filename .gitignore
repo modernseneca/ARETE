@@ -1,0 +1,13 @@
+.gradle/
+**/build/
+local.properties
+.idea/
+*.iml
+*.jks
+*.keystore
+.DS_Store
+
+# Optional verified museum asset, fetched separately
+app/src/main/assets/marcus.stl
+
+/emulator-results/
