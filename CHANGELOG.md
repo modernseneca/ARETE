@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.2
+
+- Improved floating navigation contrast over photographs and darker content on narrow phones.
+- Added space for habit labels when Android text is enlarged.
+
 ## 0.5.1
 
 - Redesigned Today with a bounded animated orb, staggered habit controls and a shorter frosted navigation dock.

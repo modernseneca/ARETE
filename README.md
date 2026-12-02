@@ -1,4 +1,4 @@
-# ARETĒ — The Art of Living · 0.5.1
+# ARETĒ — The Art of Living · 0.5.2
 
 ARETĒ is a native, offline-first personal discipline and philosophy app for Android 8.0 and newer. It uses Android Views, Canvas, OpenGL ES and local storage. There are no accounts, ads, analytics or in-app network requests.
 

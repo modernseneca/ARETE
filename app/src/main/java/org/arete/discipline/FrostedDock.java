@@ -18,6 +18,8 @@ final class FrostedDock extends View {
         this.backdrop=backdrop;
         this.content=content;
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        // The dock surface remains light even when the captured content is dark.
+        paint.setAlpha(112);
         if(Build.VERSION.SDK_INT>=31)setRenderEffect(RenderEffect.createBlurEffect(Visuals.dp(c,11),Visuals.dp(c,11),Shader.TileMode.CLAMP));
     }
     void refresh() {

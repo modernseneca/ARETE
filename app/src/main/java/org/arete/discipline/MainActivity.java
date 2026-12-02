@@ -110,7 +110,7 @@ public final class MainActivity extends Activity {
         dock.setClipChildren(false);
         dockShell=new FrameLayout(this);
         dockShell.setBackground(glass(this,34,0xc3f9fcfb,0x9cdee9ec));
-        dockShell.setForeground(glass(this,34,0x38ffffff,0x08ffffff));
+        dockShell.setForeground(glass(this,34,0x00ffffff));
         dockShell.setClipToOutline(true);
         dockShell.setElevation(d(10));
         frosted=new FrostedDock(this,backdrop,scroll);
@@ -374,11 +374,11 @@ public final class MainActivity extends Activity {
             nav.setContentDescription(name);
             nav.setBackground(ripple(this,shape(this,23,0x00ffffff),23));
             ImageView img=new ImageView(this);
-            img.setImageDrawable(new Icon(this,icons[i],active?0xff235b75:MUTED,20));
+            img.setImageDrawable(new Icon(this,icons[i],active?0xff235b75:INK,20));
             img.setScaleType(ImageView.ScaleType.CENTER);
             if(active)img.setBackground(glass(this,18,0xfaffffff,0xdcb2dbe5));
             nav.addView(img,new LinearLayout.LayoutParams(d(39),d(29)));
-            TextView t=text(name,11,active?INK:MUTED,active?MEDIUM:SANS);
+            TextView t=text(name,11,INK,active?MEDIUM:SANS);
             t.setGravity(Gravity.CENTER);
             t.setMaxLines(1);
             t.setAutoSizeTextTypeUniformWithConfiguration(8,11,1,android.util.TypedValue.COMPLEX_UNIT_SP);
@@ -434,7 +434,8 @@ public final class MainActivity extends Activity {
 
         ArrayList<JSONObject> habits=store.active(LocalDate.now());
         int[][] bubbleMargins={{17,26},{5,46},{6,37},{18,23}};
-        int bubbleWidth=Math.min(112,Math.max(88,(widthDp()-64)/3));
+        boolean largeText=getResources().getConfiguration().fontScale>1.3f;
+        int bubbleWidth=Math.min(112,Math.max(88,(widthDp()-64)/3))+(largeText?12:0);
         for(int i=0;i<Math.min(bubbleMargins.length,habits.size());i++) {
             JSONObject habit=habits.get(i);
             String id=habit.optString("id");
@@ -473,7 +474,7 @@ public final class MainActivity extends Activity {
             tap(chip,()->toggleToday(id));
         }
         int height=widthDp()<360?258:286;
-        if(getResources().getConfiguration().fontScale>1.3f)height+=36;
+        if(largeText)height+=36;
         dailyOrbit.addView(stage,new LinearLayout.LayoutParams(MATCH,d(height)));
         TextView prompt=small(habits.isEmpty()?"Add a habit to start checking in.":"Tap a habit to check in.");
         prompt.setGravity(Gravity.CENTER);
