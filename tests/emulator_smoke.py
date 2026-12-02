@@ -5,16 +5,24 @@ PKG='org.arete.discipline'
 OUT=pathlib.Path('emulator-results');OUT.mkdir(exist_ok=True)
 def adb(*args):return sp.check_output(['adb',*args],stderr=sp.STDOUT).decode('utf-8','replace')
 def dump():
-    for _ in range(4):
+    destination='/sdcard/arete-window.xml'
+    for _ in range(5):
         try:
-            adb('shell','uiautomator','dump','/sdcard/arete-window.xml')
-            return ET.fromstring(adb('shell','cat','/sdcard/arete-window.xml'))
-        except Exception:time.sleep(1)
-    raise RuntimeError('Could not inspect Android UI')
+            result=adb('shell','uiautomator','dump',destination)
+            if 'dumped to:' in result and destination in result and 'ERROR:' not in result:
+                return ET.fromstring(adb('shell','cat',destination))
+        except (ET.ParseError, sp.CalledProcessError):
+            pass
+        time.sleep(.6)
+    raise RuntimeError('Could not obtain a fresh Android UI hierarchy')
+
 def node(name, root=None):
-    r=root if root is not None else dump()
-    for n in r.iter('node'):
-        if n.get('text')==name or n.get('content-desc')==name:return n
+    for _ in range(1 if root is not None else 4):
+        snapshot=root if root is not None else dump()
+        for n in snapshot.iter('node'):
+            if n.get('text')==name or n.get('content-desc')==name:
+                return n
+        time.sleep(.4)
     raise AssertionError(f'Native control not found: {name}')
 def bounds(n):return tuple(map(int,re.findall(r'\d+',n.get('bounds',''))))
 def tap(name):
@@ -23,8 +31,10 @@ def screenshot(name):
     with (OUT/(name+'.png')).open('wb') as f:sp.run(['adb','exec-out','screencap','-p'],stdout=f,check=True)
 def require(name):node(name)
 def launch():adb('shell','am','start','-W','-n',PKG+'/.MainActivity');time.sleep(1.7)
+if not adb('get-serialno').strip().startswith('emulator-'):
+    raise SystemExit('Use an isolated Android emulator. This test clears ARETĒ data.')
 try:
-    adb('shell','pm','clear',PKG);launch();require('0 / 4');screenshot('01-today')
+    adb('shell','pm','clear',PKG);launch();require('0 / 4');require('Checked in');screenshot('01-today')
     original=bounds(node('0 / 4'));tap('Read philosophy, incomplete');require('1 / 4');assert bounds(node('1 / 4'))==original,'Orb height/position changed after check-in';time.sleep(2);assert bounds(node('1 / 4'))==original,'Orb layout moved over time';screenshot('02-habit-checked')
     tap('Practice');require('Daily commitments');screenshot('03-practice');tap('Today');require('1 / 4')
     adb('shell','am','force-stop',PKG);launch();require('1 / 4')

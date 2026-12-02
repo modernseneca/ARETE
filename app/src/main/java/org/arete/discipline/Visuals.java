@@ -5,7 +5,6 @@ import android.graphics.*;
 import android.graphics.drawable.*;
 import android.view.View;
 import android.view.animation.LinearInterpolator;
-import android.os.Build;
 final class Visuals {
     static final int INK=0xff253b43, MUTED=0xff60757b, PAPER=0xfff3f4f0, AEGEAN=0xff426c7c, MIST=0xffd9e8e6, WHITE=0xffffffff, LAVENDER=0xffdedfeb, CLAY=0xffebdfd0, SUCCESS=0xff336b62;
     static int dp(Context c,float n) {
@@ -52,21 +51,86 @@ final class Visuals {
             c.drawCircle(x,y,r,p);
         }
     }
-    /** A native bounded 2D atmospheric orbit. Animation changes only the paint, never layout. */
+    /** The orbit draws inside fixed bounds. Time and progress only change paint. */
     static final class Orbit extends View {
-        final Paint p=new Paint(3);
-        float phase=0;
-        int progress=0;
-        boolean motion;
-        ValueAnimator anim;
-        Orbit(Context c,boolean reduced) {
-            super(c);
+        private static final int SAMPLES=96;
+        private static final double FULL_TURN=2*Math.PI;
+        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path trace=new Path();
+        private final RectF progressRing=new RectF(), outerTrack=new RectF(), innerTrack=new RectF();
+        private final Rect visibleBounds=new Rect();
+        private final float[] cosine=new float[SAMPLES], sine=new float[SAMPLES];
+        private final float[] detail=new float[2*SAMPLES];
+        private final boolean motion;
+        private final float density;
+        private final DashPathEffect dotted;
+        private Shader atmosphere,orbFace,orbRim,progressTint;
+        private float x,y,radius,phase,displayedProgress;
+        private int goal;
+        private boolean inViewport=true;
+        private ValueAnimator ambience,progressAnimation;
+
+        Orbit(Context context,boolean reduced) {
+            super(context);
             motion=!reduced;
+            density=context.getResources().getDisplayMetrics().density;
+            dotted=new DashPathEffect(new float[]{density,5*density},0);
+            for(int i=0;i<SAMPLES;i++) {
+                double angle=FULL_TURN*i/SAMPLES;
+                cosine[i]=(float)Math.cos(angle);
+                sine[i]=(float)Math.sin(angle);
+                detail[i]=(float)Math.cos(angle*5);
+                detail[i+SAMPLES]=(float)Math.cos(angle*5-1);
+            }
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
-        void progress(int v) {
-            progress=Math.max(0,Math.min(100,v));
-            invalidate();
+        void progress(int value) {
+            int next=Math.max(0,Math.min(100,value));
+            if(next==goal)return;
+            goal=next;
+            stopProgress();
+            if(motion&&inViewport&&isShown()&&ValueAnimator.areAnimatorsEnabled()) {
+                progressAnimation=ValueAnimator.ofFloat(displayedProgress,goal);
+                progressAnimation.setDuration(260);
+                progressAnimation.addUpdateListener(animation->{
+                    displayedProgress=(float)animation.getAnimatedValue();
+                    invalidate();
+                });
+                progressAnimation.start();
+            } else {
+                displayedProgress=goal;
+                invalidate();
+            }
+        }
+        void refreshVisibility() {
+            boolean visible=getLocalVisibleRect(visibleBounds)&&visibleBounds.height()>0;
+            if(inViewport==visible)return;
+            inViewport=visible;
+            update();
+        }
+        @Override protected void onSizeChanged(int width,int height,int oldWidth,int oldHeight) {
+            super.onSizeChanged(width,height,oldWidth,oldHeight);
+            x=width/2f;
+            y=height/2f;
+            radius=Math.min(height*.272f,width*.29f);
+            if(radius<=0)return;
+            atmosphere=new RadialGradient(x,y,radius*1.79f,new int[]{
+                0x0bffffff,0x687ab0ce,0x7087b9d5,0x277fa6ce,0x00ffffff
+            },new float[]{0,.38f,.61f,.82f,1},Shader.TileMode.CLAMP);
+            orbFace=new RadialGradient(x-radius*.37f,y-radius*.48f,radius*1.66f,new int[]{
+                0xffffffff,0xfff3fafb,0xffcee6ed,0xff93b6ca
+            },new float[]{0,.46f,.81f,1},Shader.TileMode.CLAMP);
+            orbRim=new RadialGradient(x,y,radius,new int[]{
+                0x00ffffff,0x00ffffff,0x72ffffff,0xfcf5fcff
+            },new float[]{0,.77f,.94f,1},Shader.TileMode.CLAMP);
+            progressTint=new LinearGradient(x-radius,y+radius,x+radius,y-radius,
+                0xff316c87,0xff5495a8,Shader.TileMode.CLAMP);
+            setTrack(progressRing,1.01f,1.01f);
+            setTrack(innerTrack,1.28f,1.18f);
+            setTrack(outerTrack,1.57f,1.40f);
+        }
+        private void setTrack(RectF track,float horizontal,float vertical) {
+            track.set(x-radius*horizontal,y-radius*vertical,x+radius*horizontal,y+radius*vertical);
         }
         @Override protected void onAttachedToWindow() {
             super.onAttachedToWindow();
@@ -76,8 +140,8 @@ final class Visuals {
             stop();
             super.onDetachedFromWindow();
         }
-        @Override protected void onWindowVisibilityChanged(int v) {
-            super.onWindowVisibilityChanged(v);
+        @Override protected void onWindowVisibilityChanged(int visibility) {
+            super.onWindowVisibilityChanged(visibility);
             update();
         }
         @Override public void onVisibilityAggregated(boolean visible) {
@@ -85,168 +149,92 @@ final class Visuals {
             if(visible)update();
             else stop();
         }
-        void update() {
-            if(!isAttachedToWindow()||getWindowVisibility()!=VISIBLE||!isShown()||!motion||!ValueAnimator.areAnimatorsEnabled()) {
+        private void update() {
+            if(!isAttachedToWindow()||getWindowVisibility()!=VISIBLE||!isShown()||
+                !motion||!inViewport||!ValueAnimator.areAnimatorsEnabled()) {
                 stop();
                 return;
             }
-            if(anim!=null)return;
-            anim=ValueAnimator.ofFloat(0,1);
-            anim.setDuration(14000);
-            anim.setRepeatCount(ValueAnimator.INFINITE);
-            anim.setInterpolator(new LinearInterpolator());
-            anim.addUpdateListener(a-> {
-                phase=(float)a.getAnimatedValue();invalidate();
+            if(ambience!=null)return;
+            ambience=ValueAnimator.ofFloat(0,1);
+            ambience.setDuration(16000);
+            ambience.setRepeatCount(ValueAnimator.INFINITE);
+            ambience.setInterpolator(new LinearInterpolator());
+            ambience.addUpdateListener(animation->{
+                phase=(float)animation.getAnimatedValue();
+                invalidate();
             });
-            anim.start();
+            ambience.start();
         }
-        void stop() {
-            if(anim!=null) {
-                anim.cancel();
-                anim=null;
+        private void stopProgress() {
+            if(progressAnimation!=null) {
+                progressAnimation.cancel();
+                progressAnimation=null;
             }
         }
-        @Override protected void onDraw(Canvas c) {
-            float w=getWidth(),h=getHeight();
-            if(w<=0||h<=0)return;
-            float x=w/2,y=h/2,r=Math.min(w,h)*.30f;
-            float wave=(float)Math.sin(phase*2*Math.PI);
-            p.setStyle(Paint.Style.FILL);
-            p.setShader(new RadialGradient(x,y,r*1.65f,new int[] {
-                0x00ffffff,0x25ffffff,0x93bad0d9,0x5099b8c8,0x00ffffff
-            },new float[] {
-                0,.36f,.56f,.75f,1
-            },Shader.TileMode.CLAMP));
-            c.drawCircle(x,y,r*1.65f,p);
-            p.setShader(new RadialGradient(x-r*.30f,y-r*.48f,r*1.65f,new int[] {
-                0xfaffffff,0xe5eef4f3,0xf0bed1d7,0xf09ab5c4
-            },new float[] {
-                0,.45f,.84f,1
-            },Shader.TileMode.CLAMP));
-            c.drawCircle(x,y,r*.87f,p);
-            p.setShader(null);
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(dp(getContext(),1));
-            for(int j=0;j<3;j++) {
-                p.setColor(0x65ffffff);
-                c.drawCircle(x,y,r*(1.0f+j*.19f),p);
+        private void stop() {
+            if(ambience!=null) {
+                ambience.cancel();
+                ambience=null;
             }
-            p.setColor(0x43426c7c);
-            p.setPathEffect(new DashPathEffect(new float[] {
-                dp(getContext(),1),dp(getContext(),6)
-            },0));
-            c.drawCircle(x,y,r*1.48f,p);
-            p.setPathEffect(null);
-            for(int j=0;j<3;j++) {
-                Path path=new Path();
-                float rr=r*(.97f+j*.045f);
-                for(int a=0;a<=180;a++) {
-                    double angle=2*Math.PI*a/180;
-                    float d=rr+(float)(r*.045*Math.sin(angle*3+phase*2*Math.PI+j*1.8)+r*.018*Math.cos(angle*5-j));
-                    float xx=x+d*(float)Math.cos(angle),yy=y+d*(float)Math.sin(angle);
-                    if(a==0)path.moveTo(xx,yy);
-                    else path.lineTo(xx,yy);
-                }
-                path.close();
-                p.setColor(j==1?0xf5ffffff:0xbbffffff);
-                p.setStrokeWidth(dp(getContext(),1.25f));
-                c.drawPath(path,p);
-            }
-            p.setStrokeWidth(dp(getContext(),3));
-            p.setStrokeCap(Paint.Cap.ROUND);
-            p.setColor(0x35426c7c);
-            RectF ring=new RectF(x-r*.98f,y-r*.98f,x+r*.98f,y+r*.98f);
-            c.drawArc(ring,-90,360,false,p);
-            if(progress>0) {
-                p.setColor(0xff427986);
-                c.drawArc(ring,-90,progress*3.6f,false,p);
-            }
-            p.setStrokeCap(Paint.Cap.BUTT);
-            p.setStyle(Paint.Style.FILL);
-            for(int i=0;i<23;i++) {
-                double a=i*2.39996;
-                float rr=r*(1.12f+(i%4)*.095f);
-                float alpha=(i%3==0?135:80)+wave*16;
-                p.setColor(Color.argb(Math.max(20,(int)alpha),255,255,255));
-                c.drawCircle(x+rr*(float)Math.cos(a),y+rr*(float)Math.sin(a),dp(getContext(),i%5==0?1.7f:1),p);
-            }
-            p.setShader(null);
-        }
-    }
-    /** Original atmospheric Aegean scene, inspired by antique architecture rather than copied artwork. */
-    static final class AegeanScene extends View {
-        final Paint p=new Paint(3);
-        AegeanScene(Context c) {
-            super(c);
-            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        }
-        void fill(Canvas c,int color,float... points) {
-            p.setShader(null);
-            p.setColor(color);
-            p.setStyle(Paint.Style.FILL);
-            Path a=new Path();
-            a.moveTo(points[0],points[1]);
-            for(int i=2;i<points.length;i+=2)a.lineTo(points[i],points[i+1]);
-            a.close();
-            c.drawPath(a,p);
+            stopProgress();
+            displayedProgress=goal;
         }
         @Override protected void onDraw(Canvas canvas) {
-            float w=getWidth(),h=getHeight();
-            if(w==0||h==0)return;
-            canvas.save();
-            canvas.scale(w/360f,h/130f);
-            p.setStyle(Paint.Style.FILL);
-            p.setShader(new LinearGradient(0,0,0,130,new int[] {
-                0xffc4d7df,0xffe8ebe5,0xfff4e5d0
-            },new float[] {
-                0,.58f,1
-            },Shader.TileMode.CLAMP));
-            canvas.drawRect(0,0,360,130,p);
-            p.setShader(null);
-            p.setColor(0xfffbf3df);
-            canvas.drawCircle(110,37,21,p);
-            fill(canvas,0xffb0c4c8,0,70,50,51,78,57,104,68,139,58,166,72,190,66,224,58,269,75,360,68,360,130,0,130);
-            fill(canvas,0xffa3b9bd,0,81,70,78,135,86,178,80,222,87,275,80,360,85,360,130,0,130);
-            p.setColor(0xffb5cdd0);
-            canvas.drawRect(0,84,360,130,p);
-            for(int i=0;i<8;i++) {
-                float y=88+i*5;
-                float start=(i*43)%240;
-                p.setColor(i%2==0?0x55ffffff:0x405a8c9a);
-                canvas.drawRect(start,y,Math.min(360,start+95+i*11),y+1.5f,p);
+            if(radius<=0)return;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setAlpha(255);
+            paint.setShader(atmosphere);
+            canvas.drawCircle(x,y,radius*1.79f,paint);
+            paint.setShader(orbFace);
+            canvas.drawCircle(x,y,radius,paint);
+            paint.setShader(orbRim);
+            canvas.drawCircle(x,y,radius,paint);
+
+            paint.setShader(null);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(density);
+            paint.setColor(0x9fffffff);
+            canvas.drawOval(innerTrack,paint);
+            paint.setColor(0x52608ea4);
+            paint.setPathEffect(dotted);
+            canvas.drawOval(outerTrack,paint);
+            paint.setPathEffect(null);
+            for(int line=0;line<2;line++)drawTrace(canvas,line);
+            paint.setStrokeWidth(2.6f*density);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setColor(0x49478095);
+            canvas.drawOval(progressRing,paint);
+            if(displayedProgress>0) {
+                paint.setAlpha(255);
+                paint.setShader(progressTint);
+                canvas.drawArc(progressRing,-90,displayedProgress*3.6f,false,paint);
+                paint.setShader(null);
             }
-            // Foreground ruin: perspective floor, luminous column fluting and classical capitals.
-            fill(canvas,0xffe1dbca,238,101,360,91,360,130,181,130);
-            fill(canvas,0xffb5b7b0,231,108,360,98,360,103,221,114);
-            fill(canvas,0xfff5efdf,221,114,360,103,360,110,207,121);
-            fill(canvas,0xffc5c5bc,207,121,360,110,360,116,194,127);
-            for(int i=0;i<3;i++) {
-                float x=245+i*43,base=105-i*4,top=14-i*7,ww=22+i*3;
-                p.setShader(new LinearGradient(x,0,x+ww,0,new int[] {
-                    0xffc1c6c3,0xfffbf8ed,0xffd8d7cb,0xffa0b2b7
-                },new float[] {
-                    0,.27f,.66f,1
-                },Shader.TileMode.CLAMP));
-                canvas.drawRect(x+3,top+12,x+ww-3,base-8,p);
-                p.setShader(null);
-                for(int j=1;j<5;j++) {
-                    p.setColor(0x4163787e);
-                    float xx=x+3+(ww-6)*j/5f;
-                    canvas.drawRect(xx,top+14,xx+.7f,base-9,p);
-                }
-                p.setColor(0xffe5e3d6);
-                canvas.drawRect(x,top+7,x+ww,top+12,p);
-                p.setColor(0xfffbf7eb);
-                canvas.drawRect(x-2,top+3,x+ww+2,top+7,p);
-                p.setColor(0xffc5c8bc);
-                canvas.drawRect(x-1,base-8,x+ww+1,base-4,p);
-                p.setColor(0xfff0eddf);
-                canvas.drawRect(x-3,base-4,x+ww+3,base,p);
+            paint.setStrokeCap(Paint.Cap.BUTT);
+            paint.setStyle(Paint.Style.FILL);
+            double drift=phase*FULL_TURN;
+            for(int i=0;i<18;i++) {
+                double angle=i*2.39996+drift*(i%2==0?1:-1);
+                float distance=radius*(1.15f+(i%4)*.093f);
+                paint.setColor(i%5==0?0xa35c91aa:0xcaffffff);
+                canvas.drawCircle(x+distance*(float)Math.cos(angle),y+distance*(float)Math.sin(angle),
+                    density*(i%4==0?1.55f:.85f),paint);
             }
-            fill(canvas,0xfff2eee1,232,9,360,-10,360,6,232,22);
-            fill(canvas,0xffb7c4c4,232,22,360,6,360,11,232,27);
-            canvas.restore();
-            p.setShader(null);
+        }
+        private void drawTrace(Canvas canvas,int line) {
+            trace.rewind();
+            for(int i=0;i<SAMPLES;i++) {
+                double angle=FULL_TURN*i/SAMPLES;
+                float offset=(float)Math.sin(angle*3+phase*FULL_TURN+line*1.7);
+                float distance=radius*(1.035f+line*.085f+.032f*offset+.012f*detail[i+line*SAMPLES]);
+                float px=x+distance*cosine[i],py=y+distance*sine[i];
+                if(i==0)trace.moveTo(px,py);
+                else trace.lineTo(px,py);
+            }
+            trace.close();
+            paint.setColor(line==0?0xe8ffffff:0xb2ffffff);
+            canvas.drawPath(trace,paint);
         }
     }
     /** Consistent single-weight, native vector icons, not emoji glyphs. */

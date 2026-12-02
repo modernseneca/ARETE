@@ -5,6 +5,9 @@ import org.json.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.zip.*;
 /** Run on an isolated emulator only. Tests Android JSON, persistence, reminders and text EPUB parsing. */
 public final class NativeChecks extends Instrumentation {
@@ -45,6 +48,17 @@ public final class NativeChecks extends Instrumentation {
             check(book.optString("title").equals("Test Book"),"EPUB metadata");
             String text=book.getJSONArray("chapters").getJSONObject(0).optString("text");
             check(text.contains("Practice virtue.")&&!text.contains("NOT READER TEXT"),"safe native EPUB text");
+            JSONObject backup=new JSONObject(again.data.toString());
+            Store.put(backup,"philosopher","confucius");
+            Store.put(backup,"batterySaver",true);
+            Set<String> guides=new HashSet<>(Arrays.asList("marcus","confucius"));
+            again.restore(backup,guides);
+            Store restored=new Store(getTargetContext());
+            check("confucius".equals(restored.data.optString("philosopher")),"expanded guide restored");
+            check(restored.data.optBoolean("batterySaver"),"battery preference restored");
+            Store.put(backup,"philosopher","unknown");
+            again.restore(backup,guides);
+            check("marcus".equals(again.data.optString("philosopher")),"unknown guide falls back");
             again.data=Store.fresh();
             again.save();
             results.putString("stream","\nARETE_NATIVE_CHECKS: PASS\n");

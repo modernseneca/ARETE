@@ -75,13 +75,13 @@ final class SculptureView extends GLSurfaceView {
         final Context c;
         volatile float yaw=-.38f,pitch=.16f;
         volatile boolean flip=false;
-        boolean imported;
+        boolean imported,museum;
         int program,vbo,count;
         float aspect=1;
         Scene(Context c) {
             this.c=c;
         }
-        static final String VERT="attribute vec3 p; attribute vec3 n; uniform float yaw,pitch,aspect,up; varying vec3 N; varying vec3 P; vec3 rot(vec3 a){if(up>0.5)a=vec3(a.x,a.z,-a.y); float cc=cos(yaw),ss=sin(yaw);a=vec3(cc*a.x+ss*a.z,a.y,-ss*a.x+cc*a.z);cc=cos(pitch);ss=sin(pitch);return vec3(a.x,cc*a.y-ss*a.z,ss*a.y+cc*a.z);} void main(){P=rot(p);N=rot(n);float d=3.4-P.z;float fit=min(1.,aspect);gl_Position=vec4(P.x*2.55*fit/aspect,P.y*2.55*fit,(d-2.8)*0.7,d);}";
+        static final String VERT="attribute vec3 p; attribute vec3 n; uniform float yaw,pitch,aspect,up,zoom; varying vec3 N; varying vec3 P; vec3 rot(vec3 a){if(up>0.5)a=vec3(a.x,a.z,-a.y); float cc=cos(yaw),ss=sin(yaw);a=vec3(cc*a.x+ss*a.z,a.y,-ss*a.x+cc*a.z);cc=cos(pitch);ss=sin(pitch);return vec3(a.x,cc*a.y-ss*a.z,ss*a.y+cc*a.z);} void main(){P=rot(p);N=rot(n);float d=3.4-P.z;float fit=min(1.,aspect);gl_Position=vec4(P.x*zoom*fit/aspect,P.y*zoom*fit,(d-2.8)*0.7,d);}";
         static final String FRAG="precision mediump float; varying vec3 N; varying vec3 P; void main(){vec3 n=normalize(N);float key=max(dot(n,normalize(vec3(-.7,.9,1.4))),0.);float rim=pow(max(0.,1.-abs(n.z)),3.);float bounce=max(dot(n,normalize(vec3(.8,-.4,.2))),0.);float detail=.022*sin(P.x*33.+P.y*13.);vec3 col=vec3(.40,.48,.54)+key*vec3(.54,.49,.42)+rim*vec3(.12,.14,.16)+bounce*vec3(.08,.10,.12)+detail;gl_FragColor=vec4(col,1.);}";
         int shader(int type,String src) {
             int s=GLES20.glCreateShader(type);
@@ -99,10 +99,12 @@ final class SculptureView extends GLSurfaceView {
         }
         MeshData load() {
             File f=new File(c.getFilesDir(),"sculpture.stl");
-            try(InputStream in=f.exists()?new FileInputStream(f):c.getAssets().open("marcus.stl")) {
+            museum=!f.exists();
+            try(InputStream in=museum?c.getAssets().open("marcus.stl"):new FileInputStream(f)) {
                 return MeshData.fromSTL(EpubBook.read(in,MeshData.LIMIT));
             }
             catch(Exception e) {
+                museum=false;
                 return MeshData.portico();
             }
         }
@@ -141,6 +143,7 @@ final class SculptureView extends GLSurfaceView {
             if(GLES20.glGetError()!=GLES20.GL_NO_ERROR) {
                 MeshData fallback=MeshData.portico();
                 imported=false;
+                museum=false;
                 count=fallback.count;
                 GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER,fallback.vertices.remaining()*4,fallback.vertices,GLES20.GL_STATIC_DRAW);
             }
@@ -164,7 +167,9 @@ final class SculptureView extends GLSurfaceView {
             uniform("yaw",yaw);
             uniform("pitch",pitch);
             uniform("aspect",aspect);
-            uniform("up",imported^flip?1:0);
+            // The bundled scan is already Y-up. Imported files keep the Z-up default.
+            uniform("up",((imported&&!museum)^flip)?1:0);
+            uniform("zoom",museum?3.0f:2.55f);
             GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,count);
         }
     }

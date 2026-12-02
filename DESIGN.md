@@ -4,11 +4,11 @@ The five supplied Pinterest screens are references, not assets to redistribute. 
 
 | Reference | Observed visual principle | Native implementation |
 |---|---|---|
-| NeuroAstro | Central fluid luminous orb, concentric wave paths, orbiting pill controls, restrained space around a single interaction | Today commitment orb, four tappable check-in bubbles, softly illuminated layered rings, native progress indicator and reduced-motion setting |
-| Minimalist pastel home-screen collection | Spacious typography; hazy sky/sea layers; quiet, sparse surfaces; atmospheric colour | Pale mineral background, editorial greeting, original Aegean landscape/ruin illustration, ivory and muted blue-green palette |
+| NeuroAstro | Central fluid luminous orb, concentric wave paths, orbiting pill controls, restrained space around a single interaction | Today commitment orb, four staggered tappable check-in bubbles, softly illuminated layered rings, native progress indicator and reduced-motion setting |
+| Minimalist pastel home-screen collection | Spacious typography; hazy sky/sea layers; quiet, sparse surfaces; atmospheric colour | Pale mineral background, editorial greeting, Cape Sounion photograph, ivory and muted blue-green palette |
 | Casino/social UI | Rounded full-bleed panels, floating transparent navigation bar with visible content underneath, active icon highlight | Native translucent floating dock with sampled backdrop, clipping, API 31+ blur and low-resolution fallback; individual rounded active state and central create bubble. No casino-related content. |
-| Beauty studio | Content arranged in layered rounded cards, image-led composition, pill filters, rounded bottom sheets | Aegean scene inset within reflection card, overlapping translucent label, horizontal pill tabs, native rounded create/edit sheets |
-| Notes concept | Soft colour transitions, glass-like floating controls, modular asymmetric surfaces, generous rounded corners | Layered native canvas gradients, orbit panel, focus/rhythm bento row, glass habit controls, restrained visual density |
+| Beauty studio | Content arranged in layered rounded cards, image-led composition, pill filters, rounded bottom sheets | Cape Sounion photograph inset within the daily wisdom card, overlapping translucent label, horizontal pill tabs, native rounded create/edit sheets |
+| Notes concept | Soft colour transitions, glass-like floating controls, modular asymmetric surfaces, generous rounded corners | Layered native canvas gradients, orbit on the page backdrop, focus and week summaries, glass habit controls, restrained visual density |
 
 ## Design tokens
 
@@ -22,15 +22,16 @@ The five supplied Pinterest screens are references, not assets to redistribute. 
 - Native system sans for controls; native serif for philosophical reflection, main headings and EPUB reading.
 - Original native vector iconography; no licensed typefaces or copied Pinterest imagery.
 
-## Native layout and animation safeguards
+## Today and the navigation dock
 
-- `FrameLayout` root with a native `ScrollView` and independent fixed-height floating dock.
-- Orb stage height is explicit (251 dp or 283 dp); its View draws in its measured bounds. No child calculates or changes its parent's height. Habit check-ins update existing labels, bubble styles and the orbit percentage instead of rebuilding the Today screen.
-- Orb motion animates only the internal curves and light. It stops when its window/view is no longer visible or when reduced motion/system animation settings are disabled. A scrolling view may still animate while attached to its visible window; profile battery use on device.
-- Glass sampling draws the independent background and content views, not the dock or root. The sample is downscaled, the dock has fixed bounds, and Android 12+ applies a native `RenderEffect` blur. Earlier devices use a downsampled soft-glass fallback. This is not HTML/CSS backdrop-filter.
-- Native 3D scene lives in its own 260 dp viewport in Academy → Gallery. OpenGL ES renders real geometry with a fixed projection; drag or keyboard arrows rotate it, no infinite layout loop or automatic frame loop. A CC0 museum scan can be bundled if the verified download succeeds. Otherwise, original Doric-inspired geometry is used.
-- UI navigation fades/translates briefly; reduced motion and system animator settings are respected. Default Android dialog/system transitions may depend on system settings.
+The 0.5.1 Today layout puts the luminous orb directly on the mineral backdrop. The four check-in pills sit at staggered positions around the ring. They retain native focus, click and accessibility states. The color and length of the ring show progress alongside the numeric count. The fixed stage is 258 dp on narrow phones or 286 dp at standard widths, with 36 dp added for large text. Drawing coordinates depend only on measured bounds. Checking in updates existing views.
 
-## Scope and visual verification
+The floating dock is 66 dp tall. It samples the separate backdrop and scroll content into a reusable downsampled bitmap. Android 12 and later apply a native blur; earlier versions use a softened sample. Navigation has a 48 dp create button and 54 dp tab targets. The selected icon has a highlighted surface and a separate selected state for accessibility.
 
-This is the implemented native source design, not an emulator screenshot. The Android compiler, SDK and emulator were unavailable in the authoring environment, so visual parity and native device behaviour are pending the CI run and manual review. The workflow produces screenshots of the actual emulator if successful. Review the dock blur, 3D framing and accessibility at 320–430 dp phone widths, tablet/landscape widths, and large font settings before release.
+On Today the ambient animation pauses when the orbit leaves the scroll viewport or when the app goes to the background. Reduced motion and battery saver also pause orbit and navigation animation. The OpenGL sculpture viewport is fixed at 260 dp and renders only when needed. The packaged Marcus scan uses its source Y-up orientation. User-imported scans retain the Z-up default and a manual axis control.
+
+## Asset credits
+
+- Cape Sounion and the Temple of Poseidon, photograph by George E. Koronaios, 9 June 2018. Resized and cropped within the app. CC0 1.0. [Wikimedia Commons source](https://commons.wikimedia.org/wiki/File:Cape_Sounion_and_the_Temple_of_Poseidon_on_June_9,_2018.jpg)
+- Bust of Marcus Aurelius, Ra 61 b. Musée Saint-Raymond and IMA Solutions. CC0 1.0. [Wikimedia Commons source and scan](https://commons.wikimedia.org/wiki/File:MSR-Marc_Aur%C3%A8le-Ra61b.stl)
+- The source-text catalogue links to named editions, including public-domain editions from Project Gutenberg. External catalogue links require a browser connection. The app bundles its own practical exercises and clearly labels modern reflections.

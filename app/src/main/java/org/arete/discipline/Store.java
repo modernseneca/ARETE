@@ -191,7 +191,7 @@ final class Store {
     static String clip(String s,int n) {
         return s.substring(0,Math.min(n,s.length()));
     }
-    void restore(JSONObject src) {
+    void restore(JSONObject src,Set<String> guideIds) {
         if(src.optInt("version")!=1||src.optJSONArray("habits")==null||src.optJSONArray("tasks")==null||src.optJSONObject("logs")==null)throw new IllegalArgumentException("Not an Areté version 1 backup");
         JSONObject next=fresh();
         put(next,"habits",new JSONArray());
@@ -239,10 +239,11 @@ final class Store {
         if(l!=null)for(int i=0;i<Math.min(200,l.length());i++)if(l.opt(i) instanceof String)clean.put(clip(l.optString(i),100));
         put(next,"lessons",clean);
         String p=src.optString("philosopher");
-        put(next,"philosopher",Arrays.asList("marcus","seneca","epictetus","aristotle").contains(p)?p:"marcus");
+        put(next,"philosopher",guideIds.contains(p)?p:"marcus");
         put(next,"font",Math.max(15,Math.min(28,src.optInt("font",20))));
         put(next,"reviewTime",DailyMath.validTime(src.optString("reviewTime"))?src.optString("reviewTime"):"");
         put(next,"reducedMotion",src.optBoolean("reducedMotion"));
+        put(next,"batterySaver",src.optBoolean("batterySaver"));
         put(next,"books",get("books"));
         data=next;
         save();
