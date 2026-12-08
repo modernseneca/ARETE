@@ -1,9 +1,11 @@
 package org.arete.discipline;
+import android.app.NotificationManager;
 import android.content.*;
 import org.json.*;
 import java.time.*;
 import java.util.*;
 final class Store {
+    static final int MAX_BACKUP_BYTES=5*1024*1024;
     final Context context;
     JSONObject data;
     Store(Context c) {
@@ -78,7 +80,7 @@ final class Store {
     }
     void ensure() {
         for(String key:new String[] {
-            "habits","tasks","goals","journal","lessons","books","focusSessions"
+            "habits","tasks","goals","journal","lessons","books","focusSessions","calendarEvents"
         })array(data,key);
         object(data,"logs");
         if(data.optInt("version")!=1)put(data,"version",1);
@@ -129,15 +131,36 @@ final class Store {
         return null;
     }
     void remove(String key,String id) {
+        if(removeEntry(key,id))save();
+    }
+    boolean deleteHabit(String id) {
+        if(!removeEntry("habits",id))return false;
+        JSONObject logs=object(data,"logs");
+        Iterator<String> dates=logs.keys();
+        while(dates.hasNext()) {
+            JSONArray checkins=logs.optJSONArray(dates.next());
+            if(checkins==null)continue;
+            boolean removed=false;
+            for(int i=checkins.length()-1;i>=0;i--)if(id.equals(checkins.optString(i))) {
+                checkins.remove(i);
+                removed=true;
+            }
+            if(removed&&checkins.length()==0)dates.remove();
+        }
+        save();
+        context.getSystemService(NotificationManager.class).cancel("h-"+id,1);
+        return true;
+    }
+    private boolean removeEntry(String key,String id) {
         JSONArray a=get(key);
         for(int i=0;i<a.length();i++) {
             JSONObject o=a.optJSONObject(i);
             if(o!=null&&id.equals(o.optString("id"))) {
                 a.remove(i);
-                save();
-                return;
+                return true;
             }
         }
+        return false;
     }
     boolean hasLesson(String id) {
         JSONArray a=get("lessons");
@@ -169,24 +192,56 @@ final class Store {
     void save() {
         ensure();
         context.getSharedPreferences("native_state",0).edit().putString("data",data.toString()).apply();
+        LauncherWidgets.refresh(context);
         sync();
     }
     void sync() {
         JSONArray a=new JSONArray();
         String day=today();
-        for(JSONObject h:active(LocalDate.now()))if(DailyMath.validTime(h.optString("time")))a.put(obj("id","h-"+h.optString("id"),"title",h.optString("name"),"daily",true,"time",h.optString("time"),"skipDate",done(h.optString("id"),day)?day:""));
-        for(JSONObject t:items(get("tasks")))if(!t.optBoolean("done")) {
-            try {
-                long at=LocalDateTime.parse(t.optString("reminder")).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
-                if(at>System.currentTimeMillis())a.put(obj("id","t-"+t.optString("id"),"title",t.optString("name"),"daily",false,"at",at));
-            }
-            catch(Exception ignored) {
-            }
-        }
+        for(JSONObject h:active(LocalDate.now()))if(DailyMath.validTime(h.optString("time")))a.put(obj("id","h-"+h.optString("id"),"title",h.optString("name"),"daily",true,"time",h.optString("time"),"endDate",h.optString("end"),"skipDate",done(h.optString("id"),day)?day:""));
+        addCalendarReminders(a,get("tasks"),"t-");
+        addCalendarReminders(a,get("calendarEvents"),"e-");
+        JSONArray linked=LinkedAlarmJob.scheduled(context);
+        for(int i=0;i<linked.length();i++)a.put(linked.optJSONObject(i));
         if(DailyMath.validTime(data.optString("reviewTime")))a.put(obj("id","review","title","Evening examination","daily",true,"time",data.optString("reviewTime")));
-        if(data.optLong("focusEnd")>System.currentTimeMillis())a.put(obj("id","focus","title","Focus session complete","daily",false,"at",data.optLong("focusEnd")));
+        if(data.optLong("focusEnd")>0)a.put(obj("id","focus","title","Focus session complete","daily",false,"at",data.optLong("focusEnd"),"alarm",true,"kind","Focus timer complete"));
         ReminderScheduler.sync(context,a.toString());
     }
+
+    private void addCalendarReminders(JSONArray schedule,JSONArray entries,String prefix) {
+        boolean starts=AlarmOptions.enabled(context,AlarmOptions.STARTS);
+        boolean event="e-".equals(prefix);
+        ZoneId zone=ZoneId.systemDefault();
+        for(JSONObject item:items(entries)) {
+            if(item.optBoolean("done"))continue;
+            String id=prefix+item.optString("id");
+            long reminder=reminderMillis(item.optString("reminder"),zone);
+            String title=item.optString("name");
+            int repeat=item.optInt(RepeatReminder.MINUTES);
+            long anchor=item.optLong(RepeatReminder.ANCHOR);
+            if(!event&&RepeatReminder.valid(anchor,repeat)) {
+                reminder=anchor;
+                schedule.put(obj("id",id,"title",title,"at",anchor,"alarm",true,
+                    RepeatReminder.MINUTES,repeat,"kind","Repeating task reminder"));
+            } else if(reminder>0)schedule.put(obj("id",id,"title",title,"at",reminder,"alarm",true,
+                "kind",event?"Event reminder":"Task reminder"));
+            String date=item.optString("due");
+            long start=reminderMillis(date+"T"+item.optString("calendarStart"),zone);
+            if(starts&&start>0&&start!=reminder)schedule.put(obj("id","s"+id,"title",title,"at",start,"alarm",true,
+                "kind",event?"Event starts now":"Task starts now"));
+            if(event&&AlarmOptions.enabled(context,AlarmOptions.ENDS)) {
+                long end=reminderMillis(date+"T"+item.optString("calendarEnd"),zone);
+                if(end>start&&start>0&&end!=reminder)schedule.put(obj("id","z"+id,"title",title,"at",end,"alarm",true,
+                    "kind","Event ends now"));
+            }
+        }
+    }
+
+    private static long reminderMillis(String localDateTime,ZoneId zone) {
+        try {return LocalDateTime.parse(localDateTime).atZone(zone).toInstant().toEpochMilli();}
+        catch(DateTimeException ignored) {return 0;}
+    }
+
     // V4 backups contain tracking data but never embedded EPUB chapter files.
     static String clip(String s,int n) {
         return s.substring(0,Math.min(n,s.length()));
@@ -196,8 +251,10 @@ final class Store {
         JSONObject next=fresh();
         put(next,"habits",new JSONArray());
         Set<String> ids=new HashSet<>();
-        for(JSONObject h:items(src.optJSONArray("habits"))) {
-            if(ids.size()>=300)break;
+        JSONArray habits=src.optJSONArray("habits");
+        for(int i=0;i<habits.length();i++) {
+            JSONObject h=habits.optJSONObject(i);
+            if(h==null)continue;
             String id=h.optString("id");
             if(!id.matches("[A-Za-z0-9_-]{1,70}")||!ids.add(id))continue;
             JSONObject v=obj("id",id,"name",clip(h.optString("name","Habit"),100),"target",clip(h.optString("target"),120),"icon",clip(h.optString("icon","check"),24),"time",DailyMath.validTime(h.optString("time"))?h.optString("time"):"","start",DailyMath.validDate(h.optString("start"))?h.optString("start"):today());
@@ -206,29 +263,54 @@ final class Store {
         }
         JSONObject logs=src.optJSONObject("logs");
         Iterator<String> it=logs.keys();
-        int n=0;
-        while(it.hasNext()&&n++<4000) {
+        while(it.hasNext()) {
             String d=it.next();
             JSONArray old=logs.optJSONArray(d);
             if(!DailyMath.validDate(d)||old==null)continue;
             JSONArray clean=new JSONArray();
             Set<String> seen=new HashSet<>();
-            for(int j=0;j<Math.min(300,old.length());j++) {
+            for(int j=0;j<old.length();j++) {
                 String id=old.optString(j);
                 if(ids.contains(id)&&seen.add(id))clean.put(id);
             }
             put(object(next,"logs"),d,clean);
         }
         for(String k:new String[] {
-            "tasks","goals","journal","focusSessions"
+            "tasks","goals","journal","focusSessions","calendarEvents"
         }) {
             JSONArray old=src.optJSONArray(k),out=new JSONArray();
-            if(old!=null)for(int i=0;i<Math.min(k.equals("focusSessions")?4000:500,old.length());i++) {
+            if(k.equals("calendarEvents")&&old==null) {
+                put(next,k,get(k));
+                continue;
+            }
+            if(old!=null)for(int i=0;i<old.length();i++) {
                 JSONObject o=old.optJSONObject(i);
                 if(o==null)continue;
-                String id=o.optString("id",Store.id());
+                String id=o.optString("id");
                 if(!id.matches("[A-Za-z0-9_-]{1,70}"))id=Store.id();
-                if(k.equals("tasks"))out.put(obj("id",id,"name",clip(o.optString("name","Task"),180),"due",DailyMath.validDate(o.optString("due"))?o.optString("due"):today(),"priority",clip(o.optString("priority","Normal"),20),"reminder",clip(o.optString("reminder"),30),"done",o.optBoolean("done")));
+                if(k.equals("tasks")||k.equals("calendarEvents")) {
+                    JSONObject item=obj("id",id,"name",clip(o.optString("name","Task"),180),
+                        "due",DailyMath.validDate(o.optString("due"))?o.optString("due"):today(),
+                        "priority",clip(o.optString("priority","Normal"),20),
+                        "reminder",clip(o.optString("reminder"),30),"done",k.equals("tasks")&&o.optBoolean("done"));
+                    String start=o.optString("calendarStart"), end=o.optString("calendarEnd");
+                    if(DailyMath.validTime(start)) {
+                        put(item,"calendarStart",start);
+                        if(DailyMath.validTime(end)&&end.compareTo(start)>0)put(item,"calendarEnd",end);
+                    }
+                    put(item,"calendarNotes",clip(o.optString("calendarNotes"),5000));
+                    if(o.has("calendarImportant"))put(item,"calendarImportant",o.optBoolean("calendarImportant"));
+                    if(item.optBoolean("done")&&DailyMath.validDate(o.optString("completedOn")))
+                        put(item,"completedOn",o.optString("completedOn"));
+                    int repeat=o.optInt(RepeatReminder.MINUTES);
+                    long anchor=o.optLong(RepeatReminder.ANCHOR);
+                    if(k.equals("tasks")&&!item.optBoolean("done")&&RepeatReminder.valid(anchor,repeat)) {
+                        put(item,RepeatReminder.MINUTES,repeat);
+                        put(item,RepeatReminder.ANCHOR,anchor);
+                        item.remove("reminder");
+                    }
+                    out.put(item);
+                }
                 else if(k.equals("goals"))out.put(obj("id",id,"name",clip(o.optString("name"),200),"why",clip(o.optString("why"),500),"target",Math.max(1,Math.min(100000,o.optInt("target",1))),"count",Math.max(0,Math.min(100000,o.optInt("count"))),"unit",clip(o.optString("unit"),40),"due",clip(o.optString("due"),10)));
                 else if(k.equals("journal"))out.put(obj("id",id,"title",clip(o.optString("title"),200),"date",DailyMath.validDate(o.optString("date"))?o.optString("date"):today(),"text",clip(o.optString("text"),10000)));
                 else if(DailyMath.validDate(o.optString("date"))&&o.optInt("minutes")>0&&o.optInt("minutes")<=180)out.put(obj("date",o.optString("date"),"minutes",o.optInt("minutes")));
@@ -236,7 +318,7 @@ final class Store {
             put(next,k,out);
         }
         JSONArray l=src.optJSONArray("lessons"),clean=new JSONArray();
-        if(l!=null)for(int i=0;i<Math.min(200,l.length());i++)if(l.opt(i) instanceof String)clean.put(clip(l.optString(i),100));
+        if(l!=null)for(int i=0;i<l.length();i++)if(l.opt(i) instanceof String)clean.put(clip(l.optString(i),100));
         put(next,"lessons",clean);
         String p=src.optString("philosopher");
         put(next,"philosopher",guideIds.contains(p)?p:"marcus");

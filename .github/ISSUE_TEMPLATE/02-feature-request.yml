@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest a feature or an improvement to a flow you use.
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: Share the situation where you would use the feature.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How should ARETĒ help?
+      description: Describe the change that would make this easier for you.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Example or screenshot
+      description: Optional. Remove private information before posting.

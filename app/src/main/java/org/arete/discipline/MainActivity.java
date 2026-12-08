@@ -12,6 +12,8 @@ import android.os.*;
 import android.provider.Settings;
 import android.text.InputType;
 import android.view.*;
+import android.view.animation.Interpolator;
+import android.view.animation.PathInterpolator;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
 import org.json.*;
@@ -25,14 +27,17 @@ import java.util.concurrent.Executors;
 import static org.arete.discipline.Visuals.*;
 import static org.arete.discipline.Store.*;
 /** Native Views throughout: no WebView, browser canvas, JavaScript or remote services. */
-public final class MainActivity extends Activity implements Visuals.ThemeHost {
+public final class MainActivity extends Activity implements Visuals.ThemeHost, PageScroll.Navigation {
     private static final int IMPORT_EPUB=101, NOTIFY=102, EXPORT=103, RESTORE=104, IMPORT_STL=105;
-    private static final int MATCH=-1, WRAP=-2, DOCK_HEIGHT=62;
+    private static final int MATCH=-1, WRAP=-2, DOCK_HEIGHT=66;
+    private static final List<String> MAIN_PAGES=Arrays.asList("Today","Practice","Academy","Mind");
+    private static final Interpolator PAGE_EASE=new PathInterpolator(.22f,.75f,.18f,1f);
     private static final Typeface SANS=Typeface.create("sans-serif",Typeface.NORMAL), MEDIUM=Typeface.create("sans-serif-medium",Typeface.NORMAL), SERIF=Typeface.create("serif",Typeface.NORMAL);
     private Store store;
     private JSONObject corpus;
-    private FrameLayout root;
-    private ScrollView scroll;
+    private FrameLayout root,pageHost;
+    private PageScroll scroll,outgoingPage;
+    private HorizontalScrollView pageTabs;
     private LinearLayout page,dock;
     private FrameLayout dockShell;
     private FrostedDock frosted;
@@ -41,7 +46,17 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
     private ZoneId deviceZone=ZoneId.systemDefault();
     private TextView localClock;
     private JSONObject profileGuide;
-    private int guideListScroll;
+    private int profileTab;
+    private final ArrayDeque<ReturnPoint> detailHistory=new ArrayDeque<>();
+    private static final class ReturnPoint {
+        final String screen;
+        final int scrollY;
+
+        ReturnPoint(String screen,int scrollY) {
+            this.screen=screen;
+            this.scrollY=scrollY;
+        }
+    }
     private boolean studioFromProfile;
     private TextView timerLabel;
     private Visuals.Orbit orbit;
@@ -63,7 +78,7 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
             refreshAppearance();
             if(store.finishFocus(System.currentTimeMillis())) {
                 toast("Focus session completed");
-                render(false,true);
+                render(true);
             }
             updateTimer();
             handler.postDelayed(this,1000);
@@ -84,7 +99,7 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
             appearance=next;
             applyAppearance();
             if(changedDay||changedZone)store.sync();
-            render(false,true);
+            render(true);
         }
         updateLocalClock(now);
     }
@@ -104,8 +119,8 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         frosted.setNight(appearance.dark);
         int lightBars=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
         if(Build.VERSION.SDK_INT<30) {
-            getWindow().getDecorView().setSystemUiVisibility(appearance.dark?0:lightBars);
-            getWindow().setStatusBarColor(appearance.paper);
+            int layout=View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
+            getWindow().getDecorView().setSystemUiVisibility(layout|(appearance.dark?0:lightBars));
             getWindow().setNavigationBarColor(appearance.paper);
         } else {
             WindowInsetsController bars=getWindow().getInsetsController();
@@ -130,31 +145,14 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         root=new FrameLayout(this);
         root.setClipChildren(false);
         root.setBackgroundColor(appearance.paper);
-        setContentView(root);
-        getWindow().setStatusBarColor(Color.TRANSPARENT);
-        getWindow().setNavigationBarColor(Color.TRANSPARENT);
-        if(Build.VERSION.SDK_INT>=29) {
-            getWindow().setNavigationBarContrastEnforced(false);
-            getWindow().setStatusBarContrastEnforced(false);
-        }
-        if(Build.VERSION.SDK_INT>=30) {
-            getWindow().setDecorFitsSystemWindows(false);
-            root.setOnApplyWindowInsetsListener((v,i)-> {
-                android.graphics.Insets bars=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());android.graphics.Insets ime=i.getInsets(WindowInsets.Type.ime());v.setPadding(bars.left,bars.top,bars.right,Math.max(bars.bottom,ime.bottom));return WindowInsets.CONSUMED;
-            });
-            root.requestApplyInsets();
-        }
-        else {
-            getWindow().setStatusBarColor(PAPER);
-            getWindow().setNavigationBarColor(PAPER);
-        }
         backdrop=new Visuals.Backdrop(this,appearance);
         root.addView(backdrop,new FrameLayout.LayoutParams(MATCH,MATCH));
-        scroll=new ScrollView(this);
-        scroll.setFillViewport(false);
-        scroll.setClipToPadding(false);
-        scroll.setVerticalScrollBarEnabled(false);
-        root.addView(scroll,new FrameLayout.LayoutParams(MATCH,MATCH));
+        FrameLayout content=new FrameLayout(this);
+        content.setClipChildren(false);
+        root.addView(content,new FrameLayout.LayoutParams(MATCH,MATCH));
+        pageHost=new FrameLayout(this);
+        content.addView(pageHost,new FrameLayout.LayoutParams(MATCH,MATCH));
+        scroll=newPageScroll();
         dock=new LinearLayout(this);
         dock.setOrientation(LinearLayout.HORIZONTAL);
         dock.setGravity(Gravity.CENTER_VERTICAL);
@@ -164,14 +162,36 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         frosted=new FrostedDock(this);
         dockShell.addView(frosted,new FrameLayout.LayoutParams(MATCH,MATCH));
         dockShell.addView(dock,new FrameLayout.LayoutParams(MATCH,MATCH));
-        scroll.setOnScrollChangeListener((v,x,y,ox,oy)-> {
-            if(orbit!=null)orbit.refreshVisibility();
-        });
         FrameLayout.LayoutParams dl=new FrameLayout.LayoutParams(dockWidth(),d(DOCK_HEIGHT),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
         dl.bottomMargin=d(12);
-        root.addView(dockShell,dl);
+        content.addView(dockShell,dl);
+        configureSystemBars(content);
+        setContentView(root);
         applyAppearance();
-        render(false,false);
+        root.requestApplyInsets();
+        render(false);
+    }
+    private void configureSystemBars(FrameLayout content) {
+        Window window=getWindow();
+        window.setStatusBarColor(Color.TRANSPARENT);
+        if(Build.VERSION.SDK_INT>=29)window.setStatusBarContrastEnforced(false);
+        if(Build.VERSION.SDK_INT>=30) {
+            window.setDecorFitsSystemWindows(false);
+            window.setNavigationBarColor(Color.TRANSPARENT);
+            window.setNavigationBarContrastEnforced(false);
+            // Only the interactive layer needs insets. The gradient spans the window.
+            root.setOnApplyWindowInsetsListener((view,insets)-> {
+                android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+                android.graphics.Insets ime=insets.getInsets(WindowInsets.Type.ime());
+                content.setPadding(bars.left,bars.top,bars.right,Math.max(bars.bottom,ime.bottom));
+                return WindowInsets.CONSUMED;
+            });
+        } else {
+            root.setOnApplyWindowInsetsListener((view,insets)-> {
+                content.setPadding(0,insets.getSystemWindowInsetTop(),0,0);
+                return insets.consumeSystemWindowInsets();
+            });
+        }
     }
     @Override protected void onStart() {
         super.onStart();
@@ -193,6 +213,8 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         super.onStop();
     }
     @Override protected void onDestroy() {
+        removeOutgoingPage();
+        if(scroll!=null)scroll.animate().cancel();
         handler.removeCallbacksAndMessages(null);
         io.shutdownNow();
         super.onDestroy();
@@ -202,32 +224,23 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         ViewGroup.LayoutParams lp=dockShell.getLayoutParams();
         lp.width=dockWidth();
         dockShell.setLayoutParams(lp);
-        render(false,true);
+        render(true);
     }
     @Override public void onBackPressed() {
-        switch(screen) {
-            case "Profile":
-                screen="Academy";
-                academyTab="Wisdom";
-                render(false,false);
-                scroll.post(()->scroll.scrollTo(0,guideListScroll));
-                return;
-            case "Customize":
-                screen="Today";
-                break;
-            case "Studio":
-                screen=studioFromProfile?"Profile":"Academy";
-                studioFromProfile=false;
-                break;
-            case "Reader":case "Lesson":screen="Academy";
-            break;
-            case "Settings":screen="Today";
-            break;
-            case "Today":super.onBackPressed();
+        ReturnPoint previous=detailHistory.poll();
+        if(previous==null&&screen.equals("Today")) {
+            super.onBackPressed();
             return;
-            default:screen="Today";
         }
-        render(false,false);
+        if(screen.equals("Studio"))studioFromProfile=false;
+        screen=previous==null?"Today":previous.screen;
+        render(-1,false,false);
+        if(previous!=null) {
+            PageScroll restored=scroll;
+            restored.post(()-> {
+                if(restored==scroll)restored.scrollTo(0,previous.scrollY);
+            });
+        }
     }
     private int d(float n) {
         return Visuals.dp(this,n);
@@ -301,6 +314,21 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         pad(v,17,17);
         return v;
     }
+    private GradientDrawable outlinedGradient(int radius,int start,int end,int border) {
+        GradientDrawable surface=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{start,end});
+        surface.setCornerRadius(d(radius));
+        surface.setStroke(Math.max(1,d(.5f)),border);
+        return surface;
+    }
+    private LinearLayout dashboardPanel(int radius,boolean iris) {
+        LinearLayout panel=col();
+        int high=appearance.dark?(iris?0xe82e2837:0xee22302e):(iris?0xeef2eafd:0xf0f5fffc);
+        int low=appearance.dark?(iris?0xf0242128:0xef1c2122):(iris?0xe1e4edf7:0xe1ddebee);
+        int border=appearance.dark?(iris?0x52c1baee:0x52ade9d4):(iris?0x84c5badb:0x91a0c8c6);
+        panel.setBackground(outlinedGradient(radius,high,low,border));
+        pad(panel,16,14);
+        return panel;
+    }
     private void tap(View v,Runnable r) {
         v.setClickable(true);
         v.setFocusable(true);
@@ -313,7 +341,7 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         t.setGravity(Gravity.CENTER);
         t.setMinHeight(d(46));
         t.setPadding(d(12),d(10),d(12),d(10));
-        t.setBackground(ripple(this,primary?shape(this,26,0xff355c6d,0xff477f8c):glass(this,26,0xcfffffff,0xa4e5edeb),26));
+        t.setBackground(ripple(this,primary?shape(this,26,appearance.dark?0xff5f4832:0xff355c6d,appearance.dark?0xff725638:0xff477f8c):glass(this,26,0xcfffffff,0xa4e5edeb),26));
         if(!icon.isEmpty()) {
             t.setCompoundDrawablesRelativeWithIntrinsicBounds(new Icon(this,icon,primary?WHITE:AEGEAN,18),null,null,null);
             t.setCompoundDrawablePadding(d(7));
@@ -343,33 +371,115 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         }
         add(page,bar,21);
     }
-    private void top(String eyebrow,String headline,String subtitle) {
+    private void top(String headline) {
         LinearLayout head=row();
         LinearLayout words=col();
-        add(words,label(eyebrow),0);
-        TextView h=text(headline,36,INK,SERIF);
-        h.setLetterSpacing(-.035f);
-        add(words,h,8);
+        TextView wordmark=label("ARETĒ");
+        wordmark.setTextColor(signal(appearance));
+        wordmark.setLetterSpacing(.24f);
+        add(words,wordmark,0);
+        TextView h=text(headline,38,INK,Typeface.create("sans-serif-light",Typeface.NORMAL));
+        h.setLetterSpacing(-.047f);
+        add(words,h,9);
         weighted(head,words,1,WRAP,0);
         ImageView settings=iconButton("settings","Settings",()->navigate("Settings"));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(d(48),d(48));
         p.leftMargin=d(8);
         head.addView(settings,p);
         add(page,head,4);
-        if(!subtitle.isEmpty())add(page,small(subtitle),8);
+    }
+    private PageScroll newPageScroll() {
+        PageScroll view=new PageScroll(this,this);
+        view.setOnScrollChangeListener((v,x,y,ox,oy)-> {
+            if(v==scroll&&orbit!=null)orbit.refreshVisibility();
+        });
+        pageHost.addView(view,new FrameLayout.LayoutParams(MATCH,MATCH));
+        return view;
+    }
+    private void removeOutgoingPage() {
+        if(outgoingPage==null)return;
+        PageScroll previous=outgoingPage;
+        outgoingPage=null;
+        previous.animate().cancel();
+        pageHost.removeView(previous);
+    }
+    private int horizontalDirection(int direction) {
+        return root.getLayoutDirection()==View.LAYOUT_DIRECTION_RTL?-direction:direction;
+    }
+    @Override public boolean canStartSwipe(PageScroll source,float x,float y) {
+        if(source!=scroll||!MAIN_PAGES.contains(screen))return false;
+        if(pageTabs==null)return true;
+        android.graphics.Rect bars=new android.graphics.Rect();
+        if(!pageTabs.getLocalVisibleRect(bars))return true;
+        int[] location=new int[2];
+        pageTabs.getLocationOnScreen(location);
+        bars.offset(location[0],location[1]);
+        return !bars.contains((int)x,(int)y);
+    }
+    @Override public boolean hasPage(PageScroll source,int direction) {
+        int current=MAIN_PAGES.indexOf(screen);
+        int next=current+horizontalDirection(direction);
+        return source==scroll&&current>=0&&next>=0&&next<MAIN_PAGES.size();
+    }
+    @Override public void previewSwipe(PageScroll source,float translation) {
+        if(source!=scroll||!motionEnabled())return;
+        source.animate().cancel();
+        source.setTranslationX(translation);
+    }
+    @Override public void finishSwipe(PageScroll source,int direction) {
+        if(source!=scroll)return;
+        if(direction==0) {
+            if(motionEnabled())source.animate().translationX(0).setInterpolator(PAGE_EASE).setDuration(200).start();
+            else source.setTranslationX(0);
+            return;
+        }
+        if(hasPage(source,direction)) {
+            pageHost.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            navigate(MAIN_PAGES.get(MAIN_PAGES.indexOf(screen)+horizontalDirection(direction)));
+        }
+    }
+    private boolean motionEnabled() {
+        return !reduced()&&!lowPower();
     }
     private void navigate(String destination) {
+        int from=MAIN_PAGES.indexOf(screen);
+        int to=MAIN_PAGES.indexOf(destination);
+        boolean paging=from>=0&&to>=0;
+        if(destination.equals(screen)) {
+            render(false);
+            return;
+        }
+        if(to>=0)detailHistory.clear();
+        else detailHistory.push(new ReturnPoint(screen,scroll.getScrollY()));
         if(destination.equals("Studio"))studioFromProfile=screen.equals("Profile");
         screen=destination;
-        render(true,false);
+        render(paging?Integer.compare(to,from):1,false,paging);
     }
-    private void render(boolean animation,boolean preserve) {
+    private void render(boolean preserve) {
+        render(0,preserve,false);
+    }
+    private void render(int direction,boolean preserve,boolean paging) {
         if(root==null)return;
         int old=preserve?scroll.getScrollY():0;
+        boolean animate=direction!=0&&motionEnabled()&&pageHost.getWidth()>0;
+        PageScroll previous=scroll;
+        removeOutgoingPage();
+        previous.animate().cancel();
+        previous.setAlpha(1);
+        if(animate&&sculpture==null&&!screen.equals("Studio")) {
+            outgoingPage=previous;
+            previous.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            previous.setLeaving();
+            scroll=newPageScroll();
+        } else {
+            previous.setTranslationX(0);
+            previous.setTranslationY(0);
+        }
         timerLabel=null;
         localClock=null;
         orbit=null;
         sculpture=null;
+        pageTabs=null;
         checkBindings.clear();
         scroll.removeAllViews();
         FrameLayout wrapper=new FrameLayout(this);
@@ -378,7 +488,7 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         int max=widthDp()>650?d(650):MATCH;
         wrapper.addView(page,new FrameLayout.LayoutParams(max,WRAP,Gravity.TOP|Gravity.CENTER_HORIZONTAL));
         scroll.addView(wrapper,new ScrollView.LayoutParams(MATCH,WRAP));
-        boolean main=Arrays.asList("Today","Practice","Academy","Mind").contains(screen);
+        boolean main=MAIN_PAGES.contains(screen);
         dockShell.setVisibility(main?View.VISIBLE:View.GONE);
         page.setPadding(d(20),d(16),d(20),d(main?100:32));
         if(main)buildDock();
@@ -406,16 +516,31 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
             default:screen="Today";
             todayPage();
         }
-        scroll.post(()-> {
-            scroll.scrollTo(0,old);
+        PageScroll displayed=scroll;
+        displayed.post(()-> {
+            if(displayed!=scroll)return;
+            displayed.scrollTo(0,old);
             if(orbit!=null)orbit.refreshVisibility();
         });
-        if(animation&&!reduced()&&!lowPower()) {
-            page.setAlpha(.72f);
-            page.setTranslationY(d(7));
-            page.animate().alpha(1).translationY(0).setDuration(180).start();
+        if(animate&&outgoingPage==previous)animatePage(displayed,previous,horizontalDirection(direction),paging);
+        else if(animate&&!screen.equals("Studio")) {
+            page.setAlpha(.65f);
+            page.setTranslationX(d(28)*horizontalDirection(direction));
+            page.animate().alpha(1).translationX(0).setInterpolator(PAGE_EASE).setDuration(240).start();
         }
         updateTimer();
+    }
+    private void animatePage(PageScroll incoming,PageScroll previous,int direction,boolean paging) {
+        float width=pageHost.getWidth();
+        int duration=paging?340:255;
+        float offset=paging?width*direction:d(42)*direction;
+        incoming.setTranslationX(offset+(paging?previous.getTranslationX():0));
+        incoming.setAlpha(paging?.88f:.2f);
+        incoming.animate().translationX(0).alpha(1).setDuration(duration).setInterpolator(PAGE_EASE).start();
+        previous.animate().translationX(paging?-offset:-offset*.65f).alpha(0)
+            .setDuration(duration).setInterpolator(PAGE_EASE).withEndAction(()-> {
+                if(outgoingPage==previous)removeOutgoingPage();
+            }).start();
     }
     private void buildDock() {
         dock.removeAllViews();
@@ -432,27 +557,26 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
             control.setBackground(ripple(this,shape(this,20,0x00ffffff),20));
 
             ImageView glyph=new ImageView(this);
-            int color=create?WHITE:appearance.ink;
-            glyph.setImageDrawable(new Icon(this,icons[i],color,create?22:20));
+            int color=create?0xff152a2c:active?signal(appearance):appearance.ink;
+            glyph.setImageDrawable(new Icon(this,icons[i],color,create?24:20));
             glyph.setScaleType(ImageView.ScaleType.CENTER);
             glyph.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             if(create) {
-                glyph.setBackground(shape(this,24,0xff2f6475,0xff427b8e));
-                control.addView(glyph,new LinearLayout.LayoutParams(d(44),d(44)));
+                glyph.setBackground(ripple(this,outlinedGradient(17,0xffd1faea,0xffbfb5ed,0xfff5fffa),17));
+                control.addView(glyph,new LinearLayout.LayoutParams(d(47),d(46)));
             } else {
-                int fill=appearance.dark?(active?0xb76c597e:0x80201930)
-                    :(active?0xdbe2eff5:0x96f4f7fa);
-                glyph.setBackground(glass(this,16,fill));
-                control.addView(glyph,new LinearLayout.LayoutParams(d(36),d(29)));
-                TextView caption=text(destination,10,appearance.ink,active?MEDIUM:SANS);
+                int fill=appearance.dark?0x284adaae:0x24285b5d;
+                if(active)glyph.setBackground(outlinedGradient(14,fill,fill,appearance.dark?0x42ade9d4:0x37285b5d));
+                control.addView(glyph,new LinearLayout.LayoutParams(d(38),d(30)));
+                TextView caption=text(destination,10,active?signal(appearance):appearance.ink,active?MEDIUM:SANS);
                 caption.setGravity(Gravity.CENTER);
                 caption.setMaxLines(1);
                 caption.setAutoSizeTextTypeUniformWithConfiguration(8,10,1,android.util.TypedValue.COMPLEX_UNIT_SP);
                 caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
                 control.addView(caption,new LinearLayout.LayoutParams(MATCH,d(16)));
             }
-            tap(control,create?this::createSheet:()->navigate(destination));
-            weighted(dock,control,1,50,0);
+            tap(control,create?()->createSheet(glyph):()->navigate(destination));
+            weighted(dock,control,1,52,0);
         }
     }
     private JSONObject philosopher() {
@@ -467,13 +591,21 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         return LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMM",Locale.getDefault()));
     }
     private void todayPage() {
-        top("ARETĒ  ·  "+dateLabel(),appearance.greeting,"");
+        top(appearance.greeting);
         LinearLayout tools=row();
+        LinearLayout when=col();
+        add(when,text(dateLabel(),14,INK,MEDIUM),0);
         localClock=small("");
-        weighted(tools,localClock,1,WRAP,0);
+        add(when,localClock,3);
         TextView customize=button("Customize Today","widgets",false,()->navigate("Customize"));
-        tools.addView(customize,new LinearLayout.LayoutParams(WRAP,WRAP));
-        add(page,tools,13);
+        if(widthDp()<365&&getResources().getConfiguration().fontScale>1.3f) {
+            add(page,when,8);
+            add(page,customize,10);
+        } else {
+            weighted(tools,when,1,WRAP,0);
+            tools.addView(customize,new LinearLayout.LayoutParams(WRAP,WRAP));
+            add(page,tools,11);
+        }
 
         TodayBoard board=new TodayBoard(store.data);
         ArrayList<TodayBoard.Tile> shown=new ArrayList<>();
@@ -532,7 +664,7 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
                     "Move "+tile.title+(direction<0?" up":" down"),()-> {
                         board.move(tile,direction);
                         saveBoard(board);
-                        render(false,true);
+                        render(true);
                     });
                 arrow.setEnabled(canMove);
                 if(!canMove)arrow.setAlpha(.36f);
@@ -544,7 +676,7 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         }
         add(page,button("Restore default layout","",false,()-> {
             saveBoard(new TodayBoard(new JSONObject()));
-            render(false,true);
+            render(true);
         }),16);
     }
     private void saveBoard(TodayBoard board) {
@@ -552,26 +684,35 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         store.save();
     }
     private void checkInWidget() {
-        LinearLayout dailyOrbit=card(32,0xc8fbffff,0x89b4d6df,0xadbfc7f2);
-        pad(dailyOrbit,10,13);
-        add(dailyOrbit,widgetHeading("Check-in","home"),0);
+        LinearLayout dailyOrbit=dashboardPanel(29,false);
+        LinearLayout heading=widgetHeading("Check-in","home");
+        add(dailyOrbit,heading,0);
+        TextView percent=text("",12,signal(appearance),MEDIUM);
+        percent.setGravity(Gravity.CENTER);
+        int tint=appearance.dark?0x362b9e84:0x18285b5d;
+        int edge=appearance.dark?0x48ade9d4:0x32285b5d;
+        percent.setBackground(outlinedGradient(12,tint,tint,edge));
+        pad(percent,9,6);
+        if(widthDp()<365&&getResources().getConfiguration().fontScale>1.3f) {
+            add(dailyOrbit,percent,6);
+        } else {
+            heading.addView(percent,new LinearLayout.LayoutParams(WRAP,WRAP));
+        }
         FrameLayout stage=new FrameLayout(this);
         stage.setClipChildren(false);
         orbit=new Visuals.Orbit(this,reduced()||lowPower(),appearance);
         stage.addView(orbit,new FrameLayout.LayoutParams(MATCH,MATCH));
         LinearLayout center=col();
         center.setGravity(Gravity.CENTER);
-        TextView count=text("",43,INK,SERIF);
+        TextView count=text("",35,INK,Typeface.create("sans-serif-light",Typeface.NORMAL));
+        count.setFontFeatureSettings("tnum");
         count.setGravity(Gravity.CENTER);
         count.setMaxLines(1);
-        count.setAutoSizeTextTypeUniformWithConfiguration(25,43,1,android.util.TypedValue.COMPLEX_UNIT_SP);
-        center.addView(count,new LinearLayout.LayoutParams(MATCH,d(61)));
-        TextView cap=text("Checked in",12,AEGEAN,MEDIUM);
+        count.setAutoSizeTextTypeUniformWithConfiguration(22,35,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        center.addView(count,new LinearLayout.LayoutParams(MATCH,d(45)));
+        TextView cap=text("Checked in",12,signal(appearance),MEDIUM);
         cap.setGravity(Gravity.CENTER);
         center.addView(cap);
-        TextView percent=text("",12,INK,SANS);
-        percent.setGravity(Gravity.CENTER);
-        center.addView(percent);
         stage.addView(center,new FrameLayout.LayoutParams(d(146),WRAP,Gravity.CENTER));
         checkBindings.add(()-> {
             int[] stats=store.stats(LocalDate.now());
@@ -582,10 +723,10 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         });
 
         ArrayList<JSONObject> habits=store.active(LocalDate.now());
-        int[][] bubbleMargins={{17,26},{5,46},{6,37},{18,23}};
         boolean largeText=getResources().getConfiguration().fontScale>1.3f;
-        int bubbleWidth=Math.min(108,Math.max(84,(widthDp()-72)/3))+(largeText?12:0);
-        for(int i=0;i<Math.min(bubbleMargins.length,habits.size());i++) {
+        dailyOrbit.addView(stage,new LinearLayout.LayoutParams(MATCH,d(largeText?175:158)));
+        LinearLayout pair=null;
+        for(int i=0;i<Math.min(4,habits.size());i++) {
             JSONObject habit=habits.get(i);
             String id=habit.optString("id");
             String name=habit.optString("name");
@@ -601,18 +742,18 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
             chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
             chip.setGravity(Gravity.CENTER);
             chip.setPadding(d(8),0,d(8),0);
-            boolean top=i<2,startSide=i%2==0;
-            FrameLayout.LayoutParams position=new FrameLayout.LayoutParams(d(bubbleWidth),d(48),
-                (top?Gravity.TOP:Gravity.BOTTOM)|(startSide?Gravity.START:Gravity.END));
-            if(startSide)position.setMarginStart(d(bubbleMargins[i][0]));
-            else position.setMarginEnd(d(bubbleMargins[i][0]));
-            if(top)position.topMargin=d(bubbleMargins[i][1]);
-            else position.bottomMargin=d(bubbleMargins[i][1]);
-            stage.addView(chip,position);
+            if(i%2==0) {
+                pair=row();
+                add(dailyOrbit,pair,i==0?1:7);
+            }
+            weighted(pair,chip,1,44,i%2==0?0:7);
             checkBindings.add(()-> {
                 boolean done=store.done(id,today());
-                chip.setBackground(ripple(this,done?glass(this,24,0xffe7f6ed,0xf4a8d6c8)
-                    :glass(this,24,0xf8ffffff,0xe0e4eff4),24));
+                int background=done?(appearance.dark?0x402f9d7b:0xffd9eee3)
+                    :(appearance.dark?0x8e1b2426:0x89f6fcfb);
+                int border=done?(appearance.dark?0x7cade9d4:0x70347e69)
+                    :(appearance.dark?0x38aecad2:0x33466068);
+                chip.setBackground(ripple(this,outlinedGradient(14,background,background,border),14));
                 chip.setCompoundDrawablesRelativeWithIntrinsicBounds(
                     new Icon(this,done?"check":habit.optString("icon","check"),done?SUCCESS:AEGEAN,15),
                     null,null,null);
@@ -622,19 +763,18 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
             });
             tap(chip,()->toggleToday(id));
         }
-        int height=widthDp()<360?240:266;
-        if(largeText)height+=36;
-        dailyOrbit.addView(stage,new LinearLayout.LayoutParams(MATCH,d(height)));
-        TextView prompt=small(habits.isEmpty()?"Add a habit to start checking in.":"Tap a habit to check in.");
-        prompt.setGravity(Gravity.CENTER);
-        add(dailyOrbit,prompt,0);
+        if(habits.isEmpty())add(dailyOrbit,button("Add a habit","plus",true,()->habitForm(null)),0);
+        else if(habits.size()>4)add(dailyOrbit,button("All "+habits.size()+" habits","arrow",false,()-> {
+            practiceTab="Habits";
+            navigate("Practice");
+        }),8);
         add(page,dailyOrbit,13);
     }
     private void reflectionWidget() {
 
         JSONObject guide=philosopher();
         JSONObject reading=dailyReading(guide);
-        LinearLayout panel=card(29,0xf3f5eee8,0xd7e9e5ee,0xc2d1e4ed);
+        LinearLayout panel=dashboardPanel(26,true);
         add(panel,widgetHeading(reading.has("quote")?"Daily quotation":"Daily reflection","journal"),0);
         boolean sideBySide=widthDp()>=400&&getResources().getConfiguration().fontScale<=1.15f;
         FrameLayout image=sceneStrip(sideBySide?150:112);
@@ -662,27 +802,32 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
     private LinearLayout widgetHeading(String title,String icon) {
         LinearLayout header=row();
         ImageView mark=new ImageView(this);
-        mark.setImageDrawable(new Icon(this,icon,AEGEAN,18));
+        mark.setImageDrawable(new Icon(this,icon,signal(appearance),17));
         mark.setScaleType(ImageView.ScaleType.CENTER);
         mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        mark.setBackground(glass(this,14,0x86ffffff,0xa1c7dfe9));
+        int tint=appearance.dark?0x382b9e84:0x22285b5d;
+        mark.setBackground(outlinedGradient(11,tint,tint,appearance.dark?0x48ade9d4:0x3a285b5d));
         header.addView(mark,new LinearLayout.LayoutParams(d(32),d(32)));
         weighted(header,text(title,15,INK,MEDIUM),1,WRAP,8);
         return header;
     }
     private LinearLayout compactWidget(TodayBoard.Tile tile) {
         if(tile==TodayBoard.Tile.FOCUS) {
-            LinearLayout focus=card(27,0xdceaf2f3,0xd0bcc9e6);
+            LinearLayout focus=dashboardPanel(24,false);
             add(focus,widgetHeading("Focus","timer"),0);
-            timerLabel=text("25:00",32,INK,SERIF);
+            timerLabel=text("25:00",29,INK,Typeface.create("sans-serif-light",Typeface.NORMAL));
+            timerLabel.setFontFeatureSettings("tnum");
             add(focus,timerLabel,11);
-            String action=store.data.optLong("focusEnd")>System.currentTimeMillis()?"Manage":"Start";
-            add(focus,button(action,"play",true,this::focusDialog),11);
+            String action=store.data.optLong("focusEnd")>System.currentTimeMillis()?"End":"Start";
+            TextView start=button(action,"play",false,this::focusDialog);
+            start.setTextColor(signal(appearance));
+            add(focus,start,11);
             return focus;
         }
-        LinearLayout rhythm=card(27,0xe3f0e8f6,0xcbcedfe9);
+        LinearLayout rhythm=dashboardPanel(24,true);
         add(rhythm,widgetHeading("Rhythm","chart"),0);
-        TextView percentage=text("",31,INK,SERIF);
+        TextView percentage=text("",29,INK,Typeface.create("sans-serif-light",Typeface.NORMAL));
+        percentage.setFontFeatureSettings("tnum");
         add(rhythm,percentage,11);
         add(rhythm,small("Last seven days"),3);
         LinearLayout marks=row();
@@ -691,13 +836,29 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
             LocalDate date=today.minusDays(i);
             TextView dot=text(date.format(DateTimeFormatter.ofPattern("EE",Locale.getDefault())).substring(0,1),9,INK,MEDIUM);
             dot.setGravity(Gravity.CENTER);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,d(20),1);
-            p.setMarginEnd(i==0?0:d(2));
-            marks.addView(dot,p);
+            FrameLayout track=new FrameLayout(this);
+            int tint=appearance.dark?0x4ac1baee:0x33a79ac8;
+            track.setBackground(outlinedGradient(5,tint,tint,Color.TRANSPARENT));
+            View progress=new View(this);
+            progress.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            int accent=secondarySignal(appearance);
+            progress.setBackground(outlinedGradient(5,accent,accent,Color.TRANSPARENT));
+            FrameLayout.LayoutParams level=new FrameLayout.LayoutParams(MATCH,d(3),Gravity.BOTTOM);
+            track.addView(progress,level);
+            LinearLayout.LayoutParams dayBar=new LinearLayout.LayoutParams(MATCH,d(19));
+            LinearLayout day=col();
+            day.addView(track,dayBar);
+            day.addView(dot,new LinearLayout.LayoutParams(MATCH,d(14)));
+            day.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+            dot.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            weighted(marks,day,1,WRAP,i==6?0:3);
             checkBindings.add(()-> {
                 int[] stats=store.stats(date);
-                dot.setBackground(shape(this,9,stats[1]>0&&stats[0]==stats[1]?0xffaccfc8:0x78ffffff));
-                dot.setContentDescription(date+": "+stats[0]+" of "+stats[1]);
+                int percent=DailyMath.percent(stats[0],stats[1]);
+                progress.setVisibility(percent==0?View.INVISIBLE:View.VISIBLE);
+                level.height=d(5+14*percent/100f);
+                progress.setLayoutParams(level);
+                day.setContentDescription(date+": "+stats[0]+" of "+stats[1]);
             });
         }
         add(rhythm,marks,8);
@@ -846,8 +1007,10 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         LinearLayout words=col();
         TextView n=text(h.optString("name"),15,INK,MEDIUM);
         add(words,n,0);
-        TextView s=small(h.optString("target")+(h.optString("time").isEmpty()?"":" · "+h.optString("time")));
-        add(words,s,4);
+        String target=h.optString("target").trim();
+        String reminder=h.optString("time");
+        String detail=target.isEmpty()?reminder:reminder.isEmpty()?target:target+" · "+reminder;
+        if(!detail.isEmpty())add(words,small(detail),4);
         weighted(line,words,1,WRAP,10);
         ImageView edit=iconButton("settings","Edit "+h.optString("name"),()->habitForm(h));
         line.addView(edit,new LinearLayout.LayoutParams(d(40),d(40)));
@@ -861,12 +1024,12 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         if(todayBinding)checkBindings.add(update);
         tap(badge,()-> {
             if(todayBinding)toggleToday(id);else {
-                store.toggle(id,date);render(false,true);
+                store.toggle(id,date);render(true);
             }
         });
         tap(words,()-> {
             if(todayBinding)toggleToday(id);else {
-                store.toggle(id,date);render(false,true);
+                store.toggle(id,date);render(true);
             }
         });
         return line;
@@ -883,7 +1046,7 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         b.setContentDescription(t.optString("name")+(done?", completed":", incomplete"));
         r.addView(b,new LinearLayout.LayoutParams(d(44),d(44)));
         tap(b,()-> {
-            put(t,"done",!done);store.save();render(false,true);
+            CalendarStore.updateTaskCompletion(t,!done);store.save();render(true);
         });
         LinearLayout words=col();
         add(words,text(t.optString("name"),15,INK,MEDIUM),0);
@@ -895,6 +1058,7 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
     private void tabs(String[] names,String selected,java.util.function.Consumer<String> callback) {
         HorizontalScrollView h=new HorizontalScrollView(this);
         h.setHorizontalScrollBarEnabled(false);
+        pageTabs=h;
         LinearLayout bar=row();
         bar.setBackground(glass(this,30,0xa0ffffff,0x80dce7e9));
         pad(bar,5,4);
@@ -903,7 +1067,10 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
             b.setGravity(Gravity.CENTER);
             b.setMinHeight(d(43));
             pad(b,16,8);
-            b.setBackground(ripple(this,n.equals(selected)?shape(this,25,0xff426c7c,0xff72a0a5):shape(this,25,0x00ffffff),25));
+            if(n.equals(selected))b.setTextColor(signal(appearance));
+            int fill=appearance.dark?0x382b9e84:0x22285b5d;
+            int border=appearance.dark?0x68ade9d4:0x50285b5d;
+            b.setBackground(ripple(this,n.equals(selected)?outlinedGradient(22,fill,fill,border):shape(this,22,0x00ffffff),22));
             tap(b,()->callback.accept(n));
             bar.addView(b,new LinearLayout.LayoutParams(WRAP,WRAP));
         }
@@ -911,11 +1078,11 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         add(page,h,18);
     }
     private void practicePage() {
-        top("ARETĒ","Practice","");
+        top("Practice");
         tabs(new String[] {
             "Habits","Tasks","Goals","Progress"
         },practiceTab,n-> {
-            practiceTab=n;render(false,false);
+            practiceTab=n;render(false);
         });
         switch(practiceTab) {
             case "Habits":section("Daily commitments","+ New",()->habitForm(null));
@@ -950,10 +1117,10 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         add(c,bar,7);
         LinearLayout controls=row();
         weighted(controls,button("− 1","",false,()-> {
-            put(g,"count",Math.max(0,count-1));store.save();render(false,true);
+            put(g,"count",Math.max(0,count-1));store.save();render(true);
         }),1,WRAP,0);
         weighted(controls,button("+ 1","",true,()-> {
-            put(g,"count",Math.min(100000,count+1));store.save();render(false,true);
+            put(g,"count",Math.min(100000,count+1));store.save();render(true);
         }),1,WRAP,8);
         weighted(controls,button("Edit","",false,()->goalForm(g)),1,WRAP,8);
         add(c,controls,13);
@@ -1009,11 +1176,11 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         for(JSONObject h:store.active(LocalDate.now()))add(page,small(h.optString("name")+"  ·  "+store.streak(h)+"-day streak"),10);
     }
     private void academyPage() {
-        top("ARETĒ","Academy","");
+        top("Academy");
         tabs(new String[] {
             "Wisdom","Lessons","Library","Gallery"
         },academyTab,n-> {
-            academyTab=n;render(false,false);
+            academyTab=n;render(false);
         });
         switch(academyTab) {
             case "Wisdom":wisdomPage();
@@ -1071,7 +1238,7 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
     }
     private void showProfile(JSONObject guide) {
         profileGuide=guide;
-        guideListScroll=scroll.getScrollY();
+        profileTab=0;
         navigate("Profile");
     }
     private void profilePage() {
@@ -1082,14 +1249,12 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         boolean selected=id.equals(store.data.optString("philosopher"));
         String source=readingSource(guide);
         detailBack("ACADEMY  /  PHILOSOPHERS");
-        PhilosopherProfile.Palette palette=new PhilosopherProfile.Palette(
-            appearance.dark,appearance.ink,appearance.muted,appearance.accent);
-        add(page,new PhilosopherProfile(this,guide,reading,selected,palette,()-> {
+        add(page,new PhilosopherProfile(this,guide,reading,selected,appearance,profileTab,tab->profileTab=tab,()-> {
             put(store.data,"philosopher",id);
             store.save();
-            render(false,true);
+            render(true);
         },source.isEmpty()?null:()->openUrl(source),()->guideReflection(guide,reading),
-            id.equals("marcus")?()->navigate("Studio"):null),12);
+            id.equals("marcus")?()->navigate("Studio"):null,this::openUrl),12);
     }
     private void detailBack(String name) {
         LinearLayout b=row();
@@ -1115,7 +1280,8 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         add(c,text(lesson.optString("exercise"),16,INK,SANS),9);
         add(page,c,18);
         add(page,button(store.hasLesson(lesson.optString("id"))?"Completed":"Mark lesson complete","check",true,()-> {
-            store.finishLesson(lesson.optString("id"));screen="Academy";academyTab="Lessons";render(false,false);
+            store.finishLesson(lesson.optString("id"));
+            onBackPressed();
         }),20);
     }
     private void libraryPage() {
@@ -1134,7 +1300,7 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
             LinearLayout controls=row();
             weighted(controls,button("Read","book",true,()->openBook(b)),1,WRAP,0);
             weighted(controls,button("Remove","close",false,()->confirm("Remove this book?",()-> {
-                new File(getFilesDir(),"book-"+b.optString("id")+".json").delete();store.remove("books",b.optString("id"));render(false,true);
+                new File(getFilesDir(),"book-"+b.optString("id")+".json").delete();store.remove("books",b.optString("id"));render(true);
             })),1,WRAP,9);
             add(book,controls,12);
             add(page,book,10);
@@ -1181,10 +1347,10 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         add(page,small("Section "+(chapter+1)+" / "+chapters.length()+" · Page "+(part+1)+" / "+pages),7);
         LinearLayout sizes=row();
         weighted(sizes,button("A−","",false,()-> {
-            put(store.data,"font",Math.max(15,store.data.optInt("font",20)-1));store.save();render(false,true);
+            put(store.data,"font",Math.max(15,store.data.optInt("font",20)-1));store.save();render(true);
         }),1,WRAP,0);
         weighted(sizes,button("A+","",false,()-> {
-            put(store.data,"font",Math.min(28,store.data.optInt("font",20)+1));store.save();render(false,true);
+            put(store.data,"font",Math.min(28,store.data.optInt("font",20)+1));store.save();render(true);
         }),1,WRAP,8);
         add(page,sizes,14);
         LinearLayout book=card(29,0xf9fffdf4,0xf0f7f5ed);
@@ -1201,7 +1367,7 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
             else if(chapter>0) {
                 put(readerMeta,"chapter",chapter-1);String prev=chapters.optJSONObject(chapter-1).optString("text");put(readerMeta,"page",Math.max(0,(prev.length()-1)/READER_PAGE));
             }
-            else return;store.save();render(false,false);
+            else return;store.save();render(false);
         }),1,WRAP,0);
         weighted(nav,button("Next","arrow",true,()-> {
             if(part+1<pages)put(readerMeta,"page",part+1);else if(chapter+1<chapters.length()) {
@@ -1210,12 +1376,12 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
             else {
                 toast("End of book");return;
             }
-            store.save();render(false,false);
+            store.save();render(false);
         }),1,WRAP,8);
         add(page,nav,18);
     }
     private void mindPage() {
-        top("ARETĒ","A clearer mind.","");
+        top("A clearer mind.");
         LinearLayout hero=card(34,0xe5dfe3ef,0xcbd9e9e4);
         add(hero,label("THE INNER CITADEL"),0);
         add(hero,text("Between impulse and action, create space.",28,INK,SERIF),10);
@@ -1285,48 +1451,51 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         add(c,small("Pause the orbit and screen transitions."),5);
         add(c,button("Notification permissions","bell",false,this::requestNotifications),14);
         TextView time=button(store.data.optString("reviewTime").isEmpty()?"Set evening reminder":"Evening: "+store.data.optString("reviewTime"),"moon",false,()->timePicker(store.data.optString("reviewTime"),v-> {
-            put(store.data,"reviewTime",v);store.save();render(false,true);
+            put(store.data,"reviewTime",v);store.save();render(true);
         }));
         add(c,time,10);
         add(c,button("Clear evening reminder","close",false,()-> {
-            put(store.data,"reviewTime","");store.save();render(false,true);
+            put(store.data,"reviewTime","");store.save();render(true);
         }),8);
         add(page,c,18);
         LinearLayout backup=card(30,0xe7ffffff,0xc7e5e8ee);
         add(backup,label("LOCAL DATA"),0);
         add(backup,small("No account, cloud service or analytics. JSON backups contain private tracking and journal data; EPUB books and imported models are separate."),10);
-        add(backup,button("Export tracking backup","journal",true,()-> {
-            Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE,"arete-backup.json");startActivityForResult(i,EXPORT);
-        }),14);
-        add(backup,button("Restore V1–V5 tracking backup","book",false,()->pick(RESTORE,"application/json")),10);
+        add(backup,button("Export tracking backup","journal",true,this::exportBackup),14);
+        add(backup,button("Restore tracking backup","book",false,()->pick(RESTORE,"application/json")),10);
         add(page,backup,14);
         add(page,small("ARETĒ "+BuildConfig.VERSION_NAME+" · MIT"),20);
     }
     private void studioPage() {
         detailBack("ACADEMY / SCULPTURE");
-        add(page,text("The marble study.",33,INK,SERIF),18);
+        add(page,text(studioFromProfile?"Marcus Aurelius":"The marble study.",33,INK,SERIF),18);
         add(page,small("Drag the sculpture to rotate it."),8);
-        sculpture=new SculptureView(this);
+        TextView source=small(sculptureSource());
+        sculpture=new SculptureView(this,studioFromProfile,()->source.setText("Museum scan unavailable"));
         LinearLayout card=card(32,0xeaffffff,0xc5cbdde2);
         card.addView(sculpture,new LinearLayout.LayoutParams(MATCH,d(260)));
-        add(card,small(sculptureSource()),9);
+        add(card,source,9);
         add(page,card,18);
-        add(page,button("Import binary STL","plus",true,()->pick(IMPORT_STL,"*/*")),13);
+        if(!studioFromProfile)add(page,button("Import binary STL","plus",true,()->pick(IMPORT_STL,"*/*")),13);
         LinearLayout controls=row();
         weighted(controls,button("Reset view","target",false,()->sculpture.reset()),1,WRAP,0);
-        weighted(controls,button("Change axis","activity",false,()->sculpture.axis()),1,WRAP,8);
+        if(!studioFromProfile)weighted(controls,button("Change axis","activity",false,()->sculpture.axis()),1,WRAP,8);
         add(page,controls,9);
-        add(page,button("Remove imported model","close",false,()-> {
-            new File(getFilesDir(),"sculpture.stl").delete();render(false,false);
-        }),10);
+        File imported=new File(getFilesDir(),"sculpture.stl");
+        if(!studioFromProfile&&imported.isFile()) {
+            add(page,button("Remove imported model","close",false,()->confirm("Remove the imported model from ARETĒ?",()-> {
+                if(imported.delete()||!imported.exists())render(false);
+                else toast("Could not remove the imported model");
+            })),10);
+        }
         add(page,button("CC0 museum scan source","arrow",false,()->openUrl("https://commons.wikimedia.org/wiki/File:MSR-Marc_Aur%C3%A8le-Ra61b.stl")),10);
     }
     private String sculptureSource() {
-        if(new File(getFilesDir(),"sculpture.stl").exists())return "Imported sculpture";
+        if(!studioFromProfile&&new File(getFilesDir(),"sculpture.stl").exists())return "Imported sculpture";
         try(InputStream ignored=getAssets().open("marcus.stl")) {
             return "Marcus Aurelius · Musée Saint-Raymond";
         } catch(IOException unavailable) {
-            return "Doric portico study";
+            return studioFromProfile?"Museum scan unavailable":"Doric portico study";
         }
     }
     private void updateTimer() {
@@ -1338,14 +1507,14 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         long end=store.data.optLong("focusEnd");
         if(end>System.currentTimeMillis()) {
             confirm("End this focus session?",()-> {
-                store.data.remove("focusEnd");store.data.remove("focusMinutes");store.save();render(false,true);
+                store.data.remove("focusEnd");store.data.remove("focusMinutes");store.save();render(true);
             });
             return;
         }
         new AlertDialog.Builder(dialogContext()).setTitle("Protect your attention").setItems(new String[] {
             "25 minutes","50 minutes"
         },(a,i)-> {
-            int m=i==0?25:50;put(store.data,"focusEnd",System.currentTimeMillis()+m*60000L);put(store.data,"focusMinutes",m);store.save();render(false,true);toast("Focus session started");
+            int m=i==0?25:50;put(store.data,"focusEnd",System.currentTimeMillis()+m*60000L);put(store.data,"focusMinutes",m);store.save();render(true);toast("Focus session started");
         }).setNegativeButton("Cancel",null).show();
     }
     private void dayDialog(LocalDate date) {
@@ -1361,14 +1530,19 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
             add(l,c,7);
         }
         if(l.getChildCount()==0)add(l,small("No habits active on this date."),5);
-        new AlertDialog.Builder(dialogContext()).setTitle(date.toString()).setView(l).setPositiveButton("Done",(a,b)->render(false,true)).setOnCancelListener(a->render(false,true)).show();
+        ScrollView list=new ScrollView(this);
+        list.addView(l,new ScrollView.LayoutParams(MATCH,WRAP));
+        new AlertDialog.Builder(dialogContext()).setTitle(date.toString()).setView(list).setPositiveButton("Done",(a,b)->render(true)).setOnCancelListener(a->render(true)).show();
     }
     private interface FormSave {
         boolean save();
     }
     private EditText field(LinearLayout l,String name,String value,int lines,int input) {
-        add(l,label(name),13);
+        TextView caption=label(name);
+        add(l,caption,13);
         EditText e=new EditText(dialogContext());
+        e.setId(View.generateViewId());
+        caption.setLabelFor(e.getId());
         e.setText(value);
         e.setTextColor(appearance.ink);
         e.setHintTextColor(appearance.muted);
@@ -1389,7 +1563,7 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
     private String val(EditText e) {
         return e.getText().toString().trim();
     }
-    private void form(String name,LinearLayout body,FormSave save) {
+    private Dialog form(String name,LinearLayout body,FormSave save) {
         Dialog dialog=new Dialog(dialogContext());
         LinearLayout shell=card(32,0xfff3f5f0,0xffe6eeeb);
         shell.setPadding(d(20),d(20),d(20),d(18));
@@ -1403,7 +1577,7 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         weighted(buttons,button("Cancel","",false,dialog::dismiss),1,WRAP,0);
         weighted(buttons,button("Save","check",true,()-> {
             if(save.save()) {
-                dialog.dismiss();render(false,true);
+                dialog.dismiss();render(true);
             }
         }),1,WRAP,8);
         add(shell,buttons,13);
@@ -1416,8 +1590,9 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
             window.setGravity(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
             window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         }
+        return dialog;
     }
-    private TextView pickDate(LinearLayout l,String title,String value) {
+    private TextView pickDate(LinearLayout l,String title,String value,boolean optional) {
         add(l,label(title),13);
         TextView b=button(value.isEmpty()?"Choose date":value,"target",false,()-> {
         });
@@ -1428,7 +1603,11 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
             catch(Exception e) {
                 a=LocalDate.now();
             }
-            new DatePickerDialog(dialogContext(),(v,y,m,d)->b.setText(LocalDate.of(y,m+1,d).toString()),a.getYear(),a.getMonthValue()-1,a.getDayOfMonth()).show();
+            DatePickerDialog picker=new DatePickerDialog(dialogContext(),(v,y,m,d)->b.setText(LocalDate.of(y,m+1,d).toString()),a.getYear(),a.getMonthValue()-1,a.getDayOfMonth());
+            if(optional&&DailyMath.validDate(b.getText().toString())) {
+                picker.setButton(DialogInterface.BUTTON_NEUTRAL,"Clear date",(dialog,which)->b.setText("Choose date"));
+            }
+            picker.show();
         });
         add(l,b,6);
         return b;
@@ -1465,17 +1644,26 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
                 put(existing,"end",LocalDate.now().plusDays(1).toString());store.save();toast("Archived from tomorrow");
             });
         }),18);
-        form(existing==null?"A new commitment":"Edit commitment",l,()-> {
+        Dialog formDialog=form(existing==null?"A new commitment":"Edit commitment",l,()-> {
             if(val(name).isEmpty()) {
                 name.setError("Required");return false;
             }
             JSONObject h=existing==null?obj("id",id(),"start",today(),"icon","check"):existing;put(h,"name",clip(val(name),100));put(h,"target",clip(val(target),120));String time=reminder.getText().toString();put(h,"time",DailyMath.validTime(time)?time:"");if(existing==null)store.get("habits").put(h);store.save();return true;
         });
+        if(existing!=null)add(l,button("Delete habit","close",false,()->new AlertDialog.Builder(dialogContext())
+            .setTitle("Delete habit?")
+            .setMessage(existing.optString("name")+" and its check-in history will be permanently deleted.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Delete",(dialog,which)-> {
+                store=new Store(this);
+                if(store.deleteHabit(existing.optString("id")))toast("Habit deleted");
+                formDialog.dismiss();
+                render(true);
+            }).show()),8);
     }
     private void taskForm(JSONObject existing) {
         LinearLayout l=col();
         EditText name=field(l,"Task name",existing==null?"":existing.optString("name"),1,InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        TextView due=pickDate(l,"Due date",existing==null?today():existing.optString("due",today()));
+        TextView due=pickDate(l,"Due date",existing==null?today():existing.optString("due",today()),false);
         String old=existing==null?"":existing.optString("reminder");
         TextView time=pickTime(l,"Reminder on due date",old.contains("T")?old.substring(old.indexOf('T')+1):"");
         add(l,label("Priority"),13);
@@ -1499,7 +1687,7 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         EditText why=field(l,"Why it matters",existing==null?"":existing.optString("why"),3,InputType.TYPE_CLASS_TEXT);
         EditText target=field(l,"Target number",existing==null?"10":existing.optString("target"),1,InputType.TYPE_CLASS_NUMBER);
         EditText unit=field(l,"Unit",existing==null?"sessions":existing.optString("unit"),1,InputType.TYPE_CLASS_TEXT);
-        TextView date=pickDate(l,"Target date (optional)",existing==null?"":existing.optString("due"));
+        TextView date=pickDate(l,"Target date (optional)",existing==null?"":existing.optString("due"),true);
         form(existing==null?"A meaningful goal":"Edit goal",l,()-> {
             if(val(name).isEmpty()) {
                 name.setError("Required");return false;
@@ -1528,7 +1716,13 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
             if(val(entry).isEmpty()) {
                 entry.setError("Write a reflection");return false;
             }
-            JSONObject j=existing==null?obj("id",id(),"date",today()):existing;put(j,"title",clip(val(title),200));put(j,"text",clip(val(entry),10000));if(existing==null)store.get("journal").put(j);store.save();return true;
+            JSONObject j=existing==null?obj("id",id(),"date",today()):existing;
+            String heading=val(title);
+            put(j,"title",clip(heading.isEmpty()?defaultTitle:heading,200));
+            put(j,"text",clip(val(entry),10000));
+            if(existing==null)store.get("journal").put(j);
+            store.save();
+            return true;
         });
     }
     private void toolForm(JSONObject tool) {
@@ -1552,14 +1746,10 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
             store.get("journal").put(obj("id",id(),"date",today(),"title",tool.optString("title"),"text",clip(b.toString(),10000)));store.save();return true;
         });
     }
-    private void createSheet() {
-        new AlertDialog.Builder(dialogContext()).setTitle("Create something deliberate").setItems(new String[] {
-            "New habit","New task","New goal","Private reflection","Import EPUB"
-        },(a,i)-> {
-            switch(i) {
-                case 0:habitForm(null);break;case 1:taskForm(null);break;case 2:goalForm(null);break;case 3:journalForm(null);break;case 4:pick(IMPORT_EPUB,"application/epub+zip");break;
-            }
-        }).setNegativeButton("Cancel",null).show();
+    private void createSheet(View anchor) {
+        QuickActionsSheet.show(this,anchor,appearance,motionEnabled(),
+            ()->habitForm(null),()->taskForm(null),()->goalForm(null),()->journalForm(null),
+            ()->pick(IMPORT_EPUB,"application/epub+zip"));
     }
     private void confirm(String prompt,Runnable yes) {
         new AlertDialog.Builder(dialogContext()).setTitle(prompt).setNegativeButton("Cancel",null).setPositiveButton("Confirm",(a,b)->yes.run()).show();
@@ -1591,6 +1781,25 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         },NOTIFY);
         else startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));
     }
+    private byte[] trackingBackup() throws IOException {
+        byte[] bytes=store.data.toString().getBytes(StandardCharsets.UTF_8);
+        if(bytes.length>Store.MAX_BACKUP_BYTES)throw new IOException("Backup exceeds the 5 MiB limit");
+        return bytes;
+    }
+    private void exportBackup() {
+        try {
+            trackingBackup();
+            Intent picker=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("application/json").putExtra(Intent.EXTRA_TITLE,"arete-backup.json");
+            startActivityForResult(picker,EXPORT);
+        }
+        catch(IOException e) {
+            toast(e.getMessage());
+        }
+        catch(ActivityNotFoundException e) {
+            toast("No file picker available");
+        }
+    }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
         if(result!=RESULT_OK||data==null||data.getData()==null)return;
@@ -1598,7 +1807,7 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         if(request==EXPORT) {
             try(OutputStream out=getContentResolver().openOutputStream(uri)) {
                 if(out==null)throw new IOException();
-                out.write(store.data.toString(2).getBytes(StandardCharsets.UTF_8));
+                out.write(trackingBackup());
                 toast("Backup saved");
             }
             catch(Exception e) {
@@ -1609,12 +1818,12 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost {
         if(request==RESTORE) {
             try(InputStream in=getContentResolver().openInputStream(uri)) {
                 if(in==null)throw new IOException();
-                JSONObject backup=new JSONObject(new String(EpubBook.read(in,5*1024*1024),StandardCharsets.UTF_8));
+                JSONObject backup=new JSONObject(new String(EpubBook.read(in,Store.MAX_BACKUP_BYTES),StandardCharsets.UTF_8));
                 confirm("Replace your tracking and journal data?",()-> {
                     try {
                         Set<String> guides=new HashSet<>();
                         for(JSONObject guide:items(array(corpus,"philosophers")))guides.add(guide.optString("id"));
-                        store.restore(backup,guides);render(false,false);toast("Backup restored. Books remain separate.");
+                        store.restore(backup,guides);render(false);toast("Backup restored. Books remain separate.");
                     }
                     catch(Exception e) {
                         toast("Invalid Areté backup");

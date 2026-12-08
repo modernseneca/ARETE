@@ -8,6 +8,15 @@ import android.view.View;
 import android.view.animation.LinearInterpolator;
 final class Visuals {
     static final int INK=0xff253b43, MUTED=0xff60757b, PAPER=0xfff3f4f0, AEGEAN=0xff426c7c, MIST=0xffd9e8e6, WHITE=0xffffffff, LAVENDER=0xffdedfeb, CLAY=0xffebdfd0, SUCCESS=0xff336b62;
+
+    static int signal(DayTheme theme) {
+        return theme.dark?0xffade9d4:0xff285b5d;
+    }
+
+    static int secondarySignal(DayTheme theme) {
+        return theme.dark?0xffc1baee:0xff574877;
+    }
+
     static int dp(Context c,float n) {
         return Math.round(n*c.getResources().getDisplayMetrics().density);
     }
@@ -49,11 +58,16 @@ final class Visuals {
             base,gradient(c,radius,new int[]{WHITE}));
     }
 
-    /** Soft, original gradient artwork. Its shaders only rebuild when bounds or phase change. */
+    /** Atmospheric light and etched tracks. Geometry rebuilds only with bounds or phase. */
     static final class Backdrop extends View {
+        private static final int POINT_COLUMNS=8,POINT_ROWS=10;
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.DITHER_FLAG);
+        private final RectF track=new RectF();
+        private final float[] calibrationPoints=new float[2*POINT_COLUMNS*POINT_ROWS];
+        private final float density;
         private DayTheme theme;
-        private Shader sky,highLight,leftLight,lowLight;
+        private Shader sky,highLight,leftLight,lowLight,etch;
+        private float trackX,trackY,trackRadius;
 
         Backdrop(Context context) {
             this(context,themeOf(context));
@@ -62,6 +76,7 @@ final class Visuals {
         Backdrop(Context context,DayTheme theme) {
             super(context);
             this.theme=theme;
+            density=getResources().getDisplayMetrics().density;
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
 
@@ -82,9 +97,22 @@ final class Visuals {
             sky=new LinearGradient(0,0,width*.77f,height,new int[]{
                 theme.skyTop,theme.skyMiddle,theme.skyBase
             },new float[]{0,.48f,1},Shader.TileMode.CLAMP);
-            highLight=glow(width*.83f,height*.07f,width*1.06f,theme.highGlow);
-            leftLight=glow(-width*.16f,height*.63f,width*1.27f,theme.sideGlow);
-            lowLight=glow(width*.91f,height*.92f,width*1.02f,theme.lowGlow);
+            highLight=glow(width*.94f,height*.10f,width*1.07f,theme.dark?0x574c426a:theme.highGlow);
+            leftLight=glow(-width*.18f,height*.54f,width*1.20f,theme.dark?0x4d30574f:theme.sideGlow);
+            lowLight=glow(width*.96f,height*.96f,width*.95f,theme.dark?0x446d5037:theme.lowGlow);
+
+            trackX=width*.97f;
+            trackY=height*.14f;
+            trackRadius=Math.min(width*.47f,height*.37f);
+            etch=glow(trackX,trackY,trackRadius*1.44f,theme.dark?0x66c1baee:0x46574877);
+            float pitch=trackRadius*.20f;
+            for(int row=0;row<POINT_ROWS;row++) {
+                for(int column=0;column<POINT_COLUMNS;column++) {
+                    int i=(row*POINT_COLUMNS+column)*2;
+                    calibrationPoints[i]=trackX+(column-6)*pitch;
+                    calibrationPoints[i+1]=trackY+(row-4)*pitch;
+                }
+            }
         }
 
         @Override protected void onDraw(Canvas canvas) {
@@ -93,12 +121,37 @@ final class Visuals {
             drawLayer(canvas,highLight);
             drawLayer(canvas,leftLight);
             drawLayer(canvas,lowLight);
+            drawEtching(canvas);
             paint.setShader(null);
         }
 
         private void drawLayer(Canvas canvas,Shader shader) {
+            paint.setStyle(Paint.Style.FILL);
             paint.setShader(shader);
             canvas.drawRect(0,0,getWidth(),getHeight(),paint);
+        }
+
+        private void drawEtching(Canvas canvas) {
+            paint.setShader(etch);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeWidth(1.15f*density);
+            canvas.drawPoints(calibrationPoints,paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(.62f*density);
+            canvas.save();
+            canvas.rotate(-26,trackX,trackY);
+            drawTrack(canvas,1,57,240);
+            drawTrack(canvas,.82f,71,195);
+            drawTrack(canvas,.65f,89,141);
+            canvas.restore();
+            paint.setStyle(Paint.Style.FILL);
+        }
+
+        private void drawTrack(Canvas canvas,float scale,float start,float sweep) {
+            float horizontal=trackRadius*scale;
+            float vertical=horizontal*.62f;
+            track.set(trackX-horizontal,trackY-vertical,trackX+horizontal,trackY+vertical);
+            canvas.drawArc(track,start,sweep,false,paint);
         }
 
         private static Shader glow(float x,float y,float radius,int color) {
@@ -109,7 +162,7 @@ final class Visuals {
     }
     /** The orbit draws inside fixed bounds. Time and progress only change paint. */
     static final class Orbit extends View {
-        private static final int SAMPLES=96;
+        private static final int SAMPLES=96,TICKS=48;
         private static final double FULL_TURN=2*Math.PI;
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path trace=new Path();
@@ -117,11 +170,12 @@ final class Visuals {
         private final Rect visibleBounds=new Rect();
         private final float[] cosine=new float[SAMPLES], sine=new float[SAMPLES];
         private final float[] detail=new float[2*SAMPLES];
+        private final float[] dialTicks=new float[4*TICKS];
         private final boolean motion;
         private final DayTheme theme;
         private final float density;
         private final DashPathEffect dotted;
-        private Shader atmosphere,orbFace,orbRim,progressTint;
+        private Shader atmosphere,orbFace,orbRim,progressTint,trackTint;
         private float x,y,radius,phase,displayedProgress;
         private int goal;
         private boolean inViewport=true;
@@ -174,24 +228,37 @@ final class Visuals {
             super.onSizeChanged(width,height,oldWidth,oldHeight);
             x=width/2f;
             y=height/2f;
-            radius=Math.min(height*.272f,width*.29f);
+            radius=Math.min(height*.28f,width*.29f);
             if(radius<=0)return;
-            int luminousEdge=theme.dark?0x9cc2cdfd:0xfcf5fcff;
-            int nebula=theme.highGlow&0x00ffffff;
+            int luminousEdge=theme.dark?0x9cd4f6e8:0xfcf5fcff;
+            int nebula=theme.dark?0x0062bca8:theme.highGlow&0x00ffffff;
             atmosphere=new RadialGradient(x,y,radius*1.79f,new int[]{
-                nebula,nebula|0x30000000,nebula|0x64000000,nebula|0x26000000,nebula
+                nebula,nebula|0x20000000,nebula|(theme.dark?0x36000000:0x64000000),nebula|0x20000000,nebula
             },new float[]{0,.36f,.61f,.81f,1},Shader.TileMode.CLAMP);
             orbFace=new RadialGradient(x-radius*.37f,y-radius*.48f,radius*1.66f,new int[]{
-                theme.dark?0xff424c71:WHITE,theme.surface,theme.surfaceAlt,theme.dark?0xff151b2f:0xffb2c4d6
+                theme.dark?0xff363b38:WHITE,theme.surface,theme.dark?0xff212829:0xffd5deed,
+                theme.dark?0xff151b1b:0xffaebfd4
             },new float[]{0,.46f,.81f,1},Shader.TileMode.CLAMP);
             orbRim=new RadialGradient(x,y,radius,new int[]{
-                0x00ffffff,0x00ffffff,0x72ffffff,luminousEdge
+                0x00ffffff,0x00ffffff,theme.dark?0x43addecb:0x72ffffff,luminousEdge
             },new float[]{0,.77f,.94f,1},Shader.TileMode.CLAMP);
             progressTint=new LinearGradient(x-radius,y+radius,x+radius,y-radius,
-                theme.accent,theme.dark?0xff8acdc5:0xff5495a8,Shader.TileMode.CLAMP);
+                signal(theme),secondarySignal(theme),Shader.TileMode.CLAMP);
+            trackTint=new LinearGradient(x-radius,y-radius,x+radius,y+radius,
+                theme.dark?0xa5c1baee:0xad574877,theme.dark?0x4aade9d4:0x4e285b5d,Shader.TileMode.CLAMP);
             setTrack(progressRing,1.01f,1.01f);
-            setTrack(innerTrack,1.28f,1.18f);
-            setTrack(outerTrack,1.57f,1.40f);
+            setTrack(innerTrack,1.42f,1.17f);
+            setTrack(outerTrack,1.63f,1.39f);
+            for(int tick=0;tick<TICKS;tick++) {
+                int angle=tick*SAMPLES/TICKS;
+                int i=tick*4;
+                float start=radius*1.10f;
+                float end=radius*(tick%6==0?1.18f:1.13f);
+                dialTicks[i]=x+start*cosine[angle];
+                dialTicks[i+1]=y+start*sine[angle];
+                dialTicks[i+2]=x+end*cosine[angle];
+                dialTicks[i+3]=y+end*sine[angle];
+            }
         }
         private void setTrack(RectF track,float horizontal,float vertical) {
             track.set(x-radius*horizontal,y-radius*vertical,x+radius*horizontal,y+radius*vertical);
@@ -258,16 +325,24 @@ final class Visuals {
             paint.setShader(null);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(density);
-            paint.setColor(0x9fffffff);
-            canvas.drawOval(innerTrack,paint);
-            paint.setColor(0x52608ea4);
+            paint.setColor(theme.dark?0x64ade9d4:0x70638096);
+            canvas.drawLines(dialTicks,paint);
+            paint.setAlpha(255);
+            paint.setShader(trackTint);
+            canvas.save();
+            canvas.rotate(-22,x,y);
+            canvas.drawArc(innerTrack,-18,150,false,paint);
+            canvas.drawArc(innerTrack,162,150,false,paint);
+            canvas.restore();
             paint.setPathEffect(dotted);
-            canvas.drawOval(outerTrack,paint);
+            canvas.drawArc(outerTrack,10,109,false,paint);
+            canvas.drawArc(outerTrack,190,109,false,paint);
             paint.setPathEffect(null);
+            paint.setShader(null);
             for(int line=0;line<2;line++)drawTrace(canvas,line);
             paint.setStrokeWidth(2.6f*density);
             paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setColor(0x49478095);
+            paint.setColor(theme.dark?0x4a80ad9f:0x49478095);
             canvas.drawOval(progressRing,paint);
             if(displayedProgress>0) {
                 paint.setAlpha(255);
@@ -277,27 +352,35 @@ final class Visuals {
             }
             paint.setStrokeCap(Paint.Cap.BUTT);
             paint.setStyle(Paint.Style.FILL);
-            double drift=phase*FULL_TURN;
-            for(int i=0;i<18;i++) {
-                double angle=i*2.39996+drift*(i%2==0?1:-1);
-                float distance=radius*(1.15f+(i%4)*.093f);
-                paint.setColor(i%5==0?0xa35c91aa:0xcaffffff);
-                canvas.drawCircle(x+distance*(float)Math.cos(angle),y+distance*(float)Math.sin(angle),
-                    density*(i%4==0?1.55f:.85f),paint);
-            }
+            drawOrbitLight(canvas,phase*FULL_TURN+1.2,signal(theme),2.2f*density);
+            drawOrbitLight(canvas,phase*FULL_TURN+Math.PI+1.2,secondarySignal(theme),1.7f*density);
+        }
+
+        private void drawOrbitLight(Canvas canvas,double angle,int color,float size) {
+            canvas.save();
+            canvas.rotate(-22,x,y);
+            float lightX=x+innerTrack.width()*.5f*(float)Math.cos(angle);
+            float lightY=y+innerTrack.height()*.5f*(float)Math.sin(angle);
+            paint.setColor((color&0x00ffffff)|0x28000000);
+            canvas.drawCircle(lightX,lightY,size*2.1f,paint);
+            paint.setColor(color);
+            canvas.drawCircle(lightX,lightY,size,paint);
+            canvas.restore();
         }
         private void drawTrace(Canvas canvas,int line) {
             trace.rewind();
             for(int i=0;i<SAMPLES;i++) {
                 double angle=FULL_TURN*i/SAMPLES;
                 float offset=(float)Math.sin(angle*3+phase*FULL_TURN+line*1.7);
-                float distance=radius*(1.035f+line*.085f+.032f*offset+.012f*detail[i+line*SAMPLES]);
+                float distance=radius*(1.036f+line*.041f+.017f*offset+.008f*detail[i+line*SAMPLES]);
                 float px=x+distance*cosine[i],py=y+distance*sine[i];
                 if(i==0)trace.moveTo(px,py);
                 else trace.lineTo(px,py);
             }
             trace.close();
-            paint.setColor(line==0?0xe8ffffff:0xb2ffffff);
+            int nearTrace=theme.dark?0x94ade9d4:0xe8ffffff;
+            int farTrace=theme.dark?0x63c1baee:0x8d7c8bad;
+            paint.setColor(line==0?nearTrace:farTrace);
             canvas.drawPath(trace,paint);
         }
     }
@@ -431,6 +514,37 @@ final class Visuals {
                 break;
                 case "back":line(c,20,12,4,12,10,6);
                 line(c,4,12,10,18);
+                break;
+                case "mic":
+                rect(c,9,3,15,14,3);
+                line(c,5,11,5,14,8,17,12,18,16,17,19,14,19,11);
+                line(c,12,18,12,22);
+                break;
+                case "walk":
+                circ(c,13,4,2);
+                line(c,11,8,8,11,5,12);
+                line(c,11,8,15,11,19,11);
+                line(c,11,8,10,14,14,17,15,22);
+                line(c,10,14,8,18,5,21);
+                break;
+                case "shoe":
+                line(c,3,14,7,14,9,6,13,8,14,13,21,15,22,19,4,19,3,14);
+                line(c,10,10,14,11);
+                line(c,9,13,15,14);
+                break;
+                case "workout":
+                line(c,3,9,3,15);
+                line(c,6,6,6,18);
+                line(c,6,12,18,12);
+                line(c,18,6,18,18);
+                line(c,21,9,21,15);
+                break;
+                case "pen":
+                line(c,4,20,6,14,17,3,21,7,10,18,4,20);
+                line(c,15,5,19,9);
+                break;
+                case "search":circ(c,10,10,5.5f);
+                line(c,14,14,20,20);
                 break;
                 case "settings":circ(c,12,12,3);
                 circ(c,12,12,8);

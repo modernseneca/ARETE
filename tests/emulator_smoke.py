@@ -63,11 +63,49 @@ def enter_task_title(title):
 def screenshot(name):
     with (OUT/(name+'.png')).open('wb') as f:sp.run(['adb','exec-out','screencap','-p'],stdout=f,check=True)
 def require(name):node(name)
-def launch():adb('shell','am','start','-W','-n',PKG+'/.MainActivity');time.sleep(1.7)
+def scroll_toward_bottom(go_down):
+    w,h=map(int,re.findall(r'(\d+)x(\d+)',adb('shell','wm','size'))[-1])
+    start,end=(.78,.34) if go_down else (.34,.78)
+    adb('shell','input','swipe',str(int(w*.2)),str(int(h*start)),str(int(w*.2)),str(int(h*end)),'300')
+
+def reveal(name, go_down=True):
+    for direction in (go_down, not go_down):
+        for _ in range(5):
+            try:
+                return node(name,root=dump())
+            except AssertionError:
+                scroll_toward_bottom(direction)
+    return node(name)
+
+def welcome_if_needed():
+    snapshot=dump()
+    if any(n.get('content-desc')=='Start' for n in snapshot.iter('node')):
+        tap('Start')
+        require('Let’s make it yours')
+        enter_task_title('Ari')
+        adb('shell','input','keyevent','4')
+        tap('Next')
+        tap('Continue on this device')
+
+def launch(check_calendar=False):
+    adb('shell','am','start','-W','-n',PKG+'/.CalendarActivity')
+    welcome_if_needed()
+    require('Add')
+    if check_calendar:
+        tap('Calendar')
+        touch(reveal('Show month'))
+        touch(reveal('Show week'))
+        touch(reveal('Show day brief'))
+        reveal('Day brief')
+        screenshot('00-calendar')
+    touch(reveal('Settings',go_down=False))
+    tap('More')
+    tap('Open previous ARETĒ')
+    time.sleep(.8)
 if not adb('get-serialno').strip().startswith('emulator-'):
     raise SystemExit('Use an isolated Android emulator. This test clears ARETĒ data.')
 try:
-    adb('shell','pm','clear',PKG);launch();require('0 / 4');require('Checked in');screenshot('01-today')
+    adb('shell','pm','clear',PKG);launch(check_calendar=True);require('0 / 4');require('Checked in');screenshot('01-today')
     original=bounds(node('0 / 4'));tap('Read philosophy, incomplete');require('1 / 4');assert bounds(node('1 / 4'))==original,'Orb height/position changed after check-in';time.sleep(2);assert bounds(node('1 / 4'))==original,'Orb layout moved over time';screenshot('02-habit-checked')
     tap('Practice');require('Daily commitments');screenshot('03-practice');tap('Today');require('1 / 4')
     adb('shell','am','force-stop',PKG);launch();require('1 / 4')

@@ -10,12 +10,12 @@ import javax.microedition.khronos.opengles.GL10;
 final class SculptureView extends GLSurfaceView {
     private final Scene scene;
     private float lastX,lastY;
-    SculptureView(Context c) {
+    SculptureView(Context c,boolean museumOnly,Runnable unavailable) {
         super(c);
         setEGLContextClientVersion(2);
         setEGLConfigChooser(8,8,8,8,16,0);
         setPreserveEGLContextOnPause(true);
-        scene=new Scene(c.getApplicationContext());
+        scene=new Scene(c.getApplicationContext(),museumOnly,Visuals.themeOf(c).dark,()->post(unavailable));
         setRenderer(scene);
         setRenderMode(RENDERMODE_WHEN_DIRTY);
         setFocusable(true);
@@ -73,13 +73,18 @@ final class SculptureView extends GLSurfaceView {
     }
     private static final class Scene implements GLSurfaceView.Renderer {
         final Context c;
+        final boolean museumOnly,dark;
+        final Runnable unavailable;
         volatile float yaw=-.38f,pitch=.16f;
         volatile boolean flip=false;
         boolean imported,museum;
         int program,vbo,count;
         float aspect=1;
-        Scene(Context c) {
+        Scene(Context c,boolean museumOnly,boolean dark,Runnable unavailable) {
             this.c=c;
+            this.museumOnly=museumOnly;
+            this.dark=dark;
+            this.unavailable=unavailable;
         }
         static final String VERT="attribute vec3 p; attribute vec3 n; uniform float yaw,pitch,aspect,up,zoom; varying vec3 N; varying vec3 P; vec3 rot(vec3 a){if(up>0.5)a=vec3(a.x,a.z,-a.y); float cc=cos(yaw),ss=sin(yaw);a=vec3(cc*a.x+ss*a.z,a.y,-ss*a.x+cc*a.z);cc=cos(pitch);ss=sin(pitch);return vec3(a.x,cc*a.y-ss*a.z,ss*a.y+cc*a.z);} void main(){P=rot(p);N=rot(n);float d=3.4-P.z;float fit=min(1.,aspect);gl_Position=vec4(P.x*zoom*fit/aspect,P.y*zoom*fit,(d-2.8)*0.7,d);}";
         static final String FRAG="precision mediump float; varying vec3 N; varying vec3 P; void main(){vec3 n=normalize(N);float key=max(dot(n,normalize(vec3(-.7,.9,1.4))),0.);float rim=pow(max(0.,1.-abs(n.z)),3.);float bounce=max(dot(n,normalize(vec3(.8,-.4,.2))),0.);float detail=.022*sin(P.x*33.+P.y*13.);vec3 col=vec3(.40,.48,.54)+key*vec3(.54,.49,.42)+rim*vec3(.12,.14,.16)+bounce*vec3(.08,.10,.12)+detail;gl_FragColor=vec4(col,1.);}";
@@ -99,21 +104,26 @@ final class SculptureView extends GLSurfaceView {
         }
         MeshData load() {
             File f=new File(c.getFilesDir(),"sculpture.stl");
-            museum=!f.exists();
+            museum=museumOnly||!f.exists();
             try(InputStream in=museum?c.getAssets().open("marcus.stl"):new FileInputStream(f)) {
                 return MeshData.fromSTL(EpubBook.read(in,MeshData.LIMIT));
             }
             catch(Exception e) {
                 museum=false;
-                return MeshData.portico();
+                return museumOnly?null:MeshData.portico();
             }
         }
         @Override public void onSurfaceCreated(GL10 gl,EGLConfig cfg) {
             program=0;
-            GLES20.glClearColor(.90f,.93f,.93f,1);
+            count=0;
+            if(dark)GLES20.glClearColor(.20f,.19f,.17f,1);
+            else GLES20.glClearColor(.90f,.93f,.93f,1);
             GLES20.glEnable(GLES20.GL_DEPTH_TEST);
             int v=shader(GLES20.GL_VERTEX_SHADER,VERT),f=shader(GLES20.GL_FRAGMENT_SHADER,FRAG);
-            if(v==0||f==0)return;
+            if(v==0||f==0) {
+                if(museumOnly)unavailable.run();
+                return;
+            }
             int p=GLES20.glCreateProgram();
             GLES20.glAttachShader(p,v);
             GLES20.glAttachShader(p,f);
@@ -126,11 +136,16 @@ final class SculptureView extends GLSurfaceView {
             GLES20.glGetProgramiv(p,GLES20.GL_LINK_STATUS,linked,0);
             if(linked[0]==0) {
                 GLES20.glDeleteProgram(p);
+                if(museumOnly)unavailable.run();
                 return;
             }
             program=p;
             GLES20.glUseProgram(program);
             MeshData mesh=load();
+            if(mesh==null) {
+                unavailable.run();
+                return;
+            }
             imported=mesh.imported;
             count=mesh.count;
             int[] ids= {
@@ -141,6 +156,11 @@ final class SculptureView extends GLSurfaceView {
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER,vbo);
             GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER,mesh.vertices.remaining()*4,mesh.vertices,GLES20.GL_STATIC_DRAW);
             if(GLES20.glGetError()!=GLES20.GL_NO_ERROR) {
+                if(museumOnly) {
+                    count=0;
+                    unavailable.run();
+                    return;
+                }
                 MeshData fallback=MeshData.portico();
                 imported=false;
                 museum=false;
@@ -162,7 +182,7 @@ final class SculptureView extends GLSurfaceView {
         }
         @Override public void onDrawFrame(GL10 gl) {
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
-            if(program==0)return;
+            if(program==0||count==0)return;
             GLES20.glUseProgram(program);
             uniform("yaw",yaw);
             uniform("pitch",pitch);

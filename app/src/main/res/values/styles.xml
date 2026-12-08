@@ -4,11 +4,29 @@
         <item name="android:fontFamily">sans</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
-        <item name="android:statusBarColor">#171A27</item>
-        <item name="android:navigationBarColor">#171A27</item>
+        <item name="android:statusBarColor">#171715</item>
+        <item name="android:navigationBarColor">#171715</item>
         <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:windowBackground">#171A27</item>
-        <item name="android:colorAccent">#C1CEFF</item>
+        <item name="android:windowBackground">#171715</item>
+        <item name="android:colorBackground">#171715</item>
+        <item name="android:colorBackgroundFloating">#272624</item>
+        <item name="android:colorAccent">#DEB986</item>
         <item name="android:windowNoTitle">true</item>
+    </style>
+    <style name="AppThemeReview" parent="@style/AppTheme">
+        <item name="android:windowBackground">#F8F8FF</item>
+        <item name="android:colorBackground">#F8F8FF</item>
+        <item name="android:colorBackgroundFloating">#FCFCFF</item>
+        <item name="android:colorAccent">#59459A</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <style name="AppThemeWelcome" parent="@style/AppTheme">
+        <item name="android:windowBackground">#182036</item>
+        <item name="android:colorAccent">#D6D9FF</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 </resources>

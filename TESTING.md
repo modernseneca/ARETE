@@ -1,6 +1,159 @@
 
 # Verification
 
+## ARETĒ 0.11.7
+
+The signed APK installed in place on the Android 15 emulator and preserved saved preferences. The installed APK matched the final local build, and native instrumentation passed.
+
+The About screen opened from Settings in both palettes, displayed the new artwork, version, project links and installed-certificate row, and returned to Settings with Back. The logo was checked visually and its foreground was present in both day and night screenshots. The MIT License and Terms opened offline. Their bundled files matched the canonical repository texts. The local calendar and review Worker tests passed.
+
+## ARETĒ 0.11.6
+
+The signed Windows build installed over 0.11.5 on the dedicated Android 15 emulator and preserved the saved task and reminder preferences. Installed and delivered APK checksums matched. Native instrumentation passed. The build also passed offline using the cache under the local ARETE Tools folder.
+
+### Alerts
+
+Android granted the calendar exact-alarm permission with legacy special access set to its default. Denied notifications were detected by Alerts, and the test became available after notification permission was granted. The 20-second test used the same alarm category as tasks, woke the locked emulator, and left a notification record. The 10- and 20-minute settings queued their correct following occurrences. Two one-minute alerts fired consecutively on the locked emulator. Stop repeating and Mark done both ended their series. The original settings and app data were restored. The physical Samsung device was outside this verification.
+
+### Voices
+
+The same sentence produced distinct audio for Helios, Draco, Pandora and Phone with the emulator's installed voices and with one installed voice available. The picker applied each choice, and a simulated hosted failure kept the selected phone style. The local Worker routing tests passed. Cloudflare's 10,000-Neuron daily allowance was exceeded during testing, so hosted playback was unavailable for a live check.
+
+## ARETĒ 0.11.5
+
+### Repeating reminders
+
+The isolated Android 15 emulator was used to exercise task alerts with notification, exact-alarm and full-screen access enabled. The 20-minute lock-screen alert scheduled its next occurrence and **Stop repeating** ended the series while leaving the task open. The 10-minute alert scheduled its next occurrence and **Mark done** completed the task and ended the series. Two actual alarms fired on a one-minute cadence while the device was locked. Scheduled alerts survived restarting ARETĒ.
+
+### Dictation
+
+An instrumented Android speech-recognition result injected the full mechanic Leo request. It opened one editable draft with the 20-minute reminder selected. Cancel left the task list intact. One tap on Add saved one task and its alarm. The test also set a manual 10-minute reminder. The fixture exercised the same callback that accepts a recognized utterance. Audio transcription by a physical phone was outside this check.
+
+### Spoken review
+
+Morning, afternoon and evening all entered the speaking state from Home without touching the ring. The test exercised stopping playback, opening Voice options, cancelling a choice and applying the phone voice. An Android instrumentation check confirmed all four voice choices and verified that a cloud failure automatically started phone narration. The production Cloudflare account reported 10.2k usage against its 10k daily allocation, and the live voice and planner endpoints returned 502. Hosted narration and cleanup await a fresh allocation for live verification. The Worker passed its local automated tests.
+
+## ARETĒ 0.11.4
+
+The signed APK matched the installed build on the dedicated Android 15 emulator. Installation preserved saved preferences and native instrumentation passed.
+
+All eight native widget providers bound and applied their views in an Android AppWidgetHost outside ARETĒ. The test kept New Plan on the in-app dashboard and verified the removal of the prior overview cards. Live city search selected London. Both weather layouts displayed its temperature and humidity, and Weather Brief showed the feels-like temperature. Tapping Weather opened city settings. The Golden hour window, explicit travel route, and Daily progress totals appeared with the expected data in the widget host. Temporary widgets and app fixtures were removed.
+
+Steps and Sleep clock rendered temporary Health Connect records in the widget host. The synthetic totals were 2,311 steps, 7 hours 11 minutes of sleep and a 17-minute workout. The test removed those records, restored app permissions and restored emulator preferences.
+
+The deployed Worker returned distinct audio for Helios, Draco and Pandora to a verified account. Signed-out and unverified requests, unknown voices, and unsupported fields were rejected. The 0.11.4 voice test completed a live Helios review, changed to Pandora and stopped it in the app. The emulator preferences and temporary account were cleaned up. The final widget-layout addition preserved the tested review code.
+
+## ARETĒ 0.11.3
+
+The Android 15 emulator installed the signed APK over 0.11.2. The installed package matched the delivered file and the upgrade preserved saved preferences byte-for-byte. Native instrumentation passed.
+
+The themed date sheet passed month navigation, selected-date accessibility, Cancel, Use date, and Today checks. The final APK updated the date in the Event draft and left Home's date unchanged. The in-app microphone sheet requested microphone access, started listening, and passed the typed fallback and cancellation checks.
+
+The redesigned Next event and Habits cards opened the selected event and Habits section. Sleep and Movement handled missing data in both Day and Night. With temporary Health Connect records they showed 7 hours 11 minutes of sleep, 2,311 steps and 17 minutes of exercise. Tests removed the records and restored health permissions.
+
+Changing the emulator's local zone exercised Morning, Afternoon, and Evening from Home. All three played with the on-device voice. The Evening review also passed Stop and Carry forward selection, cancellation, and confirmation. The original time zone and data were restored.
+
+The deployed Cloudflare Worker denied signed-out and unverified requests and rejected non-statistical fields. A verified disposable account received a complete British-voice MP3 for morning, afternoon, and evening, with no-store response headers. On the delivered APK, a verified test account opted in and played the complete Afternoon review through Cloudflare, then replayed and stopped it. The ring was inspected during playback. Temporary Firebase accounts were removed. The final playback test restored its emulator preference snapshot. An earlier emulator shutdown interrupted restoration of an earlier test profile.
+
+## ARETĒ 0.11.2
+
+The signed personal APK installed over 0.11.1 on the Android 15 emulator, matched the installed package checksum, and preserved existing preferences byte-for-byte. Native instrumentation passed.
+
+The full-screen amber ring was checked at rest and during narration. Playback stopped from the ring, when opening Carry forward, and when leaving the screen. Carry forward moved only the selected task after confirmation. The listening control and Carry forward remained accessible at 320 dp with larger text and reduced motion.
+
+The two supplied recordings matched the WAV files packaged in the APK. Playback instrumentation observed the opening cue, dynamic Android speech and closing cue in order, then verified that stopping during the opening cue cancelled the rest of the review.
+
+## ARETĒ 0.11.1
+
+The signed build installed over 0.11.0 on the Android 15 emulator with saved preferences preserved byte-for-byte. The APK checksum matched the installed package and native instrumentation passed. The full-screen review opened as its own screen, with a centered, accessible playback circle and a separate Carry forward action.
+
+Android playback reached completion, replayed, and stopped from the circle. Opening Carry forward stopped playback. Cancelling a move preserved the task, and confirmation moved only the selected task and refreshed the player. Android Back and Close returned to Home. A 320 dp layout with 1.5× text and reduced motion kept its controls visible. The tests restored the original emulator preferences and display settings.
+
+## ARETĒ 0.11.0
+
+The signed APK installed over 0.10.1 on the Android 15 emulator, matched the installed APK checksum, and preserved the tracking and reminder preferences byte-for-byte. Native instrumentation passed after its calendar fixture added free and busy availability values.
+
+A physical tap on the Home briefing opened a free-time proposal. Cancelling left the task unchanged. Confirming scheduled the highest-priority unplanned task after a busy event. A task detail move and a reviewed voice transcript moved the same task and preserved its notes and priority. The planning helper also passed host checks for overlaps, configured hours, all-day entries, cross-midnight intervals and daylight-saving transitions.
+
+The Next event widget opened the displayed event. The evening review completed through the installed on-device speech engine and supported replay and stop. Selecting one unfinished task and confirming moved only that task to tomorrow, preserved its notes and priority, and removed its old time and reminder. A disposable verified account brought a live Cloudflare-selected delivery style into the audible review. The account was removed afterward. The spoken wording keeps task and habit titles on the phone. Voice character and Samsung-specific behavior depend on the voice and device in use.
+
+Two real timed task alerts appeared over the lock screen. Snooze queued a ten-minute reminder and left the original task schedule unchanged. Mark done recorded the completion date and cleared only that task's alarm. An Android Calendar Provider update queued both linked start and end alarms while ARETĒ was in the background. The linked start appeared over the lock screen at the provider's scheduled time. The harness removed the test calendar and restored the original emulator preferences and permissions.
+
+## ARETĒ 0.10.1
+
+The signed APK installed over 0.10.0 on the Android 15 emulator and preserved the saved tracking preferences byte-for-byte. The installed APK matched the delivered file, and native instrumentation passed.
+
+The Home test cancelled deletion, then confirmed it for an active habit and for a habit already in Archived habits. It checked that deletion removed the selected habit, its check-ins and reminder, while preserving the unrelated habit, task and journal records. The previous ARETĒ Practice editor also deleted a habit while preserving the other one. The test scrolled through all six Home sections, opened ARETĒ AI beside Meetings, and reviewed a local draft without leaving Home or saving the draft. The translucent section buttons were visually checked in Day and Night. The tests restored the original emulator preferences.
+
+## ARETĒ 0.10.0
+
+The signed APK installed in place on the Android 15 emulator, matched the installed package checksum, and preserved the saved tracking preferences byte-for-byte. Native instrumentation, 14 host logic checks and Java syntax parsing passed. Delivery SHA-256 `e3f53ffdd7e93dc48d20b83309338278998d44f29e410a710e425e8aa4e264ce`.
+
+Dashboard checks on Android 15 exercised tapping the three day-summary counts, swiping between Home sections, opening Calendar inline, navigating weeks and months, Today, and searching. A synthetic event in the Android Calendar Provider verified all-day labels and marking and unmarking a linked occurrence as Important. Saved high-priority tasks still appear in Important, and an empty count badge is hidden. Habits could be edited, checked in and archived separately from To-do.
+
+The retained Today, Practice, Tasks, Academy and Mind screens ran on the delivered APK. The core smoke sequence checked a habit, preserved its progress after relaunch, created a task, completed a lesson and opened Mind.
+
+Profile and Settings checks covered the grouped settings, saving a display name, and displaying and removing a local avatar. On the delivered APK, the Android Photo Picker imported a synthetic image and both colors were visible in the Home avatar. A disposable verified Firebase account received and cached a live automatic ARETĒ AI briefing without a manual refresh control. The tests removed their fixtures and restored the emulator preferences. Google photo retrieval on a real user account remains unverified.
+
+A timed local event woke the locked Android 15 emulator and opened the full-screen alert with its event title. While ARETĒ was in the background, a change from the Android Calendar Provider queued both start and end alerts. Both appeared over the lock screen at their configured times on the delivered APK. A focus timer posted an alarm notification with full-screen access disabled. The tests restored the original Android permissions and removed the test calendar. Samsung-specific lock-screen behavior requires a physical-device check.
+
+## ARETĒ 0.9.1
+
+The signed APK installed over 0.9.0 with its stored test state intact, matched the installed checksum, passed native instrumentation, and opened the existing dashboard directly.
+
+A disposable Android 15 user launched the exact APK with no previous app data. A short drag stayed on Welcome. A full drag and a tap reached the first-name screen. Next opened email sign-in, Create account, and Continue with Google choices. Both Back paths retained the name. Continue on this device opened a personalized dashboard and the next launch opened Home directly. Testing removed the secondary user and restored the original emulator profile with its ARETĒ preferences intact.
+
+The account page controls were exercised through the choice of sign-in mode. The onboarding test ended through local continuation. Screenshots and a clip of the reveal are in the Windows 0.9.1 verification folder.
+
+
+## ARETĒ 0.9.0
+
+The exact signed APK installed over the previous build on Android 15, matched the delivery checksum and preserved saved preferences. Native instrumentation passed. The final appearance suite exercised Day, Night and Automatic, swipe navigation across Home, Calendar, Tasks and AI Planner, the nested week gesture, Plus and checklist persistence after relaunch.
+
+Firebase accepted email signup and verified email sign-in with disposable accounts. The exact APK opened the account screen, rejected an invalid email login through Firebase and launched the Google system provider. Successful Google sign-in with an enrolled Google account remains unverified.
+
+The deployed ARETĒ Cloudflare Worker rejected unsigned, invalid-signature and unverified-account requests. Through a real verified Firebase session, the live model returned the requested timed event draft and an allowed briefing tone. The test removed all disposable accounts it created.
+
+In a separate end-to-end test, the exact signed APK logged in with a verified Firebase email account, sent a request to the deployed Worker, and opened the returned event in its review editor. The test removed the disposable account and restored the original preferences byte-for-byte.
+
+## ARETĒ 0.8.1
+
+The signed 0.8.1 APK installed over 0.8.0 on the Android 15 emulator and preserved the saved test preferences byte-for-byte. The installed package matched the delivery checksum. Native instrumentation passed.
+
+The dashboard check covered the named greeting, the compact health labels, the Important, To-do and Calendar filter order, and completing and reopening New Plan items. The Calendar preview check covered the event title, schedule, notes, reminder, edit control and return to the day.
+
+The task preview showed the saved date, notes and reminder action, and closed back to Important. Android consent and the compact health row were checked with synthetic Health Connect records. The screen displayed 2,311 steps, 7h 11m of sleep and 17 minutes of exercise. The fixture removed its records, and the test restored the original permissions.
+
+## ARETĒ 0.8.0
+
+The signed APK installed over 0.7.0 and preserved the existing test preferences. The final Android 15 app passed native Calendar Provider instrumentation with synthetic records, including recurrence and all-day events, read-permission denial, and native calendar intent payloads. The UI suite passed for the daily dashboard, add and edit, Important and To-do, new habits and check-ins, calendar navigation, and local planner draft review.
+
+With Android consent, the final build read 2,311 steps, 7h 11m of sleep, and 17 minutes of exercise from separately installed synthetic Health Connect records. The test removed its records and restored ARETĒ’s original permission state. The emulator resolved Android’s speech and Clock intents to installed handlers. The retained ARETĒ habits, tasks, lessons and Mind regression also passed.
+
+## ARETĒ 0.7.0
+
+The Android 15 emulator accepted the signed 0.7.0 upgrade from 0.6.3 with saved test preferences intact. The final APK matched the on-device checksum. Native checks covered timed task metadata, event storage, full calendar backup restore, and importing a previous-format backup without losing calendar events.
+
+On Android, week and month paging, date selection, day briefing, task and timed-event editing, completion and reopening, and local draft review passed. The final build also passed the retained habit, task, lesson, and Mind smoke suite reached through the new Settings screen. The Cloudflare Worker passed local tests with mock inference. Deployment and a real inference request require an authenticated Cloudflare account.
+
+## ARETĒ 0.6.3
+
+The signed upgrade preserved saved preferences on the Android 15 emulator. The final APK matched the installed package checksum and passed native instrumentation and the core UI smoke suite.
+
+Status-bar checks compared the previous build with the morning and night themes in 0.6.3. The edge color step fell from 23 channel values to at most 2 around the former boundary. The dock, swipes in both directions and 3D gestures were checked again. Native tests covered the archive-date boundary and a backup containing 501 journal entries and tasks.
+
+Targeted Android workflow checks covered nested Back, the fifth habit, clearing optional goal dates, EPUB Reader return paths and confirmation for removing an imported model. On the final build, the Marcus Aurelius profile also retained Reading after Back from the 3D studio. The final build only changed Rhythm chart styling after those workflow checks.
+
+## ARETĒ 0.6.2
+
+On the Windows Android 15 emulator, the installed package matched the signed APK checksum and retained the existing test preferences during an in-place upgrade. Native instrumentation and the existing habit, task, lesson and Mind smoke suite passed.
+
+The motion check moved between all four main destinations in both directions and confirmed that short and edge gestures do not change pages. It also checked vertical scrolling and the bundled 3D model’s drag interaction. The plus panel’s entrance was captured in motion. The five action tiles and close button were reachable on a 320 dp screen with 1.5× text and Android animations switched off.
+
+## ARETĒ 0.6.1
+
+The app and instrumentation APKs compiled. The signed build installed over the local 0.6.0 build on the Windows Android 15 emulator. The emulator retained the previous app-state file byte for byte. Native instrumentation passed for all 14 credited portrait records, their individually matched image resources, and image decoding. It also verified the unavailable portrait case and the existing app data and theme checks.
+
 ## ARETĒ 0.6.0
 
 The signed redesign installed over 0.5.2 in the Windows Android 15 emulator. The emulator's stored app state had the same checksum immediately before and after the upgrade. The app and instrumentation packages compiled, Android instrumentation passed, and the native UI smoke suite passed.

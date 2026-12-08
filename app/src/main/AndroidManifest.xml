@@ -1,14 +1,86 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-feature android:glEsVersion="0x00020000" android:required="true"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.READ_CALENDAR"/>
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM"/>
+    <uses-permission android:name="android.permission.health.READ_STEPS"/>
+    <uses-permission android:name="android.permission.health.READ_SLEEP"/>
+    <uses-permission android:name="android.permission.health.READ_EXERCISE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
-    <application android:theme="@style/AppTheme" android:label="Areté" android:icon="@drawable/ic_arete" android:allowBackup="false" android:usesCleartextTraffic="false" android:supportsRtl="true">
-        <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize">
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
+    <queries>
+        <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
+        <intent><action android:name="android.speech.RecognitionService"/></intent>
+    </queries>
+    <application android:theme="@style/AppTheme" android:label="Areté" android:icon="@drawable/ic_arete" android:roundIcon="@drawable/ic_arete" android:allowBackup="false" android:usesCleartextTraffic="false" android:supportsRtl="true">
+        <activity android:name=".AreteAboutActivity" android:exported="false"/>
+        <activity android:name=".MainActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize"/>
+        <activity android:name=".WelcomeActivity" android:exported="false" android:theme="@style/AppThemeWelcome" android:windowSoftInputMode="adjustResize"/>
+        <activity android:name=".AreteProfileActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
+        <activity android:name=".WidgetWeatherActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
+        <activity android:name=".EveningReviewActivity" android:theme="@style/AppThemeReview" android:exported="false"/>
+        <activity android:name=".ReminderAlertActivity" android:theme="@style/AppThemeNight" android:exported="false" android:launchMode="singleTop" android:showWhenLocked="true" android:turnScreenOn="true" android:excludeFromRecents="true"/>
+        <activity android:name=".AreteAccountActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
+        <activity android:name=".HealthPermissionsRationaleActivity" android:exported="false"/>
+        <activity-alias android:name=".ViewHealthPermissionUsage" android:targetActivity=".HealthPermissionsRationaleActivity"
+            android:exported="true" android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE"/>
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS"/>
+            </intent-filter>
+        </activity-alias>
+        <activity android:name=".CalendarActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity>
+        <service android:name=".LinkedAlarmJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <receiver android:name=".ReminderReceiver" android:exported="false"/>
         <receiver android:name=".RescheduleReceiver" android:exported="false">
-            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.TIME_SET"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter>
+            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/>
+            <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/><action android:name="android.intent.action.TIME_SET"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter>
+        </receiver>
+        <receiver android:name=".LauncherWidgets$Agenda" android:exported="false"
+            android:label="@string/widget_title_agenda">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_agenda_info"/>
+        </receiver>
+        <receiver android:name=".LauncherWidgets$WeatherBrief" android:exported="false"
+            android:label="@string/widget_title_weather_brief">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_weather_brief_info"/>
+        </receiver>
+        <receiver android:name=".LauncherWidgets$Daylight" android:exported="false"
+            android:label="@string/widget_title_daylight">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_daylight_info"/>
+        </receiver>
+        <receiver android:name=".LauncherWidgets$Steps" android:exported="false"
+            android:label="@string/widget_title_steps">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_steps_info"/>
+        </receiver>
+        <receiver android:name=".LauncherWidgets$Weather" android:exported="false"
+            android:label="@string/widget_title_weather">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_weather_info"/>
+        </receiver>
+        <receiver android:name=".LauncherWidgets$Journey" android:exported="false"
+            android:label="@string/widget_title_travel">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_travel_info"/>
+        </receiver>
+        <receiver android:name=".LauncherWidgets$Sleep" android:exported="false"
+            android:label="@string/widget_title_sleep">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_sleep_info"/>
+        </receiver>
+        <receiver android:name=".LauncherWidgets$Progress" android:exported="false"
+            android:label="@string/widget_title_progress">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_progress_info"/>
         </receiver>
     </application>
 </manifest>

@@ -1,5 +1,6 @@
 package org.arete.discipline;
 import android.app.*;
+import android.graphics.BitmapFactory;
 import android.os.Bundle;
 import org.json.*;
 import java.io.*;
@@ -25,6 +26,64 @@ public final class NativeChecks extends Instrumentation {
         z.write(text.getBytes(StandardCharsets.UTF_8));
         z.closeEntry();
     }
+    private void checkArchiveDates(Store store,JSONObject habit) {
+        ZoneId zone=ZoneId.of("Africa/Dar_es_Salaam");
+        LocalDate today=LocalDate.of(2026,12,3);
+        String tomorrow=today.plusDays(1).toString();
+        long now=today.atTime(9,0).atZone(zone).toInstant().toEpochMilli();
+        long time=today.atTime(10,0).atZone(zone).toInstant().toEpochMilli();
+        long end=today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli();
+        JSONObject reminder=Store.obj("daily",true,"time","10:00","endDate",tomorrow,"next",time);
+        check(ReminderScheduler.next(reminder,now,zone)==time,"last active day still schedules a reminder");
+        check(ReminderScheduler.next(reminder,time,zone)==0,"next reminder cannot land on archive date");
+        check(ReminderScheduler.due(reminder,time,zone),"reminder still fires before archive date");
+        check(!ReminderScheduler.due(reminder,end,zone),"delayed reminder cannot fire on archive date");
+        Store.put(reminder,"next",end);
+        check(!ReminderScheduler.due(reminder,end-500,zone),"reminder on archive date cannot fire early");
+        Store.put(reminder,"endDate",today.toString());
+        check(ReminderScheduler.next(reminder,now,zone)==0,"archive date today stops scheduling");
+        Store.put(reminder,"endDate",today.minusDays(1).toString());
+        check(ReminderScheduler.next(reminder,now,zone)==0,"archive date in the past stops scheduling");
+        reminder.remove("endDate");
+        check(ReminderScheduler.next(reminder,now,zone)==time,"old reminders without archive dates still work");
+
+        String savedEnd=LocalDate.now().plusDays(1).toString();
+        Store.put(habit,"end",savedEnd);
+        store.save();
+        JSONArray scheduled=ReminderScheduler.read(getTargetContext());
+        JSONObject saved=scheduled.optJSONObject(0);
+        check(saved!=null&&saved.optString("endDate").equals(savedEnd),"habit archive date persisted in reminder");
+        saved.remove("endDate");
+        ReminderScheduler.save(getTargetContext(),scheduled);
+        ReminderScheduler.refresh(getTargetContext());
+        saved=ReminderScheduler.read(getTargetContext()).optJSONObject(0);
+        check(saved!=null&&saved.optString("endDate").equals(savedEnd),"refresh restores old reminder archive date");
+        check(saved.optLong("next")==0,"finished habit cannot reschedule onto archive date");
+        habit.remove("end");
+        store.save();
+    }
+    private void checkLargeBackup(Store store,Set<String> guides)throws JSONException {
+        JSONObject backup=Store.fresh();
+        JSONArray journals=Store.array(backup,"journal"),tasks=Store.array(backup,"tasks");
+        for(int i=0;i<501;i++) {
+            journals.put(Store.obj("id","journal-"+i,"title","Reflection "+i,"text","Practice virtue."));
+            tasks.put(Store.obj("id","task-"+i,"name","Task "+i,"due",Store.today()));
+        }
+        String json=backup.toString();
+        check(json.getBytes(StandardCharsets.UTF_8).length<Store.MAX_BACKUP_BYTES,"large test backup within import limit");
+        store.restore(new JSONObject(json),guides);
+        check(store.get("journal").length()==501&&store.find("journal","journal-500")!=null,"restore all journal entries");
+        check(store.get("tasks").length()==501&&store.find("tasks","task-500")!=null,"restore all tasks");
+        String before=store.data.toString();
+        boolean rejected=false;
+        try {
+            store.restore(Store.obj("version",1),guides);
+        }
+        catch(IllegalArgumentException expected) {
+            rejected=true;
+        }
+        check(rejected&&store.data.toString().equals(before),"invalid backup leaves tracking data intact");
+    }
     @Override public void onStart() {
         Bundle results=new Bundle();
         try {
@@ -33,6 +92,25 @@ public final class NativeChecks extends Instrumentation {
             check(DayTheme.at(sameInstant.atZone(ZoneId.of("UTC")))==DayTheme.NIGHT,"night at the same instant");
             check(DayTheme.at(sameInstant.atZone(ZoneId.of("Asia/Tokyo")).plusHours(1))==DayTheme.DAY,"day starts at noon");
             check(DayTheme.at(sameInstant.atZone(ZoneId.of("Asia/Tokyo")).plusHours(6))==DayTheme.EVENING,"evening begins at 17:00");
+            String[] portraitGuides={"marcus","seneca","aristotle","socrates","plato","zeno","cleanthes",
+                "chrysippus","diogenes","epicurus","nietzsche","schopenhauer","laozi","confucius"};
+            Set<Integer> imageIds=new HashSet<>();
+            for(String id:portraitGuides) {
+                GuidePortrait portrait=GuidePortrait.find(id);
+                check(portrait!=null,"portrait record "+id);
+                check(imageIds.add(portrait.image),"unique portrait per guide "+id);
+                check(getTargetContext().getResources().getResourceEntryName(portrait.image).equals("portrait_"+id),
+                    "image resource follows guide identity "+id);
+                check(!portrait.credit.isEmpty()&&portrait.url.startsWith("https://"),"credited portrait "+id);
+                BitmapFactory.Options bounds=new BitmapFactory.Options();
+                bounds.inJustDecodeBounds=true;
+                BitmapFactory.decodeResource(getTargetContext().getResources(),portrait.image,bounds);
+                check(bounds.outWidth>0&&bounds.outHeight>0,"readable portrait "+id);
+            }
+            check(GuidePortrait.find("marcus")!=null,"Marcus portrait");
+            check(GuidePortrait.find("nietzsche")!=null,"Nietzsche photograph");
+            check(GuidePortrait.find("schopenhauer")!=null,"Schopenhauer photograph");
+            check(GuidePortrait.find("epictetus")==null,"unverified portraits excluded");
             Store store=new Store(getTargetContext());
             store.data=Store.fresh();
             store.save();
@@ -45,6 +123,7 @@ public final class NativeChecks extends Instrumentation {
             Store.put(h,"time","23:55");
             again.save();
             check(ReminderScheduler.read(getTargetContext()).length()>0,"reminder serialized");
+            checkArchiveDates(again,h);
             ByteArrayOutputStream bytes=new ByteArrayOutputStream();
             try(ZipOutputStream z=new ZipOutputStream(bytes)) {
                 entry(z,"META-INF/container.xml","<container xmlns='urn:oasis:names:tc:opendocument:xmlns:container'><rootfiles><rootfile full-path='OPS/book.opf'/></rootfiles></container>");
@@ -75,6 +154,23 @@ public final class NativeChecks extends Instrumentation {
             Store.put(backup,"philosopher","unknown");
             again.restore(backup,guides);
             check("marcus".equals(again.data.optString("philosopher")),"unknown guide falls back");
+            checkLargeBackup(again,guides);
+            DeviceCalendarProviderChecks.run(getTargetContext());
+            CalendarStore calendar=new CalendarStore(getTargetContext());
+            CalendarStore.Entry event=calendar.save(new CalendarStore.Entry(null,"Calendar fixture",LocalDate.now(),
+                java.time.LocalTime.of(11,0),java.time.LocalTime.of(12,0),"fixture notes",true,false));
+            CalendarStore.Entry task=calendar.save(new CalendarStore.Entry(null,"Calendar task fixture",LocalDate.now(),
+                java.time.LocalTime.of(13,0),null,"task notes",false,false));
+            check(calendar.setDone(task.id,true).done,"calendar task completion persisted");
+            Store snapshot=new Store(getTargetContext());
+            JSONObject currentBackup=new JSONObject(snapshot.data.toString());
+            snapshot.restore(currentBackup,guides);
+            check(calendar.find(event.id).event&&calendar.find(event.id).notes.equals("fixture notes"),"calendar events restored");
+            check(calendar.find(task.id).start.equals(java.time.LocalTime.of(13,0))&&calendar.find(task.id).done,"calendar task metadata restored");
+            currentBackup.remove("calendarEvents");
+            snapshot.restore(currentBackup,guides);
+            check(calendar.find(event.id)!=null,"legacy backup preserves new events");
+            check(calendar.remove(event.id)&&calendar.find(event.id)==null,"calendar event removed");
             again.data=Store.fresh();
             again.save();
             results.putString("stream","\nARETE_NATIVE_CHECKS: PASS\n");

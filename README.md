@@ -1,18 +1,51 @@
-# ARETĒ — The Art of Living · 0.6.0
+<p align="center"><img src=".github/arete-mark.svg" width="92" alt=""></p>
 
-ARETĒ is a native, offline-first personal discipline and philosophy app for Android 8.0 and newer. It uses Android Views, Canvas, OpenGL ES and local storage. There are no accounts, ads, analytics or in-app network requests.
+# ARETĒ — The Art of Living
 
-## The app
+ARETĒ is a native daily planner for Android 8.0 and newer. Bring your calendar, tasks, habits, and daily reviews together in one place.
+
+[Download the latest APK](https://github.com/modernseneca/ARETE/releases/latest) · [Changelog](CHANGELOG.md) · [Report a problem](https://github.com/modernseneca/ARETE/issues/new/choose)
+
+
+- **First launch** opens the welcome, first-name and account steps. Slide or tap Start, enter the name used in the daily greeting, then choose email, Google or Continue on this device.
+- **Today** puts the date, a personalized briefing, and compact health metrics above the swipeable Important, To-do, Calendar, Habits, Meetings and ARETĒ AI sections. Tap a briefing count to open its section. The New Plan checklist can complete or reopen tasks and habits. The two-button dock provides Add and Voice.
+- **Profile** lets you edit the display name and choose a private photo. The greeting uses the chosen photo, Google profile image or initials.
+- **Appearance** offers Automatic, Day and Night in Settings. Automatic uses the phone’s local time. Swipe between the main pages. ARETĒ respects Android and in-app motion preferences.
+- **Accounts** uses Firebase to sign in with email or Google, with email verification and password recovery. The account identifies the signed-in user for planning. Device tasks and habits are stored on the phone.
+- **Connections** links calendars already syncing through Android, including a device Google account selected by the user. Health Connect on Android 14 or later supplies consented steps, sleep, and workout time. Samsung Health can contribute when its sharing is enabled. Local reminders use ARETĒ alerts, and timed items can open the phone’s Clock alarm form.
+- **Voice** opens the microphone, then turns the transcript into an editable draft. When ARETĒ AI is connected, it polishes the wording automatically. Tap **Add task** or **Add event** to save. Try “Remind me every 20 minutes to call Leo.”
+- **Alerts** can notify at a timed task or event start and when a focus timer ends. On a task, choose **Repeat reminder** to set a preset or custom minute interval. A repeating alert offers **Stop repeating** and **Mark done**. Android may ask you to unlock a securely locked phone to make a change.
+- **Free time** in the Home briefing proposes one open task that fits around busy calendar entries. Review it before saving. Task details also offer **Move to next free slot**. Set your usual planning hours in **Settings → Calendar and Health → Planning hours**.
+- **Calendar** opens within Home and includes a swipeable week, expandable month, search, and a daily agenda. The ARETĒ date picker offers Today, month navigation, and a jump to year. Pull down on the agenda handle or tap Show day brief to see your day at a glance.
+- **Tasks** supports local tasks, due dates, edits and completion. The calendar supports timed and untimed events. Existing ARETĒ tasks appear automatically.
+- **Habits** lets you edit, archive or permanently delete a habit. Archiving keeps its check-ins. Deleting removes its check-ins and scheduled reminder.
+- **Home-screen widgets** are available in Android's widget picker under **Areté**. Choose Agenda, Golden hour, Steps, Weather, Weather Brief, Travel, Sleep clock, or Daily progress. They follow ARETĒ's appearance setting. Steps and Sleep clock can show Health Connect totals from the most recent time ARETĒ was open. Travel uses upcoming travel entries from the calendar. Choose a city for both weather layouts and Golden hour in **Settings → Home-screen widgets**. [Weather data by Open-Meteo](https://open-meteo.com/en/docs) · [Solar position calculations from NOAA](https://gml.noaa.gov/grad/solcalc/solareqns.PDF)
+- **Spoken review** prepares and starts when opened. Morning covers sleep and the agenda, afternoon checks progress and remaining events, and evening recaps completions. Tap the glowing ring to stop or replay. **Voice options** offers Helios, Draco, Pandora and Phone voice. A verified account can enable online narration for the three named voices. Your selection is remembered. When online narration is unavailable, each choice keeps its own phone style using installed speech voices and its own pitch and pacing. The player displays the mode it is using. The hosted voice uses counts, the next timed event's time, and available health totals from the review. In the evening, **Carry forward** moves selected unfinished tasks to tomorrow and clears their time and reminder.
+- **ARETĒ AI** can draft an item locally or use the [ARETĒ Cloudflare Worker](cloudflare/README.md) when you sign in with a verified ARETĒ account. Planning sends your request, selected date and time zone. The daily AI briefing automatically chooses wording from the day’s counts and can be switched off in AI settings.
+
+## About and support
+
+Open **Settings → About ARETĒ** in the app for its version, GitHub links, and offline legal notices. Use the issue chooser for bug reports, feature requests, and help. Send suspected vulnerabilities through [private reporting](SECURITY.md).
+
+Read the [MIT License](LICENSE), [Terms of use](TERMS.md), and [asset credits](DESIGN.md#asset-credits).
+
+## Previous ARETĒ
+
+Open **Settings → More → Open previous ARETĒ** for the original discipline and philosophy tools and existing data.
 
 - **Today** is a customizable board for habit check-ins, Focus, Rhythm, daily reflection, plans, commitments and tasks. Customize Today lets you hide, reorder or restore the default widgets. The greeting, clock and appearance follow the device time zone.
 - **Practice** supports custom daily habits, reminders, dated tasks, goals, check-in history and streaks. Trading habits track following a plan and other behaviour.
-- **Academy** includes full-page profiles for 15 philosophical guides, nine lessons, a private EPUB bookshelf and a touch-controlled 3D sculpture studio. Guide reflections and direct quotations carry source labels. For thinkers whose works are lost, profiles identify the surviving testimony.
+- **Academy** includes full-page profiles for 15 philosophical guides with documented portraits where available, nine lessons, a private EPUB bookshelf and a touch-controlled 3D sculpture studio. Guide reflections and direct quotations carry source labels. For thinkers whose works are lost, profiles identify the surviving testimony.
 - **Mind** includes five guided reflection exercises and a private journal. The exercises are educational.
 - **Settings** includes reduced motion, battery saver, notification controls and local tracking backup and restore. Tracking and journals use app-private storage. Exported JSON contains personal information and should be kept private.
+
+Swipe left and right across Today, Practice, Academy and Mind. The floating dock still opens destinations directly. Its plus button opens shortcuts for a private reflection, habit, task, goal or EPUB import.
 
 See [the changelog](CHANGELOG.md), [design and asset credits](DESIGN.md) and [verification report](TESTING.md).
 
 ## Build
+
+The local Windows project can build offline with **Tools/Build-ARETE.ps1** from the ARETE folder.
 
 Use JDK 17, Gradle 8.9, Android Gradle Plugin 8.7.3, Android SDK 35 and Android Build Tools 34.0.0. Set `ANDROID_HOME` to your Android SDK and put its platform-tools on your path. Open the project in Android Studio or build with the command line.
 
@@ -24,18 +57,20 @@ gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
 
 The museum download is optional. Its checksum is verified before bundling. The 3D studio uses an original Doric portico when the scan cannot be loaded. To run the device suite, boot an isolated emulator and run `bash tools/test_emulator.sh`. The suite clears ARETĒ data on that test device.
 
+Source builds run in guest mode by default. To configure Firebase sign-in or the hosted planner for your own build, copy [the Android service configuration example](docs/arete-cloud.example.xml) to `app/src/main/res/values/arete_cloud.xml` and enter your project values. Git ignores that local file. The published ARETĒ APK is already configured.
+
 GitHub Actions builds the debug APK and runs the emulator suite. A successful run publishes `arete-native-debug` and `arete-emulator-results`. The compiled-only artifact can also appear when device verification fails.
 
 ## Installation and backups
 
 Android requires updates to use the same signing certificate as the installed app. Debug signing keys can differ between computers and GitHub runners. Use Settings → Export tracking backup before replacing an installation signed with a different key. A tracking backup preserves habits, tasks, goals, lessons and journal entries. Keep original EPUB and STL files for re-import. Preserve a stable private signing key for future installs and updates.
 
-Open Settings → Notification permissions to enable alerts, then set a habit, task or evening reminder. Android schedules these alerts inexactly. Device power settings can delay delivery, and force-stopping the app may suspend alerts until it opens again.
+Open **Settings → Alerts** to see whether notifications, alarm sound, exact timing, and lock-screen popups are available. Tap **Test alert in 20 seconds** and lock the phone to try the actual task reminder channel. The screen records whether Android posted the test. On Samsung, check Battery → Background usage limits if the phone puts ARETĒ in Sleeping apps or Deep sleeping apps.
 
 ## Current scope
 
 The EPUB reader supports DRM-free EPUB 2/3 text, chapter navigation, adjustable font size and saved reading position. Covers, full-fidelity page layout, highlights, notes and search are future work. Import limits are 20 MB compressed, 48 MB expanded and 3 million extracted characters. Source-text links open the browser and identify editions where available.
 
-The current curriculum contains nine lessons and the habit history covers seven and 28 days. Recurring tasks, subtasks, calendar integration, an expanded curriculum, and more bundled sculptures are future work.
+The current curriculum contains nine lessons and the habit history covers seven and 28 days. Recurring tasks, subtasks, an expanded curriculum, and more bundled sculptures are future work.
 
 Code and original graphics are MIT-licensed. Third-party assets and source texts retain their own terms. See [asset credits](DESIGN.md).
