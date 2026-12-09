@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.8
+
+- Added a membership icon beside Settings. It shows the current Free plan, included features and planned Premium features.
+- AI planning and spoken reviews are available on Free during preview.
+- Fixed missing linked-calendar markers on neighboring dates and handling for reminder edits after a task is completed or deleted.
+- Updated the Android build target to API 36 and fixed navigation bar theme resources for Android 8.0.
+
 ## 0.11.7
 
 - Added About ARETĒ in Settings with the app version, installed certificate fingerprint, releases, issue reporting, changelog, and source code.

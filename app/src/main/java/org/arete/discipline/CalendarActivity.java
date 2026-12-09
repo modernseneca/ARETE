@@ -38,6 +38,7 @@ import android.provider.AlarmClock;
 import android.provider.Settings;
 import android.text.Editable;
 import android.text.InputType;
+import android.text.Layout;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -691,6 +692,7 @@ public final class CalendarActivity extends Activity {
         LinearLayout dateLockup=row();
         TextView number=text(date.format(DateTimeFormatter.ofPattern("dd")),63,ink(),TITLE);
         number.setLetterSpacing(-.052f);
+        number.setMaxLines(1);
         number.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         dateLockup.addView(number,new LinearLayout.LayoutParams(WRAP,WRAP));
         View dot=new View(this);
@@ -712,14 +714,41 @@ public final class CalendarActivity extends Activity {
         weekday.setGravity(Gravity.END);
         add(context,weekday,3);
         click(context,()->pickDate(date,this::setDate));
-        header.addView(context,new LinearLayout.LayoutParams(WRAP,WRAP));
+
+        int actionSize=d(48), membershipGap=d(10), settingsGap=d(6);
+        int pageWidth=page.getLayoutParams().width;
+        if(pageWidth==MATCH)pageWidth=d(getResources().getConfiguration().screenWidthDp);
+        float headerWidth=pageWidth-page.getPaddingLeft()-page.getPaddingRight();
+        float dateWidth=Layout.getDesiredWidth(number.getText(),number.getPaint())+d(17);
+        float contextWidth=Math.max(Layout.getDesiredWidth(month.getText(),month.getPaint()),
+            Layout.getDesiredWidth(weekday.getText(),weekday.getPaint()));
+        boolean inlineContext=headerWidth>=dateWidth+contextWidth+2*actionSize+membershipGap+settingsGap+d(8);
+        if(inlineContext)header.addView(context,new LinearLayout.LayoutParams(WRAP,WRAP));
+
+        ImageView membership=iconControl("membership","Membership status, Free plan",this::showMembership);
+        if(Build.VERSION.SDK_INT>=30) {
+            membership.setContentDescription("Membership status");
+            membership.setStateDescription("Free plan");
+        }
+        membership.setTooltipText("Membership status");
+        membership.setImageDrawable(new Visuals.Icon(this,"membership",accent(),23));
+        membership.setBackground(touch(d(24),soft(),line()));
+        LinearLayout.LayoutParams membershipSize=new LinearLayout.LayoutParams(actionSize,actionSize);
+        membershipSize.setMarginStart(membershipGap);
+        header.addView(membership,membershipSize);
+
         ImageView settings=iconControl("settings","Settings",this::settings);
         settings.setImageDrawable(new Visuals.Icon(this,"settings",accent(),18));
-        settings.setBackground(touch(d(22),surface(),line()));
-        LinearLayout.LayoutParams settingsSize=new LinearLayout.LayoutParams(d(44),d(44));
-        settingsSize.leftMargin=d(12);
+        settings.setBackground(touch(d(24),surface(),line()));
+        LinearLayout.LayoutParams settingsSize=new LinearLayout.LayoutParams(actionSize,actionSize);
+        settingsSize.setMarginStart(settingsGap);
         header.addView(settings,settingsSize);
         add(page,header,3);
+        if(!inlineContext) {
+            month.setGravity(Gravity.START);
+            weekday.setGravity(Gravity.START);
+            add(page,context,0);
+        }
 
         String salute=localPhase.greeting.replaceFirst("[.]$","");
         String name=connections.name();
@@ -1115,7 +1144,8 @@ public final class CalendarActivity extends Activity {
         LocalDate last=fullMonth?YearMonth.from(date).atEndOfMonth():first.plusDays(6);
         int days=(int)(last.toEpochDay()-first.toEpochDay()+1);
         int weeks=(days+6)/7;
-        List<Entry> scheduled=store.between(first,first.plusDays(weeks*7L-1));
+        LocalDate gridEnd=first.plusDays(weeks*7L-1);
+        List<Entry> scheduled=store.between(first,gridEnd);
         LinearLayout weekdays=row();
         for(DayOfWeek day:DayOfWeek.values()) {
             TextView text=text(day.getDisplayName(java.time.format.TextStyle.SHORT,Locale.getDefault()),10,muted(),MEDIUM);
@@ -1124,7 +1154,7 @@ public final class CalendarActivity extends Activity {
         }
         add(grid,weekdays,0);
         LocalDate today=LocalDate.now();
-        List<DeviceCalendar.Occurrence> linked=connections.events();
+        List<DeviceCalendar.Occurrence> linked=connections.gridEvents(first,gridEnd);
         ZoneId zone=ZoneId.systemDefault();
         for(int week=0;week<weeks;week++) {
             LinearLayout row=row();
@@ -1674,9 +1704,13 @@ public final class CalendarActivity extends Activity {
         add(body,button(repeat==0?"Repeat at an interval":repeatLabel(repeat),true,()-> {
             options.dismiss();
             chooseRepeat(repeat,selected-> {
-                store.setRepeatReminder(item.id,selected);
                 detail.dismiss();
-                if(selected>0)repeatSaved(selected);
+                try {
+                    store.setRepeatReminder(item.id,selected);
+                    if(selected>0)repeatSaved(selected);
+                } catch(IllegalArgumentException unavailable) {
+                    Toast.makeText(this,unavailable.getMessage(),Toast.LENGTH_LONG).show();
+                }
                 render(false,true);
             });
         }),7);
@@ -2230,6 +2264,44 @@ public final class CalendarActivity extends Activity {
     private LocalTime parseTime(String value) {
         try {return LocalTime.parse(value);}
         catch(java.time.DateTimeException ignored) {return null;}
+    }
+
+    private void showMembership() {
+        LinearLayout body=column();
+        Dialog dialog=sheet(body);
+        if(Build.VERSION.SDK_INT>=28)body.setAccessibilityPaneTitle("ARETĒ Premium");
+
+        LinearLayout header=row();
+        ImageView badge=icon("membership",onPrimary(),27);
+        badge.setBackground(fill(d(16),primary(),Color.TRANSPARENT));
+        header.addView(badge,new LinearLayout.LayoutParams(d(48),d(48)));
+        LinearLayout labels=column();
+        TextView title=text("ARETĒ Premium",26,ink(),TITLE);
+        if(Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
+        add(labels,title,0);
+        add(labels,text("Free plan",14,accent(),MEDIUM),4);
+        LinearLayout.LayoutParams titleSize=new LinearLayout.LayoutParams(0,WRAP,1);
+        titleSize.setMarginStart(d(12));
+        header.addView(labels,titleSize);
+        add(body,header,0);
+
+        add(body,membershipFeatures("Included free","Calendar, tasks, habits and reminders"),16);
+        LinearLayout preview=membershipFeatures("Planned for Premium","AI planning and spoken daily reviews");
+        add(preview,text("Available on Free during preview.",13,muted(),NORMAL),7);
+        add(body,preview,8);
+        add(body,button("Close",false,()->closeSheet(dialog)),12);
+        showSheet(dialog,body);
+    }
+
+    private LinearLayout membershipFeatures(String title,String description) {
+        LinearLayout card=column();
+        pad(card,13,12,13,12);
+        card.setBackground(fill(d(19),soft(),line()));
+        TextView heading=text(title,17,ink(),MEDIUM);
+        if(Build.VERSION.SDK_INT>=28)heading.setAccessibilityHeading(true);
+        add(card,heading,0);
+        add(card,text(description,14,muted(),NORMAL),6);
+        return card;
     }
 
     private void settings() {

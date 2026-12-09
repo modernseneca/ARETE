@@ -39,10 +39,10 @@ jobs:
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
           echo "$(dirname "$SDK_MANAGER")" >> "$GITHUB_PATH"
-          "$SDK_MANAGER" --sdk_root="$SDK_ROOT" --install 'platforms;android-35' 'build-tools;34.0.0' 'platform-tools'
+          "$SDK_MANAGER" --sdk_root="$SDK_ROOT" --install 'platforms;android-36' 'build-tools;35.0.0' 'platform-tools'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.11.1'
       - name: Optional verified CC0 museum asset
         run: python3 tools/fetch_museum_scan.py || echo 'Museum scan unavailable; original portico remains available.'
       - name: Compile native application and instrumentation
@@ -61,7 +61,7 @@ jobs:
       - name: Native Android device tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 36
           target: google_apis
           arch: x86_64
           profile: pixel_7_pro

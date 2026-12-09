@@ -43,6 +43,12 @@ final class DeviceCalendarProviderChecks {
         require(provider.queryStart <= millis("2026-12-03T21:00:00Z")
                 && provider.queryEnd >= millis("2026-12-05T00:00:00Z"),
                 "Queries both UTC all-day and local timed boundaries");
+        LocalDate nextDay = day.plusDays(1);
+        List<DeviceCalendar.Occurrence> grid = calendar.between(day.minusDays(1), nextDay, zone, Collections.singleton(41L));
+        require(grid.size() == 3 && grid.get(2).occursOn(nextDay, zone) && !grid.get(2).occursOn(day, zone),
+                "A calendar grid finds the timed occurrence on the neighboring date");
+        require(grid.get(0).occursOn(day, zone) && !grid.get(0).occursOn(nextDay, zone),
+                "The all-day marker stops at the exclusive end date");
 
         CalendarStore.Entry entry = new CalendarStore.Entry(null, "Fixture event", day, null, null,
                 "Synthetic notes", true, false);
@@ -61,7 +67,7 @@ final class DeviceCalendarProviderChecks {
         DeviceCalendar denied = new DeviceCalendar(fixtureContext(context, provider, false));
         require(denied.calendars().isEmpty() && denied.on(day, zone, null).isEmpty(),
                 "Missing READ_CALENDAR is safe and returns no data");
-        require(provider.queryCount == 2, "Intent creation and permission denial do not query or write the provider");
+        require(provider.queryCount == 3, "Intent creation and permission denial do not query or write the provider");
     }
 
     private static Context fixtureContext(Context context, FixtureProvider provider, boolean allow) {

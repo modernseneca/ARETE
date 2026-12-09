@@ -47,7 +47,7 @@ See [the changelog](CHANGELOG.md), [design and asset credits](DESIGN.md) and [ve
 
 The local Windows project can build offline with **Tools/Build-ARETE.ps1** from the ARETE folder.
 
-Use JDK 17, Gradle 8.9, Android Gradle Plugin 8.7.3, Android SDK 35 and Android Build Tools 34.0.0. Set `ANDROID_HOME` to your Android SDK and put its platform-tools on your path. Open the project in Android Studio or build with the command line.
+Use JDK 17, Gradle 8.11.1, Android Gradle Plugin 8.10.1, Android SDK 36 and Android Build Tools 35.0.0. Set `ANDROID_HOME` to your Android SDK and put its platform-tools on your path. Open the project in Android Studio or build with the command line.
 
 ```sh
 bash tools/check_host.sh

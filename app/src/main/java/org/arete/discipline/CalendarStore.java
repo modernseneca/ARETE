@@ -297,7 +297,7 @@ final class CalendarStore {
         synchronized (LOCK) {
             Store store = new Store(context);
             Row row = locate(store, id);
-            if (row == null) return;
+            if (row == null) throw new IllegalArgumentException("This task no longer exists.");
             if (minutes > 0 && (row.event || row.value.optBoolean("done"))) {
                 throw new IllegalArgumentException("Only open tasks can have repeating reminders.");
             }

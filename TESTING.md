@@ -1,6 +1,12 @@
 
 # Verification
 
+## ARETĒ 0.11.8
+
+The signed debug APK and unsigned release bundle built with Android SDK 36. The debug APK uses the same signing certificate as 0.11.7 and its SHA-256 matches the updated APK on the Android 15 emulator. Android lint had no errors and reported 110 warnings. Host logic checks, native instrumentation on Android 15 and 16, the Android 16 UI smoke test, and local Worker tests passed.
+
+The membership sheet opened in Day and Night and was usable with a narrow display and enlarged text. Android Back dismissed it. Evening review opened while signed out and narrated with the phone voice on Android 15. Android 16 displayed the transcript with no phone voice available on that emulator. A signed-in hosted voice session and a physical Samsung phone were outside this verification.
+
 ## ARETĒ 0.11.7
 
 The signed APK installed in place on the Android 15 emulator and preserved saved preferences. The installed APK matched the final local build, and native instrumentation passed.

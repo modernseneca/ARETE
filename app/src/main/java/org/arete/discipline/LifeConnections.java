@@ -34,14 +34,21 @@ final class LifeConnections {
     private final DeviceCalendar calendar;
     private final ExecutorService reader=Executors.newSingleThreadExecutor();
     private final ContentObserver calendarObserver=new ContentObserver(new Handler(Looper.getMainLooper())) {
-        @Override public void onChange(boolean selfChange) {loadCalendar(day);}
+        @Override public void onChange(boolean selfChange) {
+            gridRange=null;
+            loadCalendar(day);
+        }
     };
     private LocalDate day=LocalDate.now();
     private boolean observing,closed;
     private ZoneId readyCalendarZone;
     private long revision,healthRevision;
     private List<DeviceCalendar.Occurrence> occurrences=new ArrayList<>();
+    private GridRange gridRange;
+    private List<DeviceCalendar.Occurrence> gridOccurrences=Collections.emptyList();
     private HealthTilesData.Snapshot health=new HealthTilesData.Snapshot(null,null,null);
+
+    private record GridRange(LocalDate first,LocalDate last,ZoneId zone,Set<Long> calendars) {}
 
     LifeConnections(Activity owner,Runnable changed) {
         this.owner=owner;
@@ -55,6 +62,28 @@ final class LifeConnections {
     }
 
     List<DeviceCalendar.Occurrence> events() {return occurrences;}
+
+    List<DeviceCalendar.Occurrence> gridEvents(LocalDate first,LocalDate last) {
+        Set<Long> ids=selection();
+        if(closed||ids.isEmpty()||!calendar.hasPermission())return Collections.emptyList();
+        GridRange next=new GridRange(first,last,ZoneId.systemDefault(),ids);
+        if(!next.equals(gridRange)) {
+            gridRange=next;
+            gridOccurrences=occurrences;
+            reader.execute(()-> {
+                List<DeviceCalendar.Occurrence> result;
+                try {result=calendar.between(first,last,next.zone(),ids);}
+                catch(RuntimeException unavailable) {return;}
+                owner.runOnUiThread(()-> {
+                    if(closed||gridRange!=next)return;
+                    gridOccurrences=result;
+                    changed.run();
+                });
+            });
+        }
+        return gridOccurrences;
+    }
+
     boolean availabilityReady(LocalDate selected) {
         return selection().isEmpty()||calendar.hasPermission()&&day.equals(selected)&&ZoneId.systemDefault().equals(readyCalendarZone);
     }
@@ -85,6 +114,7 @@ final class LifeConnections {
     }
 
     void foreground(LocalDate day) {
+        gridRange=null;
         if(calendarLinked()&&!observing) {
             try {
                 owner.getContentResolver().registerContentObserver(CalendarContract.CONTENT_URI,true,calendarObserver);

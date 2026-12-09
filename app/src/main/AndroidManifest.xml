@@ -16,7 +16,7 @@
         <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
         <intent><action android:name="android.speech.RecognitionService"/></intent>
     </queries>
-    <application android:theme="@style/AppTheme" android:label="Areté" android:icon="@drawable/ic_arete" android:roundIcon="@drawable/ic_arete" android:allowBackup="false" android:usesCleartextTraffic="false" android:supportsRtl="true">
+    <application android:theme="@style/AppTheme" android:label="Areté" android:icon="@drawable/ic_arete" android:roundIcon="@drawable/ic_arete" android:allowBackup="false" android:usesCleartextTraffic="false" android:supportsRtl="true" android:enableOnBackInvokedCallback="false">
         <activity android:name=".AreteAboutActivity" android:exported="false"/>
         <activity android:name=".MainActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".WelcomeActivity" android:exported="false" android:theme="@style/AppThemeWelcome" android:windowSoftInputMode="adjustResize"/>

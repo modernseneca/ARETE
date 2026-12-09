@@ -1,9 +1,17 @@
-<resources><style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
-<item name="android:fontFamily">sans</item><item name="android:windowLightStatusBar">true</item><item name="android:windowLightNavigationBar">true</item><item name="android:statusBarColor">#F3F4F0</item><item name="android:navigationBarColor">#F3F4F0</item><item name="android:windowActionModeOverlay">true</item><item name="android:windowBackground">#F3F4F0</item><item name="android:colorAccent">#355F73</item><item name="android:windowNoTitle">true</item></style>
+<resources>
+    <style name="AppThemeBase" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#F3F4F0</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowBackground">#F3F4F0</item>
+        <item name="android:colorAccent">#355F73</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+    <style name="AppTheme" parent="@style/AppThemeBase" />
     <style name="AppThemeNight" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
         <item name="android:statusBarColor">#171715</item>
         <item name="android:navigationBarColor">#171715</item>
         <item name="android:windowActionModeOverlay">true</item>
@@ -21,12 +29,12 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
-    <style name="AppThemeWelcome" parent="@style/AppTheme">
+    <style name="AppThemeWelcomeBase" parent="@style/AppTheme">
         <item name="android:windowBackground">#182036</item>
         <item name="android:colorAccent">#D6D9FF</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
+    <style name="AppThemeWelcome" parent="@style/AppThemeWelcomeBase" />
 </resources>

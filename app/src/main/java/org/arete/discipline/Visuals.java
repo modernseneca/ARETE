@@ -546,6 +546,11 @@ final class Visuals {
                 case "search":circ(c,10,10,5.5f);
                 line(c,14,14,20,20);
                 break;
+                case "membership":
+                line(c,12,2.5f,21.5f,12,12,21.5f,2.5f,12,12,2.5f);
+                line(c,8.5f,15.5f,12,8,15.5f,15.5f);
+                line(c,9.9f,12.5f,14.1f,12.5f);
+                break;
                 case "settings":circ(c,12,12,3);
                 circ(c,12,12,8);
                 for(int i=0;i<8;i++) {

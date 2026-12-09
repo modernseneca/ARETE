@@ -55,17 +55,15 @@ def task_title_field():
 
 def enter_task_title(title):
     touch(task_title_field())
-    remaining=title
     for _ in range(3):
-        adb('shell','input','text',remaining.replace(' ','%s'))
+        adb('shell','input','text',title.replace(' ','%s'))
+        time.sleep(.6)
         actual=task_title_field().get('text','')
         if actual==title:
             return
-        if not actual or not title.startswith(actual):
-            raise AssertionError(f'Unexpected title in task field: {actual!r}')
-        remaining=title[len(actual):]
-        adb('shell','input','keyevent','KEYCODE_MOVE_END')
-    raise AssertionError(f'Task field did not receive the full title: {title!r}')
+        adb('shell','input','keycombination','KEYCODE_CTRL_LEFT','KEYCODE_A')
+        adb('shell','input','keyevent','KEYCODE_DEL')
+    raise AssertionError(f'Expected {title!r} in task field, got {actual!r}')
 def screenshot(name):
     with (OUT/(name+'.png')).open('wb') as f:sp.run(['adb','exec-out','screencap','-p'],stdout=f,check=True)
 def require(name):node(name)
