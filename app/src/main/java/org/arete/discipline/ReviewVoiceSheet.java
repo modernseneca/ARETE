@@ -20,24 +20,27 @@ import android.widget.RadioButton;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import androidx.core.graphics.ColorUtils;
+
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
 /** The review's voice picker, with a single confirmation to apply the selection. */
 final class ReviewVoiceSheet {
     private static final int MATCH=-1, WRAP=-2;
-    private static final int INK=0xff211e37, MUTED=0xff535570, PRIMARY=0xff453280;
-    private static final int SURFACE=0xfffbfaff, STROKE=0xffd9d8ed, ACTIVE=0xffeae4fb;
-
     private final Activity host;
     private final Dialog dialog;
     private final Map<ReviewVoice.Option,LinearLayout> rows=new EnumMap<>(ReviewVoice.Option.class);
     private final Map<ReviewVoice.Option,ImageView> checks=new EnumMap<>(ReviewVoice.Option.class);
+    private final List<Consumer<ReviewPalette>> updates=new ArrayList<>();
+    private ReviewPalette palette;
     private ReviewVoice.Option chosen;
 
-    ReviewVoiceSheet(Activity host, ReviewVoice.Option initial, boolean connected, Consumer<ReviewVoice.Option> use,
-                     Runnable dismissed) {
+    ReviewVoiceSheet(Activity host, ReviewPalette palette, ReviewVoice.Option initial, boolean connected,
+                     Consumer<ReviewVoice.Option> use,Runnable dismissed) {
         this.host=host;
         chosen=initial;
         dialog=new Dialog(host);
@@ -46,9 +49,9 @@ final class ReviewVoiceSheet {
 
         LinearLayout body=column();
         body.setPadding(dp(17),dp(11),dp(17),dp(17));
-        body.setBackground(panel(SURFACE,STROKE,30));
+        updates.add(colors->body.setBackground(panel(colors.surface,colors.edge,30)));
         View handle=new View(host);
-        handle.setBackground(panel(0xffc8c3e4,Color.TRANSPARENT,4));
+        updates.add(colors->handle.setBackground(panel(colors.edge,Color.TRANSPARENT,4)));
         handle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         LinearLayout.LayoutParams handleSize=new LinearLayout.LayoutParams(dp(39),dp(4));
         handleSize.gravity=Gravity.CENTER_HORIZONTAL;
@@ -57,11 +60,16 @@ final class ReviewVoiceSheet {
         LinearLayout header=row();
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(dp(13),dp(12),dp(8),dp(12));
-        header.setBackground(gradient(0xffeee8fb,0xffebf3ff,0xffdedaf2,21));
-        ImageView emblem=icon("sparkle",PRIMARY,23);
-        emblem.setBackground(panel(0xdfffffff,0xffd8d4ee,16));
+        ImageView emblem=icon();
+        updates.add(colors-> {
+            header.setBackground(colors.dark()?gradient(0xff332b55,0xff233556,colors.edge,21)
+                :gradient(0xffeee8fb,0xffebf3ff,colors.edge,21));
+            emblem.setImageDrawable(new Visuals.Icon(host,"sparkle",colors.accent,23));
+            emblem.setBackground(panel(colors.glass,colors.edge,16));
+        });
         header.addView(emblem,new LinearLayout.LayoutParams(dp(41),dp(41)));
-        TextView title=text("Review voice",23,INK,true);
+        TextView title=text("Review voice",23,true);
+        updates.add(colors->title.setTextColor(colors.ink));
         if(Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
         LinearLayout.LayoutParams heading=new LinearLayout.LayoutParams(0,WRAP,1);
         heading.setMarginStart(dp(10));
@@ -81,7 +89,8 @@ final class ReviewVoiceSheet {
         String optionsNote=connected
             ? "Online voices send review counts, next event time and available health totals to ARETĒ’s voice service. If the service is unavailable, the phone style plays."
             : "Phone styles use this phone’s installed speech voices.";
-        TextView note=text(optionsNote,12,MUTED,false);
+        TextView note=text(optionsNote,12,false);
+        updates.add(colors->note.setTextColor(colors.muted));
         note.setPadding(dp(5),0,dp(5),dp(3));
         add(list,note,10);
         body.addView(scroll,new LinearLayout.LayoutParams(MATCH,0,1));
@@ -97,8 +106,14 @@ final class ReviewVoiceSheet {
         main.setMarginStart(dp(8));
         actions.addView(apply,main);
         add(body,actions,11);
-        paintSelection();
+        setPalette(palette);
         dialog.setContentView(body);
+    }
+
+    void setPalette(ReviewPalette next) {
+        palette=next;
+        for(Consumer<ReviewPalette> update:updates)update.accept(next);
+        paintSelection();
     }
 
     void show() {
@@ -122,18 +137,27 @@ final class ReviewVoiceSheet {
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setMinimumHeight(dp(60));
         card.setPadding(dp(9),dp(6),dp(10),dp(6));
-        ImageView mark=icon(symbol,tint,19);
-        mark.setBackground(panel(wash,Color.TRANSPARENT,12));
+        ImageView mark=icon();
         card.addView(mark,new LinearLayout.LayoutParams(dp(36),dp(36)));
 
         LinearLayout captions=column();
-        add(captions,text(voice.label,16,INK,true),0);
-        add(captions,text(voice.description,12,MUTED,false),1);
+        TextView label=text(voice.label,16,true);
+        TextView detail=text(voice.description,12,false);
+        add(captions,label,0);
+        add(captions,detail,1);
+        updates.add(colors-> {
+            int markTint=colors.dark()?ColorUtils.blendARGB(tint,Color.WHITE,.57f):tint;
+            int markWash=colors.dark()?ColorUtils.blendARGB(colors.surface,tint,.32f):wash;
+            mark.setImageDrawable(new Visuals.Icon(host,symbol,markTint,19));
+            mark.setBackground(panel(markWash,Color.TRANSPARENT,12));
+            label.setTextColor(colors.ink);
+            detail.setTextColor(colors.muted);
+        });
         captions.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         LinearLayout.LayoutParams stretch=new LinearLayout.LayoutParams(0,WRAP,1);
         stretch.setMarginStart(dp(10));
         card.addView(captions,stretch);
-        ImageView selected=icon("check",Color.WHITE,13);
+        ImageView selected=icon();
         card.addView(selected,new LinearLayout.LayoutParams(dp(22),dp(22)));
         card.setContentDescription(voice.label+", "+voice.description);
         card.setAccessibilityDelegate(new View.AccessibilityDelegate() {
@@ -159,9 +183,10 @@ final class ReviewVoiceSheet {
             boolean selected=chosen==voice;
             LinearLayout card=rows.get(voice);
             card.setSelected(selected);
-            card.setBackground(pill(selected?ACTIVE:Color.WHITE,selected?0xffaaa0d3:STROKE,17));
+            card.setBackground(pill(selected?palette.soft:palette.glass,selected?palette.accent:palette.edge,17));
             ImageView check=checks.get(voice);
-            check.setBackground(panel(selected?PRIMARY:Color.TRANSPARENT,selected?PRIMARY:0xffa7a3bc,11));
+            check.setImageDrawable(new Visuals.Icon(host,"check",palette.onPrimary,13));
+            check.setBackground(panel(selected?palette.primary:Color.TRANSPARENT,selected?palette.primary:palette.muted,11));
             check.setImageAlpha(selected?255:0);
         }
     }
@@ -171,28 +196,28 @@ final class ReviewVoiceSheet {
         result.setAllCaps(false);
         result.setText(words);
         result.setTextSize(15);
-        result.setTextColor(primary?Color.WHITE:INK);
         result.setMinHeight(dp(47));
         result.setPadding(dp(9),dp(6),dp(9),dp(6));
         result.setStateListAnimator(null);
-        result.setBackground(pill(primary?PRIMARY:0xfff0edf8,primary?PRIMARY:STROKE,19));
+        updates.add(colors-> {
+            result.setTextColor(primary?colors.onPrimary:colors.ink);
+            result.setBackground(pill(primary?colors.primary:colors.soft,primary?colors.primary:colors.edge,19));
+        });
         result.setOnClickListener(ignored->run.run());
         return result;
     }
 
-    private ImageView icon(String key,int tint,int edge) {
+    private ImageView icon() {
         ImageView image=new ImageView(host);
-        image.setImageDrawable(new Visuals.Icon(host,key,tint,edge));
         image.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         return image;
     }
 
-    private TextView text(String words,int size,int color,boolean bold) {
+    private TextView text(String words,int size,boolean bold) {
         TextView text=new TextView(host);
         text.setText(words);
         text.setTextSize(size);
-        text.setTextColor(color);
         if(bold)text.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
         return text;
     }
@@ -207,7 +232,7 @@ final class ReviewVoiceSheet {
     private GradientDrawable panel(int fill,int line,int radius) {return gradient(fill,fill,line,radius);}
 
     private RippleDrawable pill(int fill,int line,int radius) {
-        return new RippleDrawable(ColorStateList.valueOf(0x35473586),panel(fill,line,radius),
+        return new RippleDrawable(ColorStateList.valueOf(palette.ripple),panel(fill,line,radius),
             panel(Color.WHITE,Color.TRANSPARENT,radius));
     }
 

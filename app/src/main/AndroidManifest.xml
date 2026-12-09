@@ -18,6 +18,7 @@
     </queries>
     <application android:theme="@style/AppTheme" android:label="Areté" android:icon="@drawable/ic_arete" android:roundIcon="@drawable/ic_arete" android:allowBackup="false" android:usesCleartextTraffic="false" android:supportsRtl="true" android:enableOnBackInvokedCallback="false">
         <activity android:name=".AreteAboutActivity" android:exported="false"/>
+        <activity android:name=".MembershipActivity" android:exported="false"/>
         <activity android:name=".MainActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".WelcomeActivity" android:exported="false" android:theme="@style/AppThemeWelcome" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".AreteProfileActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>

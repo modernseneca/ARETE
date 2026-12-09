@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.9
+
+- Replaced the membership sheet with full-page Free and ARETĒ+ views. Plus shows planned features and billing availability.
+- Spoken reviews, the animated ring, and the voice picker now follow the app's Day, Night, or Automatic appearance.
+- Timed and daily reminders default to Android's high-priority notification categories and regular notification tone. The upgrade preserves customized alert categories.
+
 ## 0.11.8
 
 - Added a membership icon beside Settings. It shows the current Free plan, included features and planned Premium features.

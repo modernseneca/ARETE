@@ -547,9 +547,10 @@ final class Visuals {
                 line(c,14,14,20,20);
                 break;
                 case "membership":
-                line(c,12,2.5f,21.5f,12,12,21.5f,2.5f,12,12,2.5f);
-                line(c,8.5f,15.5f,12,8,15.5f,15.5f);
-                line(c,9.9f,12.5f,14.1f,12.5f);
+                line(c,2.8f,19,9,5,15.2f,19);
+                line(c,5.4f,13.5f,12.6f,13.5f);
+                line(c,18.4f,5,18.4f,13);
+                line(c,14.4f,9,22.4f,9);
                 break;
                 case "settings":circ(c,12,12,3);
                 circ(c,12,12,8);

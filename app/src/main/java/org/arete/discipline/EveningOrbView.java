@@ -16,15 +16,11 @@ import android.widget.Button;
 final class EveningOrbView extends View {
     private static final float TAU = (float) (2 * Math.PI);
     private static final int POINTS = 80;
-    private final Paint halo = radial(1.69f,
-        new int[]{0x00816de7,0x0aab93ec,0x30b48cf3,0x80a68af1,0x65a78eef,0x29a99aee,0x00aca2ed},
-        new float[]{0f,.29f,.46f,.59f,.64f,.77f,1f});
-    private final Paint bloom = radial(1.24f,
-        new int[]{0x00ffffff,0x00ffffff,0x38e9d9ff,0x9ee3d3ff,0xc8ffffff,0x70e6e7ff,0x00dde7ff},
-        new float[]{0f,.62f,.73f,.785f,.805f,.84f,1f});
-    private final Paint border = stroke(.045f, true);
-    private final Paint light = stroke(.014f, false);
-    private final Paint sheen = stroke(.013f, false);
+    private final Paint halo = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+    private final Paint bloom = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+    private final Paint border = stroke(.045f);
+    private final Paint light = stroke(.014f);
+    private final Paint sheen = stroke(.013f);
     private final Path contour = new Path();
     private final float[] xs = new float[POINTS], ys = new float[POINTS];
     private final boolean motion;
@@ -35,7 +31,6 @@ final class EveningOrbView extends View {
     EveningOrbView(Context context, boolean motion) {
         super(context);
         this.motion = motion;
-        light.setColor(0xfffcfaff);
         sheen.setShader(new SweepGradient(0, 0,
             new int[]{0x00ffffff, 0x00ffffff, 0xfffefeff, 0x40c7faff, 0x00ffffff},
             new float[]{0f,.18f,.30f,.46f,1f}));
@@ -52,6 +47,24 @@ final class EveningOrbView extends View {
             phase = (float) animation.getAnimatedValue();
             invalidate();
         });
+    }
+
+    void setPalette(ReviewPalette palette) {
+        boolean dark = palette.dark();
+        halo.setShader(radial(1.69f,dark
+            ? new int[]{0x003351b3,0x163554c1,0x475c57d9,0xa27f69ec,0x806e62e8,0x364a68d9,0x004a68d9}
+            : new int[]{0x00816de7,0x0aab93ec,0x30b48cf3,0x80a68af1,0x65a78eef,0x29a99aee,0x00aca2ed},
+            new float[]{0f,.29f,.46f,.59f,.64f,.77f,1f}));
+        bloom.setShader(radial(1.24f,dark
+            ? new int[]{0x00add5ff,0x009eaeff,0x476d72ee,0xb69e84ff,0xcbf2f0ff,0x826f87ff,0x007191ff}
+            : new int[]{0x00ffffff,0x00ffffff,0x38e9d9ff,0x9ee3d3ff,0xc8ffffff,0x70e6e7ff,0x00dde7ff},
+            new float[]{0f,.62f,.73f,.785f,.805f,.84f,1f}));
+        border.setShader(new SweepGradient(0,0,dark
+            ? new int[]{0xffb699ff,0xff78c9ff,0xffd5b8ff,0xff8c86f6,0xffb699ff}
+            : new int[]{0xffafa3fa,0xff91b8eb,0xffc8b6f9,0xffa28ce9,0xffafa3fa},
+            new float[]{0f,.24f,.51f,.77f,1f}));
+        light.setColor(0xfffcfaff);
+        invalidate();
     }
 
     void setPlayback(EveningReview.Playback state) {
@@ -130,19 +143,14 @@ final class EveningOrbView extends View {
         canvas.restoreToCount(scene);
     }
 
-    private static Paint radial(float radius, int[] colors, float[] stops) {
-        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
-        paint.setShader(new RadialGradient(0f, 0f, radius, colors, stops, Shader.TileMode.CLAMP));
-        return paint;
+    private static Shader radial(float radius, int[] colors, float[] stops) {
+        return new RadialGradient(0f, 0f, radius, colors, stops, Shader.TileMode.CLAMP);
     }
 
-    private static Paint stroke(float width, boolean colored) {
+    private static Paint stroke(float width) {
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(width);
-        if (colored) paint.setShader(new SweepGradient(0, 0,
-            new int[]{0xffafa3fa,0xff91b8eb,0xffc8b6f9,0xffa28ce9,0xffafa3fa},
-            new float[]{0f,.24f,.51f,.77f,1f}));
         return paint;
     }
 }

@@ -58,9 +58,16 @@ final class AlarmOptions {
         return true;
     }
 
+    static boolean channelHighPriority(Context context,String id) {
+        NotificationManager manager=context.getSystemService(NotificationManager.class);
+        NotificationChannel channel=manager.getNotificationChannel(id);
+        return channel!=null&&channel.getImportance()>=NotificationManager.IMPORTANCE_HIGH
+            &&channelEnabled(context,id);
+    }
+
     static boolean alarmSounds(Context context) {
         NotificationChannel channel=context.getSystemService(NotificationManager.class)
-            .getNotificationChannel(ReminderScheduler.ALERT_CHANNEL);
+            .getNotificationChannel(ReminderScheduler.alertChannelId(context));
         if(channel==null||channel.getImportance()<NotificationManager.IMPORTANCE_DEFAULT||channel.getSound()==null)return false;
         int type=RingtoneManager.getDefaultType(channel.getSound());
         return type<0||RingtoneManager.getActualDefaultRingtoneUri(context,type)!=null;

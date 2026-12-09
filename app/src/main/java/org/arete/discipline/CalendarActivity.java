@@ -2267,41 +2267,7 @@ public final class CalendarActivity extends Activity {
     }
 
     private void showMembership() {
-        LinearLayout body=column();
-        Dialog dialog=sheet(body);
-        if(Build.VERSION.SDK_INT>=28)body.setAccessibilityPaneTitle("ARETĒ Premium");
-
-        LinearLayout header=row();
-        ImageView badge=icon("membership",onPrimary(),27);
-        badge.setBackground(fill(d(16),primary(),Color.TRANSPARENT));
-        header.addView(badge,new LinearLayout.LayoutParams(d(48),d(48)));
-        LinearLayout labels=column();
-        TextView title=text("ARETĒ Premium",26,ink(),TITLE);
-        if(Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
-        add(labels,title,0);
-        add(labels,text("Free plan",14,accent(),MEDIUM),4);
-        LinearLayout.LayoutParams titleSize=new LinearLayout.LayoutParams(0,WRAP,1);
-        titleSize.setMarginStart(d(12));
-        header.addView(labels,titleSize);
-        add(body,header,0);
-
-        add(body,membershipFeatures("Included free","Calendar, tasks, habits and reminders"),16);
-        LinearLayout preview=membershipFeatures("Planned for Premium","AI planning and spoken daily reviews");
-        add(preview,text("Available on Free during preview.",13,muted(),NORMAL),7);
-        add(body,preview,8);
-        add(body,button("Close",false,()->closeSheet(dialog)),12);
-        showSheet(dialog,body);
-    }
-
-    private LinearLayout membershipFeatures(String title,String description) {
-        LinearLayout card=column();
-        pad(card,13,12,13,12);
-        card.setBackground(fill(d(19),soft(),line()));
-        TextView heading=text(title,17,ink(),MEDIUM);
-        if(Build.VERSION.SDK_INT>=28)heading.setAccessibilityHeading(true);
-        add(card,heading,0);
-        add(card,text(description,14,muted(),NORMAL),6);
-        return card;
+        startActivity(new Intent(this,MembershipActivity.class));
     }
 
     private void settings() {
@@ -2464,7 +2430,9 @@ public final class CalendarActivity extends Activity {
         testStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         add(body,testStatus,6);
         boolean notifications=AlarmOptions.notifications(this);
-        boolean alarmChannel=AlarmOptions.channelEnabled(this,ReminderScheduler.ALERT_CHANNEL);
+        String alarmChannelId=ReminderScheduler.alertChannelId(this);
+        String dailyChannelId=ReminderScheduler.dailyChannelId(this);
+        boolean alarmChannel=AlarmOptions.channelEnabled(this,alarmChannelId);
         if(notifications&&alarmChannel)add(body,button("Test alert in 20 seconds",true,()-> {
             if(ReminderScheduler.scheduleTest(this)>0)testStatus.setText(ReminderScheduler.testStatus(this));
             else {
@@ -2487,13 +2455,14 @@ public final class CalendarActivity extends Activity {
             else openAlertSettings(dialog,new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));
         }),14);
-        String alarmStatus=!alarmChannel?"Blocked":AlarmOptions.alarmSounds(this)?"Sound on":"Silent";
-        add(body,button("Alarms and timers · "+alarmStatus,notifications&&!alarmChannel,()->
-            openAlertSettings(dialog,alertChannelSettings(ReminderScheduler.ALERT_CHANNEL))),7);
-        if(!AlarmOptions.channelEnabled(this,ReminderScheduler.CHANNEL)) {
-            add(body,button("Daily commitments · Blocked",false,()->
-                openAlertSettings(dialog,alertChannelSettings(ReminderScheduler.CHANNEL))),7);
-        }
+        String alarmStatus=!alarmChannel?"Blocked":!AlarmOptions.alarmSounds(this)?"Silent":
+            AlarmOptions.channelHighPriority(this,alarmChannelId)?"Priority":"Sound on";
+        add(body,button("Timed reminders · "+alarmStatus,notifications&&!alarmChannel,()->
+            openAlertSettings(dialog,alertChannelSettings(alarmChannelId))),7);
+        boolean dailyChannel=AlarmOptions.channelEnabled(this,dailyChannelId);
+        add(body,button(dailyChannel?"Daily reminders":"Daily reminders · Blocked",false,()->
+            openAlertSettings(dialog,alertChannelSettings(dailyChannelId))),7);
+        add(body,text("Tap a category to change its sound and pop-up settings in Android.",13,muted(),NORMAL),6);
         boolean exact=AlarmOptions.exact(this);
         if(!exact&&Build.VERSION.SDK_INT>=31&&Build.VERSION.SDK_INT<=32) {
             add(body,button("Allow exact alarms",true,()->openAlertSettings(dialog,
@@ -2576,7 +2545,7 @@ public final class CalendarActivity extends Activity {
         ReminderScheduler.ensureChannel(this);
         String missing;
         if(!AlarmOptions.notifications(this))missing="Turn on Android notifications to receive this reminder.";
-        else if(!AlarmOptions.channelEnabled(this,ReminderScheduler.ALERT_CHANNEL))missing="Turn on the Alarms and timers notification category.";
+        else if(!AlarmOptions.channelEnabled(this,ReminderScheduler.alertChannelId(this)))missing="Turn on the timed reminders notification category.";
         else if(!AlarmOptions.exact(this))missing="Allow exact timing for on-time reminders.";
         else return false;
         new AlertDialog.Builder(this).setTitle("Reminder saved").setMessage(missing)

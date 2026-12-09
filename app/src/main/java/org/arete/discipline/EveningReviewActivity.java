@@ -1,7 +1,6 @@
 package org.arete.discipline;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
@@ -15,6 +14,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
@@ -44,8 +44,6 @@ import java.util.Set;
 /** Full-screen spoken review for the phone's current part of the day. */
 public final class EveningReviewActivity extends Activity {
     private static final int MATCH=-1, WRAP=-2;
-    private static final int INK=0xff1b1d35, MUTED=0xff515773, ACCENT=0xff59459a;
-    private static final int BUTTON_GLASS=0xcaffffff, BUTTON_EDGE=0xffd8d8ef;
     private static final String VOICE_SETTING="reviewVoice";
     private static final String HOSTED_VOICE_SETTING="reviewHostedVoice";
     private static final String PREVIOUS_VOICE_SETTING="cloudVoice";
@@ -58,16 +56,19 @@ public final class EveningReviewActivity extends Activity {
     private EveningReview review;
     private LifeConnections connections;
     private SharedPreferences settings;
+    private ReviewPalette palette;
+    private FrameLayout root;
+    private LifeArtwork.Background backdrop;
     private EveningOrbView orb;
     private TextView title, dateLabel, playbackStatus;
     private ImageButton close;
     private Button voiceOptions, carry, read, install;
-    private Dialog carrySheet;
-    private AlertDialog overlay;
+    private Dialog carrySheet, overlay;
+    private Runnable styleCarry, styleOverlay;
     private ReviewVoiceSheet voices;
     private ReviewVoice.Option playingVoice;
     private HealthTilesData.Snapshot previousHealth;
-    private boolean openedAutomatically, pendingStart, waitingForHealth;
+    private boolean openedAutomatically, pendingStart, waitingForHealth, motion;
     private final Runnable startPlayback=()-> {
         if(!pendingStart||isFinishing())return;
         pendingStart=false;
@@ -76,6 +77,7 @@ public final class EveningReviewActivity extends Activity {
     private final BroadcastReceiver clockChanges = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             ZonedDateTime now=ZonedDateTime.now();
+            updateAppearance(now);
             boolean newDate=!day.date.equals(now.toLocalDate());
             if(newDate || Intent.ACTION_TIMEZONE_CHANGED.equals(intent.getAction()))connections.foreground(now.toLocalDate());
             if(!review.active() && (newDate || day.period!=DailyReviewData.Period.at(now)))loadReview();
@@ -89,19 +91,21 @@ public final class EveningReviewActivity extends Activity {
         settings=getSharedPreferences("arete_review_voice",MODE_PRIVATE);
         review=new EveningReview(this,this::updatePlayback);
         openedAutomatically=state!=null&&state.getBoolean(AUTO_STARTED);
+        palette=ReviewPalette.current(this,ZonedDateTime.now());
+        Store tracking=new Store(this);
+        motion=android.animation.ValueAnimator.areAnimatorsEnabled()
+            &&!tracking.data.optBoolean("reducedMotion")&&!tracking.data.optBoolean("batterySaver");
         Window window=getWindow();
         WindowCompat.setDecorFitsSystemWindows(window,false);
         window.setStatusBarColor(Color.TRANSPARENT);
         window.setNavigationBarColor(Color.TRANSPARENT);
         if(Build.VERSION.SDK_INT>=29) {
             window.setStatusBarContrastEnforced(false);
-            window.setNavigationBarContrastEnforced(false);
+            window.setNavigationBarContrastEnforced(true);
         }
-        WindowCompat.getInsetsController(window,window.getDecorView()).setAppearanceLightStatusBars(true);
-        WindowCompat.getInsetsController(window,window.getDecorView()).setAppearanceLightNavigationBars(true);
-
-        FrameLayout root=new FrameLayout(this);
-        root.addView(new EveningBackdropView(this),new FrameLayout.LayoutParams(MATCH,MATCH));
+        root=new FrameLayout(this);
+        backdrop=new LifeArtwork.Background(this,palette.dark());
+        root.addView(backdrop,new FrameLayout.LayoutParams(MATCH,MATCH));
         ScrollView safe=new ScrollView(this);
         safe.setFillViewport(true);
         safe.setClipToPadding(false);
@@ -125,7 +129,35 @@ public final class EveningReviewActivity extends Activity {
         carry.setContentDescription("Carry forward");
         layout.addView(carry,new LinearLayout.LayoutParams(WRAP,WRAP));
         setContentView(root);
+        applyAppearance(false);
         ViewCompat.requestApplyInsets(safe);
+    }
+
+    private void updateAppearance(ZonedDateTime now) {
+        ReviewPalette updated=ReviewPalette.current(this,now);
+        if(updated==palette)return;
+        palette=updated;
+        applyAppearance(motion);
+    }
+
+    private void applyAppearance(boolean animate) {
+        Window window=getWindow();
+        var bars=WindowCompat.getInsetsController(window,window.getDecorView());
+        bars.setAppearanceLightStatusBars(!palette.dark());
+        bars.setAppearanceLightNavigationBars(!palette.dark());
+        root.setBackgroundColor(palette.background);
+        backdrop.setNight(palette.dark(),animate);
+        orb.setPalette(palette);
+        title.setTextColor(palette.ink);
+        dateLabel.setTextColor(palette.muted);
+        playbackStatus.setTextColor(palette.muted);
+        close.setImageDrawable(new Visuals.Icon(this,"close",palette.ink,21));
+        close.setBackground(pill(palette.glass,palette.edge));
+        for(Button button:new Button[]{voiceOptions,read,install})styleAction(button,false);
+        styleAction(carry,true);
+        if(voices!=null)voices.setPalette(palette);
+        if(styleCarry!=null)styleCarry.run();
+        if(styleOverlay!=null)styleOverlay.run();
     }
 
     @Override protected void onStart() {
@@ -143,6 +175,7 @@ public final class EveningReviewActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        updateAppearance(ZonedDateTime.now());
         if(openedAutomatically)return;
         openedAutomatically=true;
         pendingStart=true;
@@ -196,17 +229,15 @@ public final class EveningReviewActivity extends Activity {
         FrameLayout header=new FrameLayout(this);
         LinearLayout words=column();
         words.setPadding(dp(48),dp(12),dp(48),0);
-        title=label("",27,INK,true);
+        title=label("",27,palette.ink,true);
         if(Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
         words.addView(title,new LinearLayout.LayoutParams(MATCH,WRAP));
-        dateLabel=label("",13,MUTED,false);
+        dateLabel=label("",13,palette.muted,false);
         add(words,dateLabel,5);
         header.addView(words,new FrameLayout.LayoutParams(MATCH,WRAP));
 
         close=new ImageButton(this);
-        close.setImageDrawable(new Visuals.Icon(this,"close",INK,21));
         close.setPadding(dp(10),dp(10),dp(10),dp(10));
-        close.setBackground(pill(BUTTON_GLASS,BUTTON_EDGE));
         close.setOnClickListener(view->finish());
         header.addView(close,new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.START));
         return header;
@@ -217,9 +248,6 @@ public final class EveningReviewActivity extends Activity {
         panel.setGravity(Gravity.CENTER);
         panel.setPadding(0,dp(12),0,dp(20));
         panel.setClipChildren(false);
-        Store tracking=new Store(this);
-        boolean motion=android.animation.ValueAnimator.areAnimatorsEnabled()
-            &&!tracking.data.optBoolean("reducedMotion")&&!tracking.data.optBoolean("batterySaver");
         orb=new EveningOrbView(this,motion);
         int size=Math.min(340,Math.max(158,getResources().getConfiguration().screenWidthDp-44));
         if(getResources().getConfiguration().screenHeightDp<550)size=Math.min(size,230);
@@ -232,7 +260,7 @@ public final class EveningReviewActivity extends Activity {
             else listen(defaultVoice());
         });
 
-        playbackStatus=label("",16,MUTED,false);
+        playbackStatus=label("",16,palette.muted,false);
         playbackStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         add(panel,playbackStatus,0);
         voiceOptions=action("Voice options",false,this::chooseVoice);
@@ -283,7 +311,7 @@ public final class EveningReviewActivity extends Activity {
     private void chooseVoice() {
         if(voices!=null)return;
         boolean connected=ReviewVoice.available(this);
-        voices=new ReviewVoiceSheet(this,defaultVoice(),connected,voice->saveVoice(voice,connected),()->voices=null);
+        voices=new ReviewVoiceSheet(this,palette,defaultVoice(),connected,voice->saveVoice(voice,connected),()->voices=null);
         voices.show();
     }
 
@@ -308,8 +336,7 @@ public final class EveningReviewActivity extends Activity {
 
     private void showTranscript() {
         refreshSnapshot();
-        showOverlay(new AlertDialog.Builder(this).setTitle(day.period.title)
-            .setMessage(day.summary()).setPositiveButton("Close",null).create());
+        showOverlay(day.period.title,day.summary(),"Close",null);
     }
 
     private void installVoice() {
@@ -330,14 +357,18 @@ public final class EveningReviewActivity extends Activity {
         }
         Dialog sheet=new Dialog(this);
         carrySheet=sheet;
-        sheet.setOnDismissListener(dialog->carrySheet=null);
+        sheet.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        sheet.setOnDismissListener(dialog-> {
+            carrySheet=null;
+            styleCarry=null;
+        });
         LinearLayout body=column();
         body.setPadding(dp(22),dp(22),dp(22),dp(18));
-        body.setBackground(rounded(0xfffbfaff,BUTTON_EDGE,26));
-        TextView heading=label("Carry forward to tomorrow",23,INK,true);
+        TextView heading=label("Carry forward to tomorrow",23,palette.ink,true);
         if(Build.VERSION.SDK_INT>=28)heading.setAccessibilityHeading(true);
         add(body,heading,0);
-        add(body,label("Selected tasks will move without their old times or reminders.",14,MUTED,false),7);
+        TextView explanation=label("Selected tasks will move without their old times or reminders.",14,palette.muted,false);
+        add(body,explanation,7);
 
         ScrollView scroller=new ScrollView(this);
         LinearLayout tasks=column();
@@ -351,8 +382,6 @@ public final class EveningReviewActivity extends Activity {
             CheckBox row=new CheckBox(this);
             row.setText(item.title);
             row.setTextSize(16);
-            row.setTextColor(INK);
-            row.setButtonTintList(new ColorStateList(new int[][]{{android.R.attr.state_checked},{}},new int[]{ACCENT,MUTED}));
             row.setMinHeight(dp(48));
             row.setOnCheckedChangeListener((button,checked)-> {
                 if(checked)selected.add(item.id);
@@ -362,35 +391,86 @@ public final class EveningReviewActivity extends Activity {
             add(tasks,row,2);
         }
         add(body,move,12);
-        add(body,action("Cancel",false,sheet::dismiss),5);
+        Button cancel=action("Cancel",false,sheet::dismiss);
+        add(body,cancel,5);
+        styleCarry=()-> {
+            body.setBackground(rounded(palette.surface,palette.edge,26));
+            heading.setTextColor(palette.ink);
+            explanation.setTextColor(palette.muted);
+            ColorStateList tint=new ColorStateList(new int[][]{{android.R.attr.state_checked},{}},
+                new int[]{palette.accent,palette.muted});
+            for(int i=0;i<tasks.getChildCount();i++) {
+                CheckBox row=(CheckBox)tasks.getChildAt(i);
+                row.setTextColor(palette.ink);
+                row.setButtonTintList(tint);
+            }
+            styleAction(move,true);
+            styleAction(cancel,false);
+        };
+        styleCarry.run();
         sheet.setContentView(body);
-        sheet.show();
-        Window window=sheet.getWindow();
-        if(window!=null) {
-            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            window.setGravity(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
-            window.setLayout(dp(Math.min(500,getResources().getConfiguration().screenWidthDp-20)),WRAP);
-        }
+        showDialog(sheet,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL,500);
     }
 
     private void confirmCarry(DailyReviewData snapshot,Set<String> selected,Dialog sheet) {
         Set<String> requested=new LinkedHashSet<>(selected);
         if(requested.isEmpty())return;
         String taskCount=EveningReview.quantity(requested.size(),"task");
-        showOverlay(new AlertDialog.Builder(this).setTitle("Move to tomorrow?")
-            .setMessage(taskCount+" will move to "+DISPLAY_DATE.format(snapshot.date.plusDays(1))+" without a time or reminder.")
-            .setNegativeButton("Cancel",null).setPositiveButton("Move",(dialog,which)-> {
+        showOverlay("Move to tomorrow?",taskCount+" will move to "+DISPLAY_DATE.format(snapshot.date.plusDays(1))
+            +" without a time or reminder.","Move",()-> {
                 boolean moved=store.carryTasks(snapshot.date,requested);
                 sheet.dismiss();
                 loadReview();
                 playbackStatus.setText(moved?taskCount+" moved to tomorrow.":"Your tasks changed. Open carry forward again.");
-            }).create());
+            });
     }
 
-    private void showOverlay(AlertDialog dialog) {
+    private void showOverlay(String heading,String message,String positive,Runnable confirm) {
+        if(overlay!=null)return;
+        Dialog dialog=new Dialog(this);
         overlay=dialog;
-        dialog.setOnDismissListener(closed-> {if(overlay==dialog)overlay=null;});
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setOnDismissListener(closed-> {
+            overlay=null;
+            styleOverlay=null;
+        });
+
+        ScrollView scroll=new ScrollView(this);
+        LinearLayout body=column();
+        body.setPadding(dp(22),dp(20),dp(22),dp(18));
+        scroll.addView(body,new ScrollView.LayoutParams(MATCH,WRAP));
+        TextView title=label(heading,23,palette.ink,true);
+        if(Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
+        add(body,title,0);
+        TextView words=label(message,16,palette.muted,false);
+        add(body,words,10);
+        Button next=action(positive,true,()-> {
+            dialog.dismiss();
+            if(confirm!=null)confirm.run();
+        });
+        add(body,next,16);
+        Button cancel=confirm==null?null:action("Cancel",false,dialog::dismiss);
+        if(cancel!=null)add(body,cancel,5);
+        styleOverlay=()-> {
+            scroll.setBackground(rounded(palette.surface,palette.edge,26));
+            title.setTextColor(palette.ink);
+            words.setTextColor(palette.muted);
+            styleAction(next,true);
+            if(cancel!=null)styleAction(cancel,false);
+        };
+        styleOverlay.run();
+        dialog.setContentView(scroll);
+        showDialog(dialog,Gravity.CENTER,420);
+    }
+
+    private void showDialog(Dialog dialog,int gravity,int maxWidth) {
         dialog.show();
+        Window window=dialog.getWindow();
+        if(window!=null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.setGravity(gravity);
+            window.setLayout(dp(Math.min(maxWidth,getResources().getConfiguration().screenWidthDp-20)),WRAP);
+        }
     }
 
     private Button action(String title,boolean filled,Runnable run) {
@@ -398,14 +478,23 @@ public final class EveningReviewActivity extends Activity {
         button.setAllCaps(false);
         button.setText(title);
         button.setTextSize(14);
-        button.setTextColor(new ColorStateList(new int[][]{{-android.R.attr.state_enabled},{}},new int[]{0xff797b91,INK}));
         button.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         button.setPadding(dp(19),dp(4),dp(19),dp(4));
         button.setMinHeight(dp(48));
         button.setStateListAnimator(null);
-        button.setBackground(pill(filled?0xffeae5ff:BUTTON_GLASS,BUTTON_EDGE));
+        styleAction(button,filled);
         button.setOnClickListener(view->run.run());
         return button;
+    }
+
+    private void styleAction(Button button,boolean filled) {
+        int[] disabled={-android.R.attr.state_enabled};
+        button.setTextColor(new ColorStateList(new int[][]{disabled,{}},
+            new int[]{palette.muted,filled?palette.onPrimary:palette.ink}));
+        StateListDrawable background=new StateListDrawable();
+        background.addState(disabled,rounded(palette.soft,palette.edge,27));
+        background.addState(new int[0],pill(filled?palette.primary:palette.glass,filled?palette.primary:palette.edge));
+        button.setBackground(background);
     }
 
     private TextView label(String title,int size,int color,boolean bold) {
@@ -431,7 +520,7 @@ public final class EveningReviewActivity extends Activity {
     }
 
     private RippleDrawable pill(int color,int stroke) {
-        return new RippleDrawable(ColorStateList.valueOf(0x304b3a91),rounded(color,stroke,27),
+        return new RippleDrawable(ColorStateList.valueOf(palette.ripple),rounded(color,stroke,27),
             rounded(Color.WHITE,Color.TRANSPARENT,27));
     }
 

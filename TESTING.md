@@ -1,6 +1,12 @@
 
 # Verification
 
+## ARETĒ 0.11.9
+
+Verified both membership pages, the Plus availability message, and Android Back on the Android 15 emulator. The Free and Plus navigation also passed on Android 16. Evening Review matched Day, Night, and Automatic on Android 15, including the themed voice picker. The Android 16 test image showed faint light-mode system navigation buttons in both ARETĒ and Android's own Settings.
+
+Android 16 native instrumentation checked the high-importance channels, Android's default notification tone, and preservation of muted legacy channels. The Android 15 emulator posted a scheduled 20-second test to the timed priority channel while locked. Sound and notification order on a physical Samsung phone were outside this check.
+
 ## ARETĒ 0.11.8
 
 The signed debug APK and unsigned release bundle built with Android SDK 36. The debug APK uses the same signing certificate as 0.11.7 and its SHA-256 matches the updated APK on the Android 15 emulator. Android lint had no errors and reported 110 warnings. Host logic checks, native instrumentation on Android 15 and 16, the Android 16 UI smoke test, and local Worker tests passed.

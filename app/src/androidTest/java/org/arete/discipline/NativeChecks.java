@@ -1,6 +1,10 @@
 package org.arete.discipline;
 import android.app.*;
 import android.graphics.BitmapFactory;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import org.json.*;
 import java.io.*;
@@ -25,6 +29,42 @@ public final class NativeChecks extends Instrumentation {
         z.putNextEntry(new ZipEntry(name));
         z.write(text.getBytes(StandardCharsets.UTF_8));
         z.closeEntry();
+    }
+
+    private void checkReminderChannels() {
+        NotificationManager manager=getTargetContext().getSystemService(NotificationManager.class);
+        Uri notificationTone=RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+        for(boolean timed:new boolean[]{true,false}) {
+            String oldId=timed?"arete_alarm_alerts":"arete_reminders";
+            String newId=timed?"arete_priority_timed":"arete_priority_daily";
+            NotificationChannel previous=manager.getNotificationChannel(newId);
+            NotificationChannel legacy=manager.getNotificationChannel(oldId);
+            String selected=timed?ReminderScheduler.alertChannelId(getTargetContext()):
+                ReminderScheduler.dailyChannelId(getTargetContext());
+            boolean retain=previous==null&&legacy!=null&&ReminderScheduler.preserveLegacyChannel(legacy,timed);
+            check(selected.equals(retain?oldId:newId),"the active reminder category respects existing settings");
+            NotificationChannel active=manager.getNotificationChannel(selected);
+            check(active!=null,"the active reminder category is registered");
+            if(!retain) {
+                if(previous==null||Build.VERSION.SDK_INT>=29&&!previous.hasUserSetImportance())
+                    check(active.getImportance()==NotificationManager.IMPORTANCE_HIGH,"default reminder priority is high");
+                if(previous==null||Build.VERSION.SDK_INT>=30&&!previous.hasUserSetSound()) {
+                    check(notificationTone.equals(active.getSound()),"default reminders use the phone notification tone");
+                    check(active.getAudioAttributes().getUsage()==AudioAttributes.USAGE_NOTIFICATION,
+                        "the reminder tone uses normal notification audio");
+                }
+            }
+
+            NotificationChannel example=new NotificationChannel("unused-test-channel","Test",
+                timed?NotificationManager.IMPORTANCE_HIGH:NotificationManager.IMPORTANCE_DEFAULT);
+            AudioAttributes audio=new AudioAttributes.Builder().setUsage(timed?AudioAttributes.USAGE_ALARM:
+                AudioAttributes.USAGE_NOTIFICATION).build();
+            example.setSound(timed?RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM):notificationTone,audio);
+            example.enableVibration(timed);
+            check(!ReminderScheduler.preserveLegacyChannel(example,timed),"an unchanged older category can use the new default");
+            example.setSound(null,audio);
+            check(ReminderScheduler.preserveLegacyChannel(example,timed),"a silent older category retains its setting");
+        }
     }
     private void checkArchiveDates(Store store,JSONObject habit) {
         ZoneId zone=ZoneId.of("Africa/Dar_es_Salaam");
@@ -87,6 +127,7 @@ public final class NativeChecks extends Instrumentation {
     @Override public void onStart() {
         Bundle results=new Bundle();
         try {
+            checkReminderChannels();
             Instant sameInstant=Instant.parse("2026-12-03T02:00:00Z");
             check(DayTheme.at(sameInstant.atZone(ZoneId.of("Africa/Dar_es_Salaam")))==DayTheme.MORNING,"morning from local zone");
             check(DayTheme.at(sameInstant.atZone(ZoneId.of("UTC")))==DayTheme.NIGHT,"night at the same instant");
