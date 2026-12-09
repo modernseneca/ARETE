@@ -19,20 +19,26 @@ def dump():
 def dismiss_launcher_dialog(snapshot):
     nodes=list(snapshot.iter('node'))
     if not any(n.get('package')=='android' and n.get('text')=="Pixel Launcher isn't responding" for n in nodes):
-        return
+        return False
     close=next((n for n in nodes if n.get('resource-id')=='android:id/aerr_close'),None)
-    if close is not None:
-        touch(close)
-        print('Closed the isolated emulator Pixel Launcher dialog',flush=True)
+    if close is None:
+        return False
+    touch(close)
+    print('Closed the isolated emulator Pixel Launcher dialog',flush=True)
+    return True
+
+def find_node(name, snapshot):
+    return next((n for n in snapshot.iter('node')
+                 if n.get('text')==name or n.get('content-desc')==name), None)
 
 def node(name, root=None):
     for _ in range(1 if root is not None else 6):
         snapshot=root if root is not None else dump()
-        if root is None:
-            dismiss_launcher_dialog(snapshot)
-        for n in snapshot.iter('node'):
-            if n.get('text')==name or n.get('content-desc')==name:
-                return n
+        if root is None and dismiss_launcher_dialog(snapshot):
+            continue
+        match=find_node(name,snapshot)
+        if match is not None:
+            return match
         time.sleep(.4)
     raise AssertionError(f'Native control not found: {name}')
 def bounds(n):return tuple(map(int,re.findall(r'\d+',n.get('bounds',''))))
@@ -78,14 +84,24 @@ def reveal(name, go_down=True):
     return node(name)
 
 def welcome_if_needed():
-    snapshot=dump()
-    if any(n.get('content-desc')=='Start' for n in snapshot.iter('node')):
-        tap('Start')
-        require('Let’s make it yours')
-        enter_task_title('Ari')
-        adb('shell','input','keyevent','4')
-        tap('Next')
-        tap('Continue on this device')
+    deadline=time.monotonic()+45
+    while time.monotonic()<deadline:
+        snapshot=dump()
+        if dismiss_launcher_dialog(snapshot):
+            continue
+        if find_node('Add',snapshot) is not None:
+            return
+        start=find_node('Start',snapshot)
+        if start is not None:
+            touch(start)
+            require('Let’s make it yours')
+            enter_task_title('Ari')
+            adb('shell','input','keyevent','4')
+            tap('Next')
+            tap('Continue on this device')
+            return
+        time.sleep(.4)
+    raise AssertionError('ARETĒ did not show the Start or Add control after launch')
 
 def launch(check_calendar=False):
     adb('shell','am','start','-W','-n',PKG+'/.CalendarActivity')
