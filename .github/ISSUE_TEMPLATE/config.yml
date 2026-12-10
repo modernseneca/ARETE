@@ -1,5 +1,0 @@
-blank_issues_enabled: false
-contact_links:
-  - name: Security vulnerability
-    url: https://github.com/modernseneca/ARETE/security/advisories
-    about: Open Advisories and choose Report a vulnerability to contact the maintainers privately.

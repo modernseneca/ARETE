@@ -1,9 +1,0 @@
-<resources>
-    <style name="AppTheme" parent="@style/AppThemeBase">
-        <item name="android:windowLightNavigationBar">true</item>
-        <item name="android:navigationBarColor">#F3F4F0</item>
-    </style>
-    <style name="AppThemeWelcome" parent="@style/AppThemeWelcomeBase">
-        <item name="android:windowLightNavigationBar">false</item>
-    </style>
-</resources>

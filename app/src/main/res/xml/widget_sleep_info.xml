@@ -1,9 +1,0 @@
-<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:minWidth="172dp" android:minHeight="128dp"
-    android:minResizeWidth="144dp" android:minResizeHeight="125dp"
-    android:targetCellWidth="3" android:targetCellHeight="2"
-    android:updatePeriodMillis="1800000"
-    android:initialLayout="@layout/widget_sleep"
-    android:previewImage="@drawable/widget_preview_sleep"
-    android:description="@string/widget_description_sleep"
-    android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"/>

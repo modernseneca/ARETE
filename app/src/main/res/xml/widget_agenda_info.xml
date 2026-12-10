@@ -1,9 +1,0 @@
-<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:minWidth="192dp" android:minHeight="137dp"
-    android:minResizeWidth="169dp" android:minResizeHeight="133dp"
-    android:targetCellWidth="3" android:targetCellHeight="2"
-    android:updatePeriodMillis="1800000"
-    android:initialLayout="@layout/widget_agenda"
-    android:previewImage="@drawable/widget_preview_agenda"
-    android:description="@string/widget_description_agenda"
-    android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"/>

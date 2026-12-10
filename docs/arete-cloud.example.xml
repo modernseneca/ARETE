@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="arete_auth_app_id" translatable="false"></string>
-    <string name="arete_auth_api_key" translatable="false"></string>
-    <string name="arete_auth_project_id" translatable="false"></string>
-    <string name="arete_auth_google_client_id" translatable="false"></string>
-    <string name="arete_ai_url" translatable="false"></string>
-</resources>
