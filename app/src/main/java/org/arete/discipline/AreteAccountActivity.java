@@ -9,7 +9,6 @@ import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Insets;
-import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
@@ -40,6 +39,7 @@ import androidx.credentials.CustomCredential;
 import androidx.credentials.GetCredentialRequest;
 import androidx.credentials.GetCredentialResponse;
 import androidx.credentials.exceptions.GetCredentialCancellationException;
+import androidx.credentials.exceptions.NoCredentialException;
 import androidx.credentials.exceptions.GetCredentialException;
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
@@ -59,12 +59,11 @@ import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 
 public final class AreteAccountActivity extends Activity {
-    private static final Typeface MEDIUM=Typeface.create("sans-serif-medium",Typeface.NORMAL);
     private static final String EXTRA_ONBOARDING="org.arete.discipline.extra.ONBOARDING";
     private static final long VERIFY_EMAIL_INTERVAL_MS=60_000;
     private static final String RESET_STATUS="If an account uses this email, you’ll receive a reset link.";
     private static final String DELETION_URL="https://modernseneca.github.io/ARETE/delete-account/";
-    private static final String CLEAR_DEVICE_DATA="To erase device data, open Android Settings → Apps → Areté → Storage → Clear data.";
+    private static final String CLEAR_DEVICE_DATA="To erase device data, open Android Settings → Apps → Aretē → Storage → Clear data.";
     private final Executor main=command->new Handler(Looper.getMainLooper()).post(command);
     private final FirebaseAuth.AuthStateListener authChanged=unused->renderIfSessionChanged();
     private FirebaseAuth auth;
@@ -77,6 +76,7 @@ public final class AreteAccountActivity extends Activity {
     private boolean busy,creating,dark,onboarding;
     private long lastVerificationSent;
     private int ink,muted,accent,panel,outline;
+    private MistDialog mist;
 
     static void open(Context context) {
         context.startActivity(new Intent(context,AreteAccountActivity.class));
@@ -150,32 +150,25 @@ public final class AreteAccountActivity extends Activity {
 
     private void render(boolean animate) {
         renderedSession=session();
-        int mode=getSharedPreferences("arete_appearance",MODE_PRIVATE).getInt("mode",0);
-        dark=mode==2||mode==0&&DayTheme.current().dark;
-        ink=dark?0xfff4f3ff:0xff1b1d35;
-        muted=dark?0xffb2bbd7:0xff4d5673;
-        accent=dark?0xffddd3ff:0xff42347f;
-        panel=dark?0xff1a203b:0xfffcfcff;
-        outline=dark?0xff3b456b:0xffced4eb;
-        int start=dark?0xff11162c:0xfff8f9ff;
-        int end=dark?0xff24243d:0xffe2e9ff;
-        if(onboarding) {
-            dark=true;
-            ink=0xfffff7f2;
-            muted=0xffe1dcef;
-            accent=0xffdaebff;
-            panel=0xaa18243e;
-            outline=0xff8796b8;
-            start=end=0xff181f38;
+        dark=ReviewPalette.current(this,java.time.ZonedDateTime.now()).dark();
+        mist=MistDialog.of(dark);
+        ink=mist.ink;
+        muted=mist.muted;
+        accent=mist.accent;
+        panel=mist.surface;
+        outline=mist.edge;
+        int background=dark?0xff13141c:0xfffcfcfd;
+        boolean edgeToEdge=Build.VERSION.SDK_INT>=30;
+        getWindow().setStatusBarColor(edgeToEdge?Color.TRANSPARENT:background);
+        getWindow().setNavigationBarColor(edgeToEdge?Color.TRANSPARENT:background);
+        if(edgeToEdge) {
+            getWindow().setStatusBarContrastEnforced(false);
+            getWindow().setNavigationBarContrastEnforced(false);
         }
-        boolean edgeToEdgeWelcome=onboarding&&Build.VERSION.SDK_INT>=30;
-        getWindow().setStatusBarColor(edgeToEdgeWelcome?Color.TRANSPARENT:start);
-        getWindow().setNavigationBarColor(edgeToEdgeWelcome?Color.TRANSPARENT:end);
-        if(edgeToEdgeWelcome)getWindow().setNavigationBarContrastEnforced(false);
 
         ScrollView scroll=new ScrollView(this);
         scroll.setFillViewport(true);
-        scroll.setClipToPadding(false);
+        scroll.setClipToPadding(true);
         if(Build.VERSION.SDK_INT>=30) {
             getWindow().setDecorFitsSystemWindows(false);
             scroll.setOnApplyWindowInsetsListener((view,insets)->{
@@ -185,11 +178,10 @@ public final class AreteAccountActivity extends Activity {
                 return insets;
             });
         }
-        if(!onboarding)scroll.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{start,end}));
         FrameLayout center=new FrameLayout(this);
         page=new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(22),dp(22),dp(22),dp(30));
+        page.setPadding(dp(22),dp(14),dp(22),dp(24));
         page.setFocusableInTouchMode(true);
         int width=Math.min(getResources().getDisplayMetrics().widthPixels,dp(460));
         center.addView(page,new FrameLayout.LayoutParams(width,FrameLayout.LayoutParams.WRAP_CONTENT,Gravity.TOP|Gravity.CENTER_HORIZONTAL));
@@ -198,11 +190,12 @@ public final class AreteAccountActivity extends Activity {
         email=password=null;
         signIn=signUp=reset=checkEmail=resend=signOut=deleteAccount=loginTab=createTab=continueButton=null;
         google=null;
-        if(onboarding)add(actionLink("Back to name",this::finish,Gravity.START),0);
-        else add(button("Back to ARETĒ",false,this::finish),0);
+        add(brandBar(),0);
         FirebaseUser user=user();
-        String title=user!=null?"Your account":onboarding?"Make it yours":creating?"Create an account":"Sign in to ARETĒ";
-        TextView heading=label(title,onboarding?36:32,ink,true);
+        String title=user!=null?"Your account":onboarding?"Make it yours":creating?"Create an account":"Sign in to Aretē";
+        TextView heading=label(title,onboarding?31:29,ink,true);
+        heading.setTypeface(WelcomeArt.font(this,680));
+        heading.setLetterSpacing(-.035f);
         if(Build.VERSION.SDK_INT>=28)heading.setAccessibilityHeading(true);
         add(heading,onboarding?16:26);
         notice=label("",14,muted,false);
@@ -210,7 +203,7 @@ public final class AreteAccountActivity extends Activity {
         showStatus(status);
         add(notice,9);
         if(auth==null) {
-            add(label("Account sign-in is unavailable in this build. You can still use ARETĒ on this device.",16,muted,false),12);
+            add(label("Account sign-in is unavailable in this build. You can still use Aretē on this device.",16,muted,false),12);
         } else if(user==null) {
             signInForm();
         } else {
@@ -221,15 +214,12 @@ public final class AreteAccountActivity extends Activity {
             add(continueButton,10);
         }
         if(!onboarding)add(actionLink("Account deletion help",this::openDeletionHelp,Gravity.CENTER),8);
-        if(onboarding) {
-            FrameLayout surface=new FrameLayout(this);
-            setFullScreenLayer(surface,new WelcomeArt(this,true));
-            setFullScreenLayer(surface,scroll);
-            setContentView(surface);
-        } else {
-            setContentView(scroll);
-        }
-        updateSystemBars();
+        FrameLayout surface=new FrameLayout(this);
+        surface.setBackgroundColor(background);
+        setFullScreenLayer(surface,new WelcomeArt(this,true,dark));
+        setFullScreenLayer(surface,scroll);
+        setContentView(surface);
+        surface.post(this::updateSystemBars);
         page.requestFocus();
         setControlsEnabled(!busy);
         if(animate&&motionEnabled()) {
@@ -237,6 +227,36 @@ public final class AreteAccountActivity extends Activity {
             page.setTranslationY(dp(10));
             page.animate().alpha(1).translationY(0).setDuration(220).start();
         }
+    }
+
+    private LinearLayout brandBar() {
+        LinearLayout row=new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView logo=new ImageView(this);
+        logo.setImageResource(R.drawable.ic_arete_brand);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        logo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        row.addView(logo,new LinearLayout.LayoutParams(dp(36),dp(36)));
+
+        LinearLayout identity=new LinearLayout(this);
+        identity.setOrientation(LinearLayout.VERTICAL);
+        TextView name=label("Aretē",22,ink,true);
+        name.setTypeface(WelcomeArt.font(this,680));
+        name.setLetterSpacing(-.035f);
+        identity.addView(name);
+        identity.addView(label("A day well lived.",13,ink,false));
+        LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.WRAP_CONTENT,1);
+        size.setMarginStart(dp(10));
+        size.setMarginEnd(dp(6));
+        row.addView(identity,size);
+
+        TextView back=button("Back",false,this::finish);
+        back.setContentDescription(onboarding?"Back to name":"Back to Aretē");
+        back.setMinHeight(dp(48));
+        back.setPadding(dp(16),dp(8),dp(16),dp(8));
+        row.addView(back,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT));
+        return row;
     }
 
     private void setFullScreenLayer(FrameLayout surface,View child) {
@@ -249,6 +269,11 @@ public final class AreteAccountActivity extends Activity {
         if(!onboarding)return true;
         Store store=new Store(this);
         return !store.data.optBoolean("reducedMotion")&&!store.data.optBoolean("batterySaver");
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if(focused)updateSystemBars();
     }
 
     private void updateSystemBars() {
@@ -297,10 +322,14 @@ public final class AreteAccountActivity extends Activity {
 
     private LinearLayout accountModeSwitch() {
         LinearLayout group=new LinearLayout(this);
+        group.setGravity(Gravity.CENTER_VERTICAL);
+        group.setBaselineAligned(false);
         group.setPadding(dp(4),dp(4),dp(4),dp(4));
-        group.setBackground(fill(0x8d131d35,outline));
+        group.setBackground(fill(mist.soft,outline,30));
         loginTab=button("Sign in",!creating,()->switchMode(false));
         createTab=button("Create account",creating,()->switchMode(true));
+        loginTab.setPadding(dp(6),dp(9),dp(6),dp(9));
+        createTab.setPadding(dp(6),dp(9),dp(6),dp(9));
         loginTab.setSelected(!creating);
         createTab.setSelected(creating);
         group.addView(loginTab,new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.WRAP_CONTENT,1));
@@ -371,7 +400,7 @@ public final class AreteAccountActivity extends Activity {
             add(resend,8);
         }
         if(onboarding) {
-            continueButton=button("Continue to ARETĒ",true,this::completeOnboarding);
+            continueButton=button("Continue to Aretē",true,this::completeOnboarding);
             add(continueButton,16);
         }
         signOut=button("Sign out",false,this::signOut);
@@ -395,8 +424,8 @@ public final class AreteAccountActivity extends Activity {
         if(!sameUser(expected)) {deletionAccountChanged();return;}
         String email=expected.getEmail();
         String identity=email==null||email.isEmpty()?"your signed-in account":email;
-        accountDialog("Delete your ARETĒ account?")
-            .setMessage("This permanently deletes the ARETĒ account for "+identity+" and removes its profile photo from this device. "
+        accountDialog("Delete your Aretē account?")
+            .setMessage("This permanently deletes the Aretē account for "+identity+" and removes its profile photo from this device. "
                 +"Your device-only planner, calendar links, journals, and settings stay on this phone.\n\n"+CLEAR_DEVICE_DATA)
             .setNegativeButton("Cancel",null)
             .setPositiveButton("Delete account",(dialog,which)->beginDeletion(expected,true))
@@ -414,15 +443,15 @@ public final class AreteAccountActivity extends Activity {
     }
 
     private void observeDeletion(Task<Boolean> deletion,FirebaseUser expected,boolean allowReauthentication) {
-        setBusy(true,"Deleting your ARETĒ account…");
+        setBusy(true,"Deleting your Aretē account…");
         deletion.addOnCompleteListener(main,result->{
             if(!active())return;
             if(result.isSuccessful()) {
                 emailDraft="";
                 creating=false;
                 lastVerificationSent=0;
-                setBusy(false,Boolean.TRUE.equals(result.getResult())?"Your ARETĒ account was deleted.":
-                    "Your account was deleted. To remove the photo from this device, clear ARETĒ’s app data in Android Settings.");
+                setBusy(false,Boolean.TRUE.equals(result.getResult())?"Your Aretē account was deleted.":
+                    "Your account was deleted. To remove the photo from this device, clear Aretē’s app data in Android Settings.");
                 render(true);
                 return;
             }
@@ -433,7 +462,7 @@ public final class AreteAccountActivity extends Activity {
                 else showStatus("Sign out and sign in to this account again before deleting it.");
                 return;
             }
-            setBusy(false,message(error,"Couldn’t delete your ARETĒ account. Open the intended account and try again."));
+            setBusy(false,message(error,"Couldn’t delete your Aretē account. Open the intended account and try again."));
             renderIfSessionChanged();
         });
     }
@@ -451,7 +480,7 @@ public final class AreteAccountActivity extends Activity {
             passwordForDeletion(expected);
         } else if(withGoogle) {
             accountDialog("Confirm with Google")
-                .setMessage("Choose the same Google account you used to sign in to ARETĒ.")
+                .setMessage("Choose the same Google account you used to sign in to Aretē.")
                 .setNegativeButton("Cancel",null)
                 .setPositiveButton("Continue",(dialog,which)->googleForDeletion(expected)).show();
         } else {
@@ -475,7 +504,7 @@ public final class AreteAccountActivity extends Activity {
         body.setPadding(dp(24),0,dp(24),0);
         body.addView(entered,new LinearLayout.LayoutParams(-1,-2));
         AlertDialog dialog=accountDialog("Confirm your password")
-            .setMessage("Enter the ARETĒ password for "+expected.getEmail()+" to continue deleting this account.")
+            .setMessage("Enter the Aretē password for "+expected.getEmail()+" to continue deleting this account.")
             .setView(body).setNegativeButton("Cancel",null).setPositiveButton("Verify and delete",null).create();
         dialog.setOnDismissListener(unused->entered.getText().clear());
         dialog.show();
@@ -647,6 +676,7 @@ public final class AreteAccountActivity extends Activity {
                     googleRequest=null;
                     if(!active())return;
                     setBusy(false,error instanceof GetCredentialCancellationException?"":
+                        error instanceof NoCredentialException?"Add a Google account to this phone or use email.":
                         "Google sign-in is unavailable. Check Google Play services or use email.");
                 }
             });
@@ -748,8 +778,7 @@ public final class AreteAccountActivity extends Activity {
         label.setText(value);
         label.setTextSize(size);
         label.setTextColor(color);
-        if(onboarding)label.setTypeface(WelcomeArt.font(this,medium?600:400));
-        else if(medium)label.setTypeface(MEDIUM);
+        label.setTypeface(WelcomeArt.font(this,medium?600:450));
         return label;
     }
 
@@ -759,7 +788,7 @@ public final class AreteAccountActivity extends Activity {
         link.setMinHeight(dp(48));
         link.setOnClickListener(view->action.run());
         link.setFocusable(true);
-        link.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33ffffff),null,fill(Color.WHITE,Color.TRANSPARENT)));
+        link.setBackground(new RippleDrawable(ColorStateList.valueOf(mist.ripple),null,fill(Color.WHITE,Color.TRANSPARENT,26)));
         return link;
     }
 
@@ -773,7 +802,7 @@ public final class AreteAccountActivity extends Activity {
         input.setTextSize(16);
         input.setMinHeight(dp(52));
         input.setPadding(dp(15),dp(10),dp(15),dp(10));
-        input.setBackground(fill(panel,outline));
+        input.setBackground(fill(panel,outline,19));
         TextView label=label(title,13,muted,true);
         label.setLabelFor(input.getId());
         add(label,13);
@@ -781,23 +810,24 @@ public final class AreteAccountActivity extends Activity {
         return input;
     }
 
-    private GradientDrawable fill(int color,int border) {
+    private GradientDrawable fill(int color,int border,int radius) {
         GradientDrawable shape=new GradientDrawable();
         shape.setColor(color);
-        shape.setCornerRadius(dp(17));
+        shape.setCornerRadius(dp(radius));
         if(border!=Color.TRANSPARENT)shape.setStroke(dp(1),border);
         return shape;
     }
 
     private TextView button(String title,boolean primary,Runnable action) {
-        TextView button=label(title,15,primary?(dark?0xff27203f:0xfffbf9ff):ink,true);
+        TextView button=label(title,15,primary?mist.onAccent:ink,true);
+        button.setTypeface(WelcomeArt.font(this,700));
         button.setGravity(Gravity.CENTER);
-        button.setMinHeight(dp(50));
+        button.setMinHeight(dp(53));
         button.setPadding(dp(12),dp(9),dp(12),dp(9));
         int color=primary?accent:panel;
         int border=primary?Color.TRANSPARENT:outline;
-        button.setBackground(new RippleDrawable(ColorStateList.valueOf(dark?0x4095aaff:0x330f1f60),
-            fill(color,border),fill(Color.WHITE,Color.TRANSPARENT)));
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(primary?0x24ffffff:mist.ripple),
+            fill(color,border,26),fill(Color.WHITE,Color.TRANSPARENT,26)));
         button.setOnClickListener(v->action.run());
         button.setFocusable(true);
         return button;

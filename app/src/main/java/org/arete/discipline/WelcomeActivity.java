@@ -33,6 +33,7 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -46,12 +47,12 @@ public final class WelcomeActivity extends Activity {
     private static final int ACCOUNT_SETUP = 401;
     private static final int MATCH = -1;
     private static final int WRAP = -2;
-    private static final int INK = 0xfffaf9ff;
-    private static final int SUBTLE = 0xffe2e0f4;
-    private static final int ACCENT = 0xffd6d9ff;
     private static final PathInterpolator EASE = new PathInterpolator(.24f,.72f,.16f,1f);
 
     private FrameLayout root;
+    private boolean dark;
+    private MistDialog mist;
+    private AuraIntroduction introduction;
     private Scene current;
     private EditText firstName;
     private String draftName = "";
@@ -91,15 +92,12 @@ public final class WelcomeActivity extends Activity {
             accountOpen = state.getBoolean("account_open");
         }
         root = new FrameLayout(this);
-        root.setBackgroundColor(0xff182036);
+        dark = ReviewPalette.current(this, java.time.ZonedDateTime.now()).dark();
+        mist = MistDialog.of(dark);
+        root.setBackgroundColor(dark ? 0xff13141c : 0xfffcfcfd);
         prepareWindow();
         setContentView(root);
-        if (Build.VERSION.SDK_INT >= 30) {
-            WindowInsetsController controller = getWindow().getInsetsController();
-            if (controller != null) controller.setSystemBarsAppearance(0,
-                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS |
-                    WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
-        }
+        root.post(this::updateBars);
         root.setOnApplyWindowInsetsListener((view,insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 Insets safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
@@ -120,6 +118,19 @@ public final class WelcomeActivity extends Activity {
         root.requestApplyInsets();
     }
 
+    private void updateBars() {
+        if (Build.VERSION.SDK_INT < 30 || isFinishing()) return;
+        WindowInsetsController controller = getWindow().getInsetsController();
+        int flags = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS |
+                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+        if (controller != null) controller.setSystemBarsAppearance(dark ? 0 : flags, flags);
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused) updateBars();
+    }
+
     private void prepareWindow() {
         Window window = getWindow();
         window.setStatusBarColor(Color.TRANSPARENT);
@@ -132,31 +143,60 @@ public final class WelcomeActivity extends Activity {
         }
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false);
         else window.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
-                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION |
+                (dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR));
     }
 
     private Scene welcomeScene() {
         firstName = null;
         Scene scene = new Scene(false);
-        addBrand(scene.body, null);
-        scene.body.addView(new View(this),new LinearLayout.LayoutParams(MATCH,d(52),1));
-        TextView intro = label("Welcome to",15,SUBTLE,500);
-        intro.setLetterSpacing(.04f);
-        add(scene.body,intro,0);
-        TextView title = label("Next-level",31,INK,400);
-        title.setLetterSpacing(-.04f);
+        scene.body.setGravity(Gravity.CENTER_HORIZONTAL);
+        boolean compact = getResources().getConfiguration().screenHeightDp < 680;
+        scene.body.addView(new View(this),new LinearLayout.LayoutParams(MATCH,d(14),.90f));
+        int size = d(compact ? 84 : 108);
+        ImageView logo = brandIcon();
+        scene.body.addView(logo,new LinearLayout.LayoutParams(size,size));
+        fadeIn(logo,0,.86f);
+        TextView title = label("Aretē",compact ? 48 : 57,mist.ink,680);
+        title.setLetterSpacing(-.055f);
+        title.setGravity(Gravity.CENTER);
+        title.setIncludeFontPadding(true);
         heading(title);
-        add(scene.body,title,5);
-        TextView subject = label("Daily planning",39,INK,750);
-        subject.setLetterSpacing(-.05f);
-        add(scene.body,subject,0);
-        TextView close = label("made simple.",23,SUBTLE,450);
-        close.setLetterSpacing(-.018f);
-        add(scene.body,close,0);
-        add(scene.body,progressMark(0),20);
+        add(scene.body,title,compact ? 8 : 15);
+        fadeIn(title,85,.975f);
+        TextView tagline = label("A day well lived.",compact ? 22 : 25,mist.ink,500);
+        tagline.setLetterSpacing(-.035f);
+        tagline.setGravity(Gravity.CENTER);
+        add(scene.body,tagline,0);
+        fadeIn(tagline,140,.985f);
+        TextView meaning = label("An ancient Greek word for excellence. Living well begins with the little things you do every day.",
+                15,dark ? 0xffc4c3d6 : 0xff565667,480);
+        meaning.setGravity(Gravity.CENTER);
+        meaning.setLineSpacing(d(4),1f);
+        if (Build.VERSION.SDK_INT >= 29) {
+            meaning.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_BALANCED);
+        }
+        LinearLayout.LayoutParams copy = new LinearLayout.LayoutParams(WRAP,WRAP);
+        copy.topMargin = d(compact ? 15 : 22);
+        meaning.setMaxWidth(d(316));
+        scene.body.addView(meaning,copy);
+        fadeIn(meaning,205,1f);
+        scene.body.addView(new View(this),new LinearLayout.LayoutParams(MATCH,d(28),1.1f));
+        Button hear = button("Hear from Aura",false);
+        hear.setTextColor(mist.accent);
+        hear.setCompoundDrawablesRelativeWithIntrinsicBounds(new Visuals.Icon(this,"play",mist.accent,18),null,null,null);
+        hear.setCompoundDrawablePadding(d(9));
+        hear.setOnClickListener(view -> {
+            if (leaving || nameStep) return;
+            if (introduction == null) introduction = new AuraIntroduction(this,mist,motion);
+            introduction.show();
+        });
+        scene.body.addView(hear,new LinearLayout.LayoutParams(WRAP,WRAP));
+        fadeIn(hear,265,.98f);
 
         StartSlider slider = new StartSlider(this,motion,() -> {
             if (nameStep || leaving || scene.slider == null) return;
+            closeIntroduction();
             nameStep = true;
             int[] center = new int[2];
             scene.slider.getRevealCenter(center);
@@ -164,9 +204,27 @@ public final class WelcomeActivity extends Activity {
         });
         scene.slider = slider;
         LinearLayout.LayoutParams track = new LinearLayout.LayoutParams(MATCH,d(64));
-        track.topMargin = d(33);
+        track.topMargin = d(14);
         scene.body.addView(slider,track);
+        fadeIn(slider,315,.965f);
         return scene;
+    }
+
+    private ImageView brandIcon() {
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(R.drawable.ic_arete_brand);
+        icon.setScaleType(ImageView.ScaleType.FIT_XY);
+        icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return icon;
+    }
+
+    private void fadeIn(View view, int delay, float scale) {
+        if (!motion) return;
+        view.setAlpha(0f);
+        view.setScaleX(scale);
+        view.setScaleY(scale);
+        view.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(delay)
+            .setDuration(500).setInterpolator(EASE).start();
     }
 
     private Scene nameScene() {
@@ -176,15 +234,15 @@ public final class WelcomeActivity extends Activity {
         LinearLayout form = new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
         scene.form = form;
-        TextView title = label("Let’s make it yours",37,INK,700);
+        TextView title = label("Let’s make it yours",37,mist.ink,700);
         title.setLetterSpacing(-.042f);
         heading(title);
         add(form,title,0);
-        add(form,label("Your name will appear in your daily greeting.",15,SUBTLE,500),9);
+        add(form,label("Your name will appear in your daily greeting.",15,mist.muted,500),9);
         firstName = new EditText(this);
         firstName.setId(View.generateViewId());
-        firstName.setTextColor(INK);
-        firstName.setHintTextColor(SUBTLE);
+        firstName.setTextColor(mist.ink);
+        firstName.setHintTextColor(mist.muted);
         firstName.setHint("First name");
         firstName.setTextSize(18);
         firstName.setTypeface(WelcomeArt.font(this,550));
@@ -195,7 +253,7 @@ public final class WelcomeActivity extends Activity {
         firstName.setFilters(new InputFilter[]{new InputFilter.LengthFilter(60)});
         firstName.setImeOptions(EditorInfo.IME_ACTION_NEXT);
         firstName.setMinHeight(d(60));
-        firstName.setBackground(shape(21,0x423d4f82,0x90e1e6ff));
+        firstName.setBackground(shape(19,mist.surface,mist.edge));
         firstName.setPadding(d(17),d(9),d(17),d(9));
         firstName.setText(draftName);
         firstName.setSelection(firstName.length());
@@ -217,8 +275,10 @@ public final class WelcomeActivity extends Activity {
     private void addBrand(LinearLayout body,Runnable goBack) {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        TextView mark = label("ARETĒ",18,INK,760);
-        mark.setLetterSpacing(.15f);
+        row.addView(brandIcon(),new LinearLayout.LayoutParams(d(36),d(36)));
+        TextView mark = label("Aretē",22,mist.ink,680);
+        mark.setPaddingRelative(d(10),0,0,0);
+        mark.setLetterSpacing(-.035f);
         row.addView(mark,new LinearLayout.LayoutParams(0,WRAP,1));
         if (goBack != null) {
             Button back = button("Back",false);
@@ -236,7 +296,7 @@ public final class WelcomeActivity extends Activity {
         for (int i=0;i<3;i++) {
             View mark = new View(this);
             mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            mark.setBackground(shape(3,i==active?ACCENT:0x60d6d9ff,Color.TRANSPARENT));
+            mark.setBackground(shape(3,i==active?mist.accent:mist.edge,Color.TRANSPARENT));
             LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(d(i==active?26:8),d(i==active?4:3));
             if(i!=0)size.setMarginStart(d(5));
             marks.addView(mark,size);
@@ -346,7 +406,18 @@ public final class WelcomeActivity extends Activity {
         display(welcomeScene());
     }
 
+    private void closeIntroduction() {
+        if (introduction != null) introduction.close();
+        introduction = null;
+    }
+
+    @Override protected void onPause() {
+        closeIntroduction();
+        super.onPause();
+    }
+
     @Override protected void onDestroy() {
+        closeIntroduction();
         if (portal != null) portal.cancel();
         super.onDestroy();
     }
@@ -395,11 +466,11 @@ public final class WelcomeActivity extends Activity {
         button.setMinHeight(d(53));
         button.setMinimumWidth(d(48));
         button.setPadding(d(16),0,d(16),0);
-        button.setTextColor(filled?0xff1f2346:INK);
+        button.setTextColor(filled ? mist.onAccent : mist.ink);
         button.setElevation(0);
         button.setStateListAnimator(null);
-        GradientDrawable shell = shape(24,filled?ACCENT:0x343e4c79,filled?Color.TRANSPARENT:0x55e2e4ef);
-        button.setBackground(new RippleDrawable(ColorStateList.valueOf(filled?0x354e4d81:0x4cd9dcff),shell,null));
+        GradientDrawable shell = shape(26,filled?mist.accent:mist.surface,filled?Color.TRANSPARENT:mist.edge);
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(mist.ripple),shell,null));
         return button;
     }
 
@@ -428,7 +499,7 @@ public final class WelcomeActivity extends Activity {
 
         Scene(boolean name) {
             super(WelcomeActivity.this);
-            addView(new WelcomeArt(WelcomeActivity.this,name),new FrameLayout.LayoutParams(MATCH,MATCH));
+            addView(new WelcomeArt(WelcomeActivity.this,name,dark),new FrameLayout.LayoutParams(MATCH,MATCH));
             ScrollView scroll = new ScrollView(WelcomeActivity.this);
             scroll.setFillViewport(true);
             scroll.setVerticalScrollBarEnabled(false);

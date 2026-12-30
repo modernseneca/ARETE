@@ -1,6 +1,6 @@
 # Security policy
 
-Security fixes target the [latest published ARETĒ release](https://github.com/modernseneca/ARETE/releases/latest).
+Security fixes target the [latest published Aretē release](https://github.com/modernseneca/ARETE/releases/latest).
 
 ## Report a vulnerability
 

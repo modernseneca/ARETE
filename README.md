@@ -1,39 +1,41 @@
 <p align="center"><img src=".github/arete-mark.svg" width="92" alt=""></p>
 
-# ARETĒ — The Art of Living
+# Aretē
 
-ARETĒ is a native daily planner for Android 8.0 and newer. Bring your calendar, tasks, habits, and daily reviews together in one place.
+**A day well lived.**
+
+Aretē is a native daily planner for Android 8.0 and newer. Bring your calendar, tasks, habits, and daily reviews together in one place.
 
 [Download the latest APK](https://github.com/modernseneca/ARETE/releases/latest) · [Changelog](CHANGELOG.md) · [Report a problem](https://github.com/modernseneca/ARETE/issues/new/choose)
 
 
-- **First launch** opens the welcome, first-name and account steps. Slide or tap Start, enter the name used in the daily greeting, then choose email, Google or Continue on this device.
+- **First launch** introduces the name and offers an optional **Hear from Aura** greeting. Replay it in **You → Settings → About Aretē**. Slide or tap Start, enter the name used in the daily greeting, then choose email, Google or Continue on this device.
 - **Today** shows one task against a soft gradient that follows the day and night theme. Tap **Call Aura** in the header or beside **Add a task** to start a briefing. Complete it, undo a check-off, choose a different priority, or review a free slot. In the evening you can choose a first task for tomorrow. Use the floating dock to add an item or dictate a quick draft from any tab.
 - **Call Aura** starts the current briefing. With microphone permission and supported on-device recognition, say “Wait” or “Aura” to interrupt. You can also tap **Interrupt**, **Talk** or **Type**. Try “Move that to tomorrow at 9 AM”. Review the new time, then tap or say **Confirm move**. Cancel leaves the item unchanged. Ask for **Resume** to continue a briefing or **Replay** to start over. Spoken follow-ups require an installed English phone voice.
 - **Plan** opens with six rows. Tap Important, To-do, Calendar, Habits, Meetings or Aura to expand a section in place. Tap it again to close it. The arrows and counts update with your day. Tap the date to choose another day, or search for a task, event or habit.
 - **You** shows your profile and activity over the last seven days. Tap **This week** for the full review. The four shortcuts open your spoken review, habits, calendar and health, and preferences. Configure the optional notification under **You → Preferences → Daily planning reminder**. Android can delay delivery.
-- **Appearance** offers Automatic, Day and Night in Settings. Automatic uses the phone’s local time. Swipe between the main pages. ARETĒ respects Android and in-app motion preferences.
-- **Accounts** uses Firebase to sign in with email or Google, with email verification and password recovery. Delete your ARETĒ sign-in from **Settings → Profile → Manage account**. Device tasks and habits are stored on the phone.
-- **Connections** links calendars already syncing through Android, including a device Google account selected by the user. Health Connect on Android 14 or later supplies consented steps, sleep, and workout time. Samsung Health can contribute when its sharing is enabled. Local reminders use ARETĒ alerts, and timed items can open the phone’s Clock alarm form.
+- **Appearance** offers Automatic, Day and Night in Settings. Automatic uses the phone’s local time. Swipe between the main pages. Aretē respects Android and in-app motion preferences.
+- **Accounts** uses Firebase to sign in with email or Google, with email verification and password recovery. Delete your Aretē sign-in from **Settings → Profile → Manage account**. Device tasks and habits are stored on the phone.
+- **Connections** links calendars already syncing through Android, including a device Google account selected by the user. Health Connect on Android 14 or later supplies consented steps, sleep, and workout time. Samsung Health can contribute when its sharing is enabled. Local reminders use Aretē alerts, and timed items can open the phone’s Clock alarm form.
 - **Voice** opens the microphone, then turns the transcript into an editable draft. When Aura is connected, it polishes the wording automatically. Tap **Add task** or **Add event** to save. Try “Remind me every 20 minutes to call Leo.”
 - **Alerts** can notify at a timed task or event start and when a focus timer ends. On a task, choose **Repeat reminder** to set a preset or custom minute interval. A repeating alert offers **Stop repeating** and **Mark done**. Android may ask you to unlock a securely locked phone to make a change.
 - **Free time** under **Plan → Calendar → Show day brief** proposes one open task that fits around busy calendar entries. Review it before saving. Task details also offer **Move to next free slot**. Set your usual planning hours in **Settings → Calendar and Health → Planning hours**.
-- **Calendar** opens within Plan and includes a swipeable week, expandable month, search, and a daily agenda. The ARETĒ date picker offers Today, month navigation, and a jump to year. Pull down on the agenda handle or tap Show day brief to see your day at a glance.
-- **Tasks** supports local tasks, due dates, edits and completion. The calendar supports timed and untimed events. Existing ARETĒ tasks appear automatically.
+- **Calendar** opens within Plan and includes a swipeable week, expandable month, search, and a daily agenda. The Aretē date picker offers Today, month navigation, and a jump to year. Pull down on the agenda handle or tap Show day brief to see your day at a glance.
+- **Tasks** supports local tasks, due dates, edits and completion. The calendar supports timed and untimed events. Existing Aretē tasks appear automatically.
 - **Habits** lets you edit, archive or permanently delete a habit. Archiving keeps its check-ins. Deleting removes its check-ins and scheduled reminder.
-- **Home-screen widgets** are available in Android's widget picker under **Areté**. Choose Agenda, Golden hour, Steps, Weather, Weather Brief, Travel, Sleep clock, or Daily progress. They follow ARETĒ's appearance setting. Steps and Sleep clock can show Health Connect totals from the most recent time ARETĒ was open. Travel uses upcoming travel entries from the calendar. Choose a city for both weather layouts and Golden hour in **Settings → Home-screen widgets**. [Weather data by Open-Meteo](https://open-meteo.com/en/docs) · [Solar position calculations from NOAA](https://gml.noaa.gov/grad/solcalc/solareqns.PDF)
+- **Home-screen widgets** are available in Android's widget picker under **Aretē**. Choose Agenda, Golden hour, Steps, Weather, Weather Brief, Travel, Sleep clock, or Daily progress. They follow Aretē's appearance setting. Steps and Sleep clock can show Health Connect totals from the most recent time Aretē was open. Travel uses upcoming travel entries from the calendar. Choose a city for both weather layouts and Golden hour in **Settings → Home-screen widgets**. [Weather data by Open-Meteo](https://open-meteo.com/en/docs) · [Solar position calculations from NOAA](https://gml.noaa.gov/grad/solcalc/solareqns.PDF)
 - **Spoken review** starts when opened. Morning covers the agenda, afternoon checks progress and remaining events, and evening recaps completions. Tap the glowing ring to stop or replay. Choose **Phone voice** to hear available sleep, step and workout totals locally through an installed offline speech voice. A verified account can enable online narration with Helios, Draco or Pandora. It uses the part of day, a wording variation, meeting, task and habit counts, plus the next timed event's time if available. Health Connect totals and event titles stay on your phone. When online narration is unavailable, the selected voice falls back to its phone style. In the evening, **Carry forward** moves selected unfinished tasks to tomorrow and clears their time and reminder.
-- **Aura** can draft an item locally or use the ARETĒ Cloudflare Worker when you sign in with a verified ARETĒ account. Cloud planning sends your typed request or transcribed dictation with the selected date and time zone. When automatic briefing is enabled and AI is connected, a separate request uses the meeting, open task and remaining habit counts, the date, time zone and previous wording style if available. Switch it off in **You → Settings → Aura**. [Cloudflare Worker](cloudflare/README.md)
+- **Aura** can draft an item locally or use the Aretē Cloudflare Worker when you sign in with a verified Aretē account. Cloud planning sends your typed request or transcribed dictation with the selected date and time zone. When automatic briefing is enabled and AI is connected, a separate request uses the meeting, open task and remaining habit counts, the date, time zone and previous wording style if available. Switch it off in **You → Settings → Aura**. [Cloudflare Worker](cloudflare/README.md)
 
 ## About and support
 
-Open **Settings → About ARETĒ** in the app for its version, GitHub links, and offline legal notices. Use the issue chooser for bug reports, feature requests, and help. Send suspected vulnerabilities through [private reporting](SECURITY.md).
+Open **Settings → About Aretē** in the app for its version, GitHub links, and offline legal notices. Use the issue chooser for bug reports, feature requests, and help. Send suspected vulnerabilities through [private reporting](SECURITY.md).
 
 Read the [MIT License](LICENSE), [Terms of use](TERMS.md), [Privacy Policy](https://modernseneca.github.io/ARETE/privacy/), [account deletion instructions](https://modernseneca.github.io/ARETE/delete-account/), and [asset credits](DESIGN.md#asset-credits).
 
-## Previous ARETĒ
+## Previous Aretē
 
-Open **Settings → More → Open previous ARETĒ** for the original discipline and philosophy tools and existing data.
+Open **Settings → More → Open previous Aretē** for the original discipline and philosophy tools and existing data.
 
 - **Today** is a customizable board for habit check-ins, Focus, Rhythm, daily reflection, plans, commitments and tasks. Customize Today lets you hide, reorder or restore the default widgets. The greeting, clock and appearance follow the device time zone.
 - **Practice** supports custom daily habits, reminders, dated tasks, goals, check-in history and streaks. Trading habits track following a plan and other behaviour.
@@ -57,9 +59,9 @@ python3 tools/fetch_museum_scan.py
 gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
 ```
 
-The museum download is optional. Its checksum is verified before bundling. The 3D studio uses an original Doric portico when the scan cannot be loaded. To run the device suite, boot an isolated emulator and run `bash tools/test_emulator.sh`. The suite clears ARETĒ data on that test device.
+The museum download is optional. Its checksum is verified before bundling. The 3D studio uses an original Doric portico when the scan cannot be loaded. To run the device suite, boot an isolated emulator and run `bash tools/test_emulator.sh`. The suite clears Aretē data on that test device.
 
-Source builds run in guest mode by default. To configure Firebase sign-in or the hosted planner for your own build, copy [the Android service configuration example](docs/arete-cloud.example.xml) to `app/src/main/res/values/arete_cloud.xml` and enter your project values. Git ignores that local file. The published ARETĒ APK is already configured.
+Source builds run in guest mode by default. To configure Firebase sign-in or the hosted planner for your own build, copy [the Android service configuration example](docs/arete-cloud.example.xml) to `app/src/main/res/values/arete_cloud.xml` and enter your project values. Git ignores that local file. The published Aretē APK is already configured.
 
 GitHub Actions builds the debug APK and runs the emulator suite. A successful run publishes `arete-native-debug` and `arete-emulator-results`. The compiled-only artifact can also appear when device verification fails.
 
@@ -67,7 +69,7 @@ GitHub Actions builds the debug APK and runs the emulator suite. A successful ru
 
 Android requires updates to use the same signing certificate as the installed app. Debug signing keys can differ between computers and GitHub runners. Use Settings → Export tracking backup before replacing an installation signed with a different key. A tracking backup preserves habits, tasks, goals, lessons and journal entries. Keep original EPUB and STL files for re-import. Preserve a stable private signing key for future installs and updates.
 
-Open **Settings → Alerts** to see whether notifications, alarm sound, exact timing, and lock-screen popups are available. Tap **Test alert in 20 seconds** and lock the phone to try the actual task reminder channel. The screen records whether Android posted the test. On Samsung, check Battery → Background usage limits if the phone puts ARETĒ in Sleeping apps or Deep sleeping apps.
+Open **Settings → Alerts** to see whether notifications, alarm sound, exact timing, and lock-screen popups are available. Tap **Test alert in 20 seconds** and lock the phone to try the actual task reminder channel. The screen records whether Android posted the test. On Samsung, check Battery → Background usage limits if the phone puts Aretē in Sleeping apps or Deep sleeping apps.
 
 ## Current scope
 

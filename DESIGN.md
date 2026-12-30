@@ -1,4 +1,4 @@
-# ARETĒ — Native design system
+# Aretē — Native design system
 
 ## Mist
 
@@ -32,9 +32,11 @@ The five supplied Pinterest screens are references, not assets to redistribute. 
 - Native sans and the bundled Google Sans and Manrope fonts are used across the interface. Native serif is used for quoted passages, guide details and EPUB reading.
 - Original native vector iconography. The bundled fonts use the SIL Open Font License.
 
-## ARETĒ mark
+## Aretē mark
 
-The launcher and About screen share the ARETĒ monogram. A rising crossbar and a macron identify the app alongside “The Art of Living.” Android includes an adaptive tile and a monochrome version for themed launchers.
+The folded A uses a violet ribbon, a blue wave and a pearl background. The in-app mark and repository SVG share the same curves. The launcher adds a safe inset for the Android mask. The system can tint it for themed icons.
+
+The name is Aretē, with a macron on the last letter. The tagline is “A day well lived.” Welcome introduces the meaning of the name. About includes pronunciation and a replay of Aura’s introduction. The transcript is available with sound off.
 
 ## Local-time appearance
 

@@ -132,16 +132,16 @@ public final class MembershipActivity extends Activity {
     private void showPlan(boolean showPlus, int scrollPosition) {
         plus = showPlus;
         body.removeAllViews();
-        if (Build.VERSION.SDK_INT >= 28) body.setAccessibilityPaneTitle(plus ? "ARETĒ+" : "Free plan");
+        if (Build.VERSION.SDK_INT >= 28) body.setAccessibilityPaneTitle(plus ? "Aretē+" : "Free plan");
         add(body, toolbar(), 0);
         add(body, planHero(), 12);
         add(body, heading(plus ? "Premium features" : "Included in Free", 19), 19);
-        if (plus) add(body, text("Planned for ARETĒ+", 13, muted, NORMAL), 4);
+        if (plus) add(body, text("Planned for Aretē+", 13, muted, NORMAL), 4);
         add(body, features(plus ? PLUS_FEATURES : FREE_FEATURES), 9);
         if (plus) {
-            add(body, action("Get ARETĒ+", this::billingNotice), 14);
+            add(body, action("Get Aretē+", this::billingNotice), 14);
         } else {
-            add(body, action("Explore ARETĒ+", () -> {
+            add(body, action("Explore Aretē+", () -> {
                 freeScroll = scroll.getScrollY();
                 showPlan(true, 0);
             }), 14);
@@ -184,7 +184,7 @@ public final class MembershipActivity extends Activity {
         labels.setGravity(Gravity.CENTER_VERTICAL);
         labels.setMinimumHeight(dp(124));
         labels.setPaddingRelative(dp(19), dp(14), dp(19), dp(14));
-        TextView name = text(plus ? "ARETĒ+" : "ARETĒ", plus ? 36 : 21,
+        TextView name = text(plus ? "Aretē+" : "Aretē", plus ? 36 : 21,
             plus ? 0xfffaf6ff : accent, DISPLAY);
         name.setLetterSpacing(plus ? .047f : .12f);
         add(labels, name, 0);
@@ -250,8 +250,8 @@ public final class MembershipActivity extends Activity {
     private void billingNotice() {
         int theme = night ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert;
         new AlertDialog.Builder(this, theme)
-            .setTitle("ARETĒ+ is coming")
-            .setMessage("ARETĒ+ will be available when Google Play Billing launches.")
+            .setTitle("Aretē+ is coming")
+            .setMessage("Aretē+ will be available when Google Play Billing launches.")
             .setPositiveButton("OK", null)
             .show();
     }

@@ -1407,7 +1407,7 @@ public final class CalendarActivity extends Activity {
         if(alarm!=null&&date.equals(LocalDate.now())) {
             java.time.ZonedDateTime at=Instant.ofEpochMilli(alarm.getTriggerTime()).atZone(ZoneId.systemDefault());
             boolean arete=alarm.getShowIntent()!=null&&getPackageName().equals(alarm.getShowIntent().getCreatorPackage());
-            add(panel,plainAction((arete?"Next ARETĒ alarm":"Next phone alarm")+" · "+clock(at.toLocalTime()),
+            add(panel,plainAction((arete?"Next Aretē alarm":"Next phone alarm")+" · "+clock(at.toLocalTime()),
                 arete?this::alertsSettings:this::openClock),8);
         }
     }
@@ -1795,7 +1795,7 @@ public final class CalendarActivity extends Activity {
         LinearLayout body=column();
         Dialog dialog=sheet(body);
         LinearLayout head=row();
-        head.addView(text("ARETĒ",13,accent(),MEDIUM),new LinearLayout.LayoutParams(0,WRAP,1));
+        head.addView(text("Aretē",13,accent(),MEDIUM),new LinearLayout.LayoutParams(0,WRAP,1));
         ImageView close=iconControl("close","Close",()->closeSheet(dialog));
         close.setBackground(touch(d(22),Color.TRANSPARENT,Color.TRANSPARENT));
         head.addView(close,new LinearLayout.LayoutParams(d(44),d(44)));
@@ -2616,10 +2616,10 @@ public final class CalendarActivity extends Activity {
         LinearLayout body=column();
         Dialog dialog=sheet(body);
         add(body,text("Report AI output",25,ink(),TITLE),0);
-        add(body,text("The ARETĒ team receives your reason and any details you enter below. "
+        add(body,text("The Aretē team receives your reason and any details you enter below. "
             +"Leave out names and other personal details.",14,muted(),NORMAL),7);
         if(AreteAccounts.verifiedUser(this)==null) {
-            add(body,text("Use a verified ARETĒ account to send a report.",14,muted(),NORMAL),9);
+            add(body,text("Use a verified Aretē account to send a report.",14,muted(),NORMAL),9);
             add(body,button("Sign in",true,()-> {dialog.dismiss();AreteAccountActivity.open(this);}),12);
             add(body,button("Cancel",false,dialog::dismiss),6);
             showSheet(dialog,body);
@@ -2745,7 +2745,7 @@ public final class CalendarActivity extends Activity {
                 dialog.dismiss();
                 AreteProfileActivity.open(this);
             }),14);
-        add(body,settingsDestination("Membership","ARETĒ and ARETĒ+",icon("membership",accent(),21),()-> {
+        add(body,settingsDestination("Membership","Aretē and Aretē+",icon("membership",accent(),21),()-> {
             dialog.dismiss();
             showMembership();
         }),6);
@@ -2769,11 +2769,11 @@ public final class CalendarActivity extends Activity {
             dialog.dismiss();
             cloudSettings();
         }),6);
-        add(body,settingsDestination("More","Clock and previous ARETĒ",icon("practice",accent(),21),()-> {
+        add(body,settingsDestination("More","Clock and previous Aretē",icon("practice",accent(),21),()-> {
             dialog.dismiss();
             otherSettings();
         }),6);
-        add(body,settingsDestination("About ARETĒ","Version, support and legal",icon("book",accent(),21),
+        add(body,settingsDestination("About Aretē","Version, support and legal",icon("book",accent(),21),
             ()->AreteAboutActivity.open(this)),6);
         add(body,button("Close",false,()->closeSheet(dialog)),12);
         showSheet(dialog,body);
@@ -2837,7 +2837,7 @@ public final class CalendarActivity extends Activity {
         LinearLayout body=column();
         Dialog dialog=sheet(body);
         add(body,text("Planning hours",25,ink(),TITLE),0);
-        add(body,text("Choose when ARETĒ should suggest time for tasks.",14,muted(),NORMAL),6);
+        add(body,text("Choose when Aretē should suggest time for tasks.",14,muted(),NORMAL),6);
         LocalTime[] hours={planningHour("start",PLANNING_OPEN),planningHour("end",PLANNING_CLOSE)};
         for(int i=0;i<hours.length;i++) {
             int index=i;
@@ -2879,7 +2879,7 @@ public final class CalendarActivity extends Activity {
             dialog.dismiss();
             openHomeSection(SECTION_AI);
         }),6);
-        add(body,button("Open previous ARETĒ",false,()-> {
+        add(body,button("Open previous Aretē",false,()-> {
             dialog.dismiss();
             startActivity(new Intent(this,MainActivity.class));
         }),6);
@@ -2951,8 +2951,8 @@ public final class CalendarActivity extends Activity {
         boolean samsung="samsung".equalsIgnoreCase(Build.MANUFACTURER);
         boolean restricted=AlarmOptions.restricted(this);
         if(samsung||restricted) {
-            add(body,text(restricted?"Android is restricting ARETĒ in the background. Open App info and check Battery.":
-                "On Samsung, remove ARETĒ from Sleeping apps or Deep sleeping apps under Battery → Background usage limits.",
+            add(body,text(restricted?"Android is restricting Aretē in the background. Open App info and check Battery.":
+                "On Samsung, remove Aretē from Sleeping apps or Deep sleeping apps under Battery → Background usage limits.",
                 13,muted(),NORMAL),9);
             add(body,button("Open Android app info",false,()->openAlertSettings(dialog,
                 new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,appSettingsUri()))),5);
@@ -2990,7 +2990,7 @@ public final class CalendarActivity extends Activity {
             resumeAlerts=true;
             dialog.dismiss();
         } catch(ActivityNotFoundException|SecurityException unavailable) {
-            Toast.makeText(this,"Open Android Settings → Apps → ARETĒ to manage alerts.",Toast.LENGTH_LONG).show();
+            Toast.makeText(this,"Open Android Settings → Apps → Aretē to manage alerts.",Toast.LENGTH_LONG).show();
         }
     }
 
@@ -3068,9 +3068,9 @@ public final class CalendarActivity extends Activity {
         Dialog dialog=sheet(body);
         add(body,text("Aura settings",25,ink(),TITLE),0);
         if(CalendarAi.accountServiceAvailable(this)) {
-            add(body,text(AreteAccounts.verifiedUser(this)==null?"Sign in to a verified ARETĒ account to use Aura.":
+            add(body,text(AreteAccounts.verifiedUser(this)==null?"Sign in to a verified Aretē account to use Aura.":
                 "Aura is available for this account.",14,muted(),NORMAL),6);
-            if(AreteAccounts.verifiedUser(this)==null)add(body,button("Sign in to ARETĒ",true,()-> {
+            if(AreteAccounts.verifiedUser(this)==null)add(body,button("Sign in to Aretē",true,()-> {
                 dialog.dismiss();AreteAccountActivity.open(this);
             }),8);
         }

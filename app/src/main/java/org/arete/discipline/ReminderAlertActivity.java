@@ -62,7 +62,7 @@ public final class ReminderAlertActivity extends Activity {
         String key=getIntent().getStringExtra(KEY);
         long delivery=getIntent().getLongExtra(ReminderScheduler.DELIVERY,0);
         boolean snoozable=ReminderScheduler.canSnooze(this,key,delivery);
-        if(title==null||hidden)title="ARETĒ reminder";
+        if(title==null||hidden)title="Aretē reminder";
         if(kind==null)kind="Scheduled alert";
 
         ScrollView canvas=new ScrollView(this);
@@ -74,7 +74,7 @@ public final class ReminderAlertActivity extends Activity {
         body.setGravity(Gravity.CENTER);
         body.setPadding(dp(28),dp(46),dp(28),dp(38));
         canvas.addView(body,new ScrollView.LayoutParams(-1,-2));
-        TextView brand=label("ARETĒ",16,0xffded6ff,true);
+        TextView brand=label("Aretē",16,0xffded6ff,true);
         brand.setLetterSpacing(.19f);
         body.addView(brand);
         add(body,label(kind,18,0xffc5cce7,false),22);
@@ -103,7 +103,7 @@ public final class ReminderAlertActivity extends Activity {
         Button dismiss=button("Dismiss",!snoozable);
         dismiss.setOnClickListener(view->dismiss());
         add(body,dismiss,snoozable?12:35);
-        Button open=button("Open ARETĒ",false);
+        Button open=button("Open Aretē",false);
         open.setOnClickListener(view->openAfterUnlock(lock));
         add(body,open,12);
         setContentView(canvas);

@@ -19,13 +19,19 @@ final class WelcomeArt extends View {
     private static final SparseArray<Typeface> TYPEFACES = new SparseArray<>();
 
     private final boolean nameStep;
+    private final boolean dark;
     private final Paint paint = new Paint(Paint.DITHER_FLAG | Paint.ANTI_ALIAS_FLAG);
     private final Shader grain;
     private Shader[] atmosphere = new Shader[0];
 
     WelcomeArt(Context context, boolean nameStep) {
+        this(context, nameStep, true);
+    }
+
+    WelcomeArt(Context context, boolean nameStep, boolean dark) {
         super(context);
         this.nameStep = nameStep;
+        this.dark = dark;
         grain = grain(context.getResources().getDisplayMetrics().density);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
@@ -52,17 +58,19 @@ final class WelcomeArt extends View {
         super.onSizeChanged(width, height, previousWidth, previousHeight);
         if (width == 0 || height == 0) return;
 
-        Shader base = new LinearGradient(0, 0, width * .62f, height,
-            new int[]{0xff1c223c, 0xff303959, 0xff192c42, 0xff192139},
-            new float[]{0f, .35f, .73f, 1f}, Shader.TileMode.CLAMP);
-        Shader ocean = glow(width, height, nameStep ? .12f : .91f, nameStep ? .33f : .22f,
-            .89f, .60f, 0x7c558389);
-        Shader mauve = glow(width, height, nameStep ? .99f : .18f, nameStep ? .41f : .45f,
-            1.03f, .51f, 0x9780649b);
-        Shader periwinkle = glow(width, height, nameStep ? .31f : .73f, nameStep ? .74f : .67f,
-            .74f, .47f, 0x6e6d79a4);
-        Shader ink = glow(width, height, .17f, 1.07f, 1.24f, .43f, 0xa9141c32);
-        atmosphere = new Shader[]{base, ocean, mauve, periwinkle, ink};
+        Shader base = new LinearGradient(0, 0, width * .22f, height,
+            dark ? new int[]{0xff15151e, 0xff181820, 0xff13141c}
+                 : new int[]{0xfff7f7fc, 0xfffcfcfd, 0xfff7f7ff},
+            new float[]{0f, .58f, 1f}, Shader.TileMode.CLAMP);
+        Shader lilac = glow(width, height, nameStep ? .92f : .11f, .16f,
+            .86f, .43f, dark ? 0x75574690 : 0x99cfc3ff);
+        Shader sky = glow(width, height, nameStep ? .24f : .94f, .24f,
+            .68f, .36f, dark ? 0x583c548a : 0x82badcf9);
+        Shader light = glow(width, height, nameStep ? .28f : .50f, .24f,
+            .44f, .20f, dark ? 0x49473e80 : 0xafffffff);
+        Shader horizon = glow(width, height, nameStep ? .18f : .78f, 1.06f,
+            1.1f, .37f, dark ? 0x4b544292 : 0x77dbd0ff);
+        atmosphere = new Shader[]{base, lilac, sky, light, horizon};
     }
 
     private static Shader glow(int width, int height, float x, float y,
@@ -83,7 +91,7 @@ final class WelcomeArt extends View {
         int[] pixels = new int[GRAIN_SIZE * GRAIN_SIZE];
         java.util.Random noise = new java.util.Random(43417L);
         for (int i = 0; i < pixels.length; i++) {
-            int alpha = noise.nextInt(11) << 24;
+            int alpha = noise.nextInt(6) << 24;
             pixels[i] = alpha | (noise.nextBoolean() ? 0x00ffffff : 0);
         }
         Bitmap tile = Bitmap.createBitmap(pixels, GRAIN_SIZE, GRAIN_SIZE, Bitmap.Config.ARGB_8888);

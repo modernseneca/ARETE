@@ -67,7 +67,7 @@ final class StartSlider extends View {
         labelPaint.setTypeface(typeface);
         labelPaint.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16,
             getResources().getDisplayMetrics()));
-        labelPaint.setColor(0xfffff7f4);
+        labelPaint.setColor(0xffffffff);
         paint.setStrokeCap(Paint.Cap.ROUND);
         paint.setStrokeJoin(Paint.Join.ROUND);
     }
@@ -90,7 +90,7 @@ final class StartSlider extends View {
         trackClip.reset();
         trackClip.addRoundRect(track, radius, radius, Path.Direction.CW);
         frost = new LinearGradient(0, track.top, width * .85f, track.bottom,
-            new int[]{0x4af2f4ff, 0x35e7e7ff, 0x29d0e0f6},
+            new int[]{0xff6451ce, 0xff5542bc, 0xff4939ac},
             null, Shader.TileMode.CLAMP);
     }
 
@@ -136,7 +136,7 @@ final class StartSlider extends View {
 
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(dp(isFocused() && !isInTouchMode() ? 2 : 1));
-        paint.setColor(isFocused() && !isInTouchMode() ? 0xe6e7ecff : 0x78dce6fa);
+        paint.setColor(isFocused() && !isInTouchMode() ? 0xffa899ff : 0x38ffffff);
         canvas.drawRoundRect(track, radius, radius, paint);
 
         labelPaint.setAlpha(Math.round(255 * (1f - .78f * progress)));
@@ -174,11 +174,11 @@ final class StartSlider extends View {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(0x38212b4c);
         canvas.drawCircle(x, y + dp(1.5f), thumbRadius + dp(1), paint);
-        paint.setColor(isPressed() ? 0xffdfebfc : 0xfffaf5f3);
+        paint.setColor(isPressed() ? 0xffedeaff : 0xffffffff);
         canvas.drawCircle(x, y, thumbRadius, paint);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(dp(1.85f));
-        paint.setColor(0xff263655);
+        paint.setColor(0xff5542bc);
         float direction = isRtl() ? -1 : 1;
         float tip = x + direction * dp(6);
         float mid = x + direction * dp(1);

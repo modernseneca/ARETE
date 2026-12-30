@@ -92,7 +92,7 @@ final class AuraReschedule {
             }
             selected = entry;
         }
-        if (selected == null) listener.reply("I couldn’t find that item in ARETĒ. Try its full title.");
+        if (selected == null) listener.reply("I couldn’t find that item in Aretē. Try its full title.");
         return selected;
     }
 

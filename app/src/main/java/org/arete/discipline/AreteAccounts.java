@@ -74,7 +74,7 @@ final class AreteAccounts {
     static synchronized Task<Boolean> delete(Context context, FirebaseUser expected) {
         Context app=context.getApplicationContext();
         FirebaseAuth auth=auth(app);
-        if(!isCurrent(auth,expected))return Tasks.forException(new IllegalStateException("ARETĒ account changed"));
+        if(!isCurrent(auth,expected))return Tasks.forException(new IllegalStateException("Aretē account changed"));
         if(pendingDeletion()!=null)return Tasks.forException(new IllegalStateException("Deletion already in progress"));
         String owner=ProfileUi.identity(expected);
         TaskCompletionSource<Boolean> result=new TaskCompletionSource<>();

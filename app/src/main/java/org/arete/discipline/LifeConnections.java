@@ -193,7 +193,7 @@ final class LifeConnections {
     void chooseGoogle() {
         try {
             Intent choose=AccountManager.newChooseAccountIntent(null,null,new String[]{"com.google"},
-                "Choose the Google account whose calendars you want to see in ARETĒ",null,null,null);
+                "Choose the Google account whose calendars you want to see in Aretē",null,null,null);
             owner.startActivityForResult(choose,CHOOSE_GOOGLE);
         } catch(ActivityNotFoundException error) {
             message("This device does not have a Google account picker");
@@ -242,7 +242,7 @@ final class LifeConnections {
         String[] missing=HealthTilesData.missingPermissions(owner);
         if(missing.length>0) {
             new AlertDialog.Builder(owner).setTitle("Connect Health Connect?")
-                .setMessage("ARETĒ can read your steps, sleep and exercise totals from Health Connect. "
+                .setMessage("Aretē can read your steps, sleep and exercise totals from Health Connect. "
                     +"It shows them alongside your plans and can include them in optional spoken reviews generated on this phone.\n\n"
                     +"Access is optional and read-only. The information stays on this device.")
                 .setNegativeButton("Not now",null)

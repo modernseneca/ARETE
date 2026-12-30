@@ -1,6 +1,14 @@
 
 # Verification
 
+## Aretē 0.15.0
+
+An Android 16 emulator retained two test tasks and went straight to Today during an upgrade from the GitHub 0.14.0 APK. A separate clean install displayed the welcome, first-name and account pages. The final APK played the bundled introduction through to completion. Stop, Listen and Replay all changed the playback state as expected. The recording was also checked separately by ear.
+
+The UI regression checks covered Today, Plan, You, calendar, habits, tasks, lessons and local persistence during development. Native checks, host logic, planning snapshots, Aura commands and both Worker test files passed. Final Android lint reported 0 errors and 119 warnings. The signing certificate matched the previous GitHub APK.
+
+This emulator has no Google Play services. It showed the missing-account fallback. Live Google and email authentication, physical Samsung phones and upgrades over Google Play installations were not tested.
+
 ## ARETĒ 0.14.0
 
 Android 16 emulator checks covered an upgrade from the 0.13.0 GitHub APK with a saved task, expanding and collapsing Plan, marking an item important, the seven-day activity view, habit creation, a meeting, day and night appearance, and centered menus at two screen sizes. Both Today buttons opened the Aura call screen. This emulator had no installed speech voice, so spoken playback and microphone interruption need a separate device check.

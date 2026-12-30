@@ -50,9 +50,9 @@ public final class AreteAboutActivity extends Activity {
     private static final String DOCUMENT = "document";
     private static final int MATCH = -1;
     private static final int WRAP = -2;
-    private static final Typeface DISPLAY = Typeface.create("sans-serif", Typeface.BOLD);
     private static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
 
+    private AuraIntroduction introduction;
     private boolean night;
     private int ink, muted, accent, panel, soft, border;
 
@@ -82,16 +82,17 @@ public final class AreteAboutActivity extends Activity {
         super.onCreate(saved);
         int mode = getSharedPreferences("arete_appearance", MODE_PRIVATE).getInt("mode", 0);
         night = mode == 2 || mode == 0 && DayTheme.current().dark;
-        ink = night ? 0xfff6f3ff : 0xff1d2040;
-        muted = night ? 0xffc5c5e0 : 0xff555775;
-        accent = night ? 0xffcbbdff : 0xff4e408d;
-        panel = night ? 0xe6222845 : 0xf5fdfcff;
-        soft = night ? 0xff363054 : 0xffece7fc;
-        border = night ? 0xff454d71 : 0xffcecde9;
+        MistDialog palette = MistDialog.of(night);
+        ink = palette.ink;
+        muted = palette.muted;
+        accent = palette.accent;
+        panel = palette.surface;
+        soft = palette.soft;
+        border = palette.edge;
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(night ? 0xff101326 : 0xfffafaff);
-        root.addView(new LifeArtwork.Background(this, night), new FrameLayout.LayoutParams(MATCH, MATCH));
+        root.setBackgroundColor(night ? 0xff13141c : 0xfffcfcfd);
+        root.addView(new MistHeader(this, night, false), new FrameLayout.LayoutParams(MATCH, dp(280)));
         ScrollView scrolling = new ScrollView(this);
         scrolling.setFillViewport(true);
         scrolling.setClipToPadding(false);
@@ -107,7 +108,7 @@ public final class AreteAboutActivity extends Activity {
         int requested = getIntent().getIntExtra(DOCUMENT, -1);
         Document[] documents = Document.values();
         Document document = requested >= 0 && requested < documents.length ? documents[requested] : null;
-        header(body, document == null ? "About ARETĒ" : document.title);
+        header(body, document == null ? "About Aretē" : document.title);
         if (document == null) about(body);
         else legal(body, document);
 
@@ -142,11 +143,12 @@ public final class AreteAboutActivity extends Activity {
         back.setContentDescription("Back");
         back.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         back.setFocusable(true);
-        back.setBackground(ripple(soft, border, 17));
+        back.setBackground(ripple(night ? 0x55262639 : 0x99ffffff, Color.TRANSPARENT, 24));
         back.setOnClickListener(view -> finish());
         row.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
 
-        TextView heading = text(title, 24, ink, DISPLAY);
+        TextView heading = text(title, 22, ink, WelcomeArt.font(this, 650));
+        heading.setLetterSpacing(-.035f);
         heading(heading);
         LinearLayout.LayoutParams width = new LinearLayout.LayoutParams(0, WRAP, 1);
         width.setMarginStart(dp(12));
@@ -154,33 +156,71 @@ public final class AreteAboutActivity extends Activity {
         add(body, row, 0);
     }
 
+    @Override protected void onPause() {
+        if (introduction != null) introduction.close();
+        super.onPause();
+    }
+
     private void about(LinearLayout body) {
         LinearLayout identity = column();
         identity.setGravity(Gravity.CENTER_HORIZONTAL);
-        identity.setPadding(dp(17), dp(23), dp(17), dp(21));
-        GradientDrawable gradient = new GradientDrawable(GradientDrawable.Orientation.TL_BR, night
-            ? new int[]{0xff2c254d, 0xff222b48} : new int[]{0xfff3ecff, 0xffe7efff});
-        gradient.setCornerRadius(dp(31));
-        gradient.setStroke(dp(1), border);
-        identity.setBackground(gradient);
+        identity.setPadding(dp(12), dp(10), dp(12), dp(4));
         ImageView mark = new ImageView(this);
         mark.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
         mark.setImageResource(R.drawable.ic_arete_brand);
         mark.setScaleType(ImageView.ScaleType.FIT_CENTER);
         mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        identity.addView(mark, new LinearLayout.LayoutParams(dp(95), dp(95)));
+        identity.addView(mark, new LinearLayout.LayoutParams(dp(86), dp(86)));
 
-        TextView wordmark = text("ARETĒ", 33, ink, DISPLAY);
-        wordmark.setLetterSpacing(.13f);
+        TextView wordmark = text("Aretē", 38, ink, WelcomeArt.font(this, 750));
+        wordmark.setLetterSpacing(-.045f);
         wordmark.setGravity(Gravity.CENTER);
-        add(identity, wordmark, 10);
-        TextView motto = text("The Art of Living", 17, accent, MEDIUM);
+        add(identity, wordmark, 6);
+        TextView motto = text("A day well lived.", 17, ink, WelcomeArt.font(this, 500));
         motto.setGravity(Gravity.CENTER);
-        add(identity, motto, 2);
+        add(identity, motto, 0);
         TextView version = text("Version " + BuildConfig.VERSION_NAME, 13, muted, MEDIUM);
         version.setGravity(Gravity.CENTER);
-        add(identity, version, 10);
-        add(body, identity, 16);
+        add(identity, version, 7);
+        add(body, identity, 6);
+
+        LinearLayout story = card();
+        story.setPadding(dp(19), dp(18), dp(19), dp(20));
+        TextView meaning = text("The meaning of Aretē", 21, ink, WelcomeArt.font(this, 650));
+        meaning.setLetterSpacing(-.03f);
+        heading(meaning);
+        add(story, meaning, 0);
+        TextView pronunciation = text("ah-reh-TEE   ·   Modern Greek", 14, accent, MEDIUM);
+        pronunciation.setContentDescription("In modern Greek, pronounce it ah-reh-TEE.");
+        add(story, pronunciation, 5);
+        TextView origin = text("Aretē comes from the ancient Greek word ἀρετή, meaning excellence or virtue.",
+            16, ink, Typeface.DEFAULT);
+        origin.setLineSpacing(dp(4), 1f);
+        add(story, origin, 12);
+        TextView philosophy = text("The Art of Living", 18, ink, WelcomeArt.font(this, 650));
+        philosophy.setLetterSpacing(-.025f);
+        heading(philosophy);
+        add(story, philosophy, 18);
+        TextView practice = text("Living well begins with the little things you do every day. "
+            + "Aretē helps you make time for them, from a morning walk to a call you promised a friend.",
+            16, ink, Typeface.DEFAULT);
+        practice.setLineSpacing(dp(4), 1f);
+        add(story, practice, 6);
+        TextView listen = text("Hear from Aura", 15, accent, WelcomeArt.font(this, 650));
+        listen.setGravity(Gravity.CENTER);
+        listen.setMinHeight(dp(48));
+        listen.setBackground(ripple(soft, border, 24));
+        listen.setOnClickListener(view -> {
+            if (introduction == null) {
+                org.json.JSONObject prefs = new Store(this).data;
+                boolean motion = android.animation.ValueAnimator.areAnimatorsEnabled()
+                    && !prefs.optBoolean("reducedMotion") && !prefs.optBoolean("batterySaver");
+                introduction = new AuraIntroduction(this, MistDialog.of(night), motion);
+            }
+            introduction.show();
+        });
+        add(story, listen, 14);
+        add(body, story, 20);
 
         section(body, "Project links");
         LinearLayout project = card();
@@ -198,11 +238,11 @@ public final class AreteAboutActivity extends Activity {
         LinearLayout notices = card();
         notices.addView(link("License", "MIT License", "book", () -> showDocument(Document.LICENSE)));
         divider(notices);
-        notices.addView(link("Terms of use", "Using ARETĒ and its connected services", "practice", () -> showDocument(Document.TERMS)));
+        notices.addView(link("Terms of use", "Using Aretē and its connected services", "practice", () -> showDocument(Document.TERMS)));
         divider(notices);
         notices.addView(link("Privacy Policy", "What the app uses and sends", "journal", () -> showDocument(Document.PRIVACY)));
         divider(notices);
-        notices.addView(link("Account deletion help", "How to delete your ARETĒ account", "arrow", () -> openUrl(DELETE_ACCOUNT)));
+        notices.addView(link("Account deletion help", "How to delete your Aretē account", "arrow", () -> openUrl(DELETE_ACCOUNT)));
         add(body, notices, 9);
 
         String certificate = fingerprints();
@@ -311,7 +351,7 @@ public final class AreteAboutActivity extends Activity {
 
     private void copy(String fingerprints) {
         ClipboardManager clipboard = getSystemService(ClipboardManager.class);
-        clipboard.setPrimaryClip(ClipData.newPlainText("ARETĒ signing certificate", fingerprints));
+        clipboard.setPrimaryClip(ClipData.newPlainText("Aretē signing certificate", fingerprints));
         if (Build.VERSION.SDK_INT < 33) Toast.makeText(this, "Fingerprint copied", Toast.LENGTH_SHORT).show();
     }
 

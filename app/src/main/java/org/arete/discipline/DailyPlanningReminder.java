@@ -82,7 +82,7 @@ public final class DailyPlanningReminder extends BroadcastReceiver {
                 try {
                     owner.startActivity(settings);
                 } catch (ActivityNotFoundException | SecurityException unavailable) {
-                    Toast.makeText(owner, "Open Settings → Apps → ARETĒ → Notifications.", Toast.LENGTH_LONG).show();
+                    Toast.makeText(owner, "Open Settings → Apps → Aretē → Notifications.", Toast.LENGTH_LONG).show();
                 }
             }).show();
     }
@@ -188,7 +188,7 @@ public final class DailyPlanningReminder extends BroadcastReceiver {
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification notification = new Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Today in ARETĒ").setContentText(cue(context, now))
+            .setContentTitle("Today in Aretē").setContentText(cue(context, now))
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setContentIntent(today).setAutoCancel(true).setTimeoutAfter(LIFETIME).build();
         try {

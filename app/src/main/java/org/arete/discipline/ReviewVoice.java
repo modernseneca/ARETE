@@ -90,7 +90,7 @@ final class ReviewVoice {
             }
             int status = connection.getResponseCode();
             if (status == 401 || status == 403) {
-                throw new IOException("Your ARETĒ session could not be verified. Sign in again to hear Aura.");
+                throw new IOException("Your Aretē session could not be verified. Sign in again to hear Aura.");
             }
             if (status == 429) throw new IOException("Aura is busy. Try again in a minute.");
             if (status != 200) throw new IOException("Aura’s voice is unavailable right now.");

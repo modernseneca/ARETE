@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.0
+
+- Introduced the folded A, the Aretē wordmark and “A day well lived.”
+- Added an optional introduction from Aura with a transcript. Find it on the welcome screen or replay it from About Aretē.
+- Refreshed the first-name and sign-in screens, including the guest option.
+- Added the name’s origin and pronunciation to About. Existing installations continue to open directly into the planner.
+
 ## 0.14.0
 
 - Added Mist day and night colors, a soft gradient header and a lighter navigation bar.

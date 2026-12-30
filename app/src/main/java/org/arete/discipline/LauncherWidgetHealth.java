@@ -45,10 +45,10 @@ final class LauncherWidgetHealth {
         }
         if (!granted(context, permission)) return empty(kind, "Connect Health Connect", dark);
         SharedPreferences data = preferences(context);
-        if (!day(now).equals(data.getString("day", ""))) return empty(kind, "Open ARETĒ to update", dark);
+        if (!day(now).equals(data.getString("day", ""))) return empty(kind, "Open Aretē to update", dark);
 
         long observed = data.getLong("observedAt", 0L);
-        if (observed > now.toInstant().toEpochMilli()) return empty(kind, "Open ARETĒ to update", dark);
+        if (observed > now.toInstant().toEpochMilli()) return empty(kind, "Open Aretē to update", dark);
         long total = data.getLong(steps ? STEPS : SLEEP, -1L);
         if (total < 0) return empty(kind, steps ? "No steps recorded today" : "No sleep measured last night", dark);
 

@@ -70,7 +70,7 @@ final class CalendarAi {
 
     private static String accountToken(Context context,int timeoutSeconds) throws IOException {
         FirebaseUser user=AreteAccounts.verifiedUser(context);
-        if(user==null)throw new RequestFailure("Sign in to ARETĒ with a verified account to use Aura.");
+        if(user==null)throw new RequestFailure("Sign in to Aretē with a verified account to use Aura.");
         try {
             String token=Tasks.await(user.getIdToken(false),timeoutSeconds,TimeUnit.SECONDS).getToken();
             if(token==null||token.isEmpty())throw new RequestFailure("Sign in again to use Aura.");
@@ -79,7 +79,7 @@ final class CalendarAi {
             Thread.currentThread().interrupt();
             throw new RequestFailure("Request cancelled.");
         } catch(ExecutionException|TimeoutException error) {
-            throw new RequestFailure("Could not verify your ARETĒ account. Try again.");
+            throw new RequestFailure("Could not verify your Aretē account. Try again.");
         }
     }
 
@@ -96,7 +96,7 @@ final class CalendarAi {
             token = settings.getString("access_token", "");
         }
         if (!token.matches("[A-Za-z0-9._~-]{24,192}")) {
-            throw new IllegalArgumentException("Enter the access code for your ARETĒ Worker.");
+            throw new IllegalArgumentException("Enter the access code for your Aretē Worker.");
         }
         settings.edit().putString("endpoint", target).putString("access_token", token).apply();
     }
@@ -133,7 +133,7 @@ final class CalendarAi {
             if (status != 200 && status != 201) throw new RequestFailure("Reporting is unavailable right now. Try again later.");
             try (InputStream input = connection.getInputStream()) {
                 if (!Boolean.TRUE.equals(new JSONObject(read(input)).opt("ok"))) {
-                    throw new RequestFailure("ARETĒ could not confirm delivery. Try again.");
+                    throw new RequestFailure("Aretē could not confirm delivery. Try again.");
                 }
             }
         } catch (RequestFailure error) {
@@ -169,7 +169,7 @@ final class CalendarAi {
             writeJson(connection, token, payload, connectTimeout, readTimeout);
             int status = connection.getResponseCode();
             if (status == 401 || status == 403) {
-                throw new RequestFailure(manual?"Check the access code in Settings.":"Your ARETĒ session could not be verified. Sign in again.");
+                throw new RequestFailure(manual?"Check the access code in Settings.":"Your Aretē session could not be verified. Sign in again.");
             }
             if (status == 404 || status == 405) {
                 throw new RequestFailure("Check the full Worker URL in Settings.");

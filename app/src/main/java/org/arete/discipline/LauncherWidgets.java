@@ -167,7 +167,7 @@ public abstract class LauncherWidgets extends AppWidgetProvider {
             }
         } catch (RuntimeException unavailable) {
             Log.w("ARETE_Widgets", "Could not refresh " + kind);
-            tile = new Tile(kind.label, "Data unavailable", "Open ARETĒ to check", null, null, null, -1, dark);
+            tile = new Tile(kind.label, "Data unavailable", "Open Aretē to check", null, null, null, -1, dark);
         }
         for (int id : ids) {
             RemoteViews views = LauncherWidgetRenderer.render(context, id, kind, tile, open(context, kind, id, event));

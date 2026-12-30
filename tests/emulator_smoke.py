@@ -103,14 +103,20 @@ def welcome_if_needed():
             return
         start=find_node('Start',snapshot)
         if start is not None:
-            touch(start)
+            require('Aretē')
+            require('A day well lived.')
+            tap('Hear from Aura')
+            require('Meet Aura')
+            tap('Done')
+            tap('Start')
             require('Let’s make it yours')
             enter_task_title('Ari')
             tap('Next')
+            require('A day well lived.')
             touch(reveal('Continue on this device'))
             return
         time.sleep(.4)
-    raise AssertionError('ARETĒ did not show the Start or Add control after launch')
+    raise AssertionError('Aretē did not show the Start or Add control after launch')
 
 def launch():
     adb('shell','am','start','-W','-n',PKG+'/.CalendarActivity')
@@ -158,10 +164,10 @@ def open_previous():
     tap('You')
     touch(reveal('Settings'))
     touch(reveal('More'))
-    touch(reveal('Open previous ARETĒ'))
+    touch(reveal('Open previous Aretē'))
     time.sleep(.8)
 if not adb('get-serialno').strip().startswith('emulator-'):
-    raise SystemExit('Use an isolated Android emulator. This test clears ARETĒ data.')
+    raise SystemExit('Use an isolated Android emulator. This test clears Aretē data.')
 try:
     adb('shell','pm','clear',PKG)
     launch()

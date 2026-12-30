@@ -199,10 +199,10 @@ public final class AreteProfileActivity extends Activity {
         add(page, preferences, 14);
 
         LinearLayout account = card();
-        add(account, text("ARETĒ account", 17, ink, TITLE), 0);
+        add(account, text("Aretē account", 17, ink, TITLE), 0);
         accountStatus = text("", 14, muted, Typeface.DEFAULT);
         add(account, accountStatus, 5);
-        accountAction = control("Sign in to ARETĒ", false, () -> AreteAccountActivity.open(this));
+        accountAction = control("Sign in to Aretē", false, () -> AreteAccountActivity.open(this));
         add(account, accountAction, 10);
         add(page, account, 14);
     }
@@ -221,7 +221,7 @@ public final class AreteProfileActivity extends Activity {
         remove.setEnabled(!photoPending);
         accountStatus.setText(user == null ? "Use email or Google to sign in." :
             user.isEmailVerified() ? "Signed in" : "Verify your email to use account features.");
-        accountAction.setText(user == null ? "Sign in to ARETĒ" : "Manage account");
+        accountAction.setText(user == null ? "Sign in to Aretē" : "Manage account");
     }
 
     private void saveName() {

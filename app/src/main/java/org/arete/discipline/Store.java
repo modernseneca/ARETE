@@ -234,7 +234,7 @@ final class Store {
         return s.substring(0,Math.min(n,s.length()));
     }
     void restore(JSONObject src,Set<String> guideIds) {
-        if(src.optInt("version")!=1||src.optJSONArray("habits")==null||src.optJSONArray("tasks")==null||src.optJSONObject("logs")==null)throw new IllegalArgumentException("Not an Areté version 1 backup");
+        if(src.optInt("version")!=1||src.optJSONArray("habits")==null||src.optJSONArray("tasks")==null||src.optJSONObject("logs")==null)throw new IllegalArgumentException("Not an Aretē version 1 backup");
         JSONObject next=fresh();
         Set<String> ids=new HashSet<>();
         JSONArray habits=src.optJSONArray("habits");

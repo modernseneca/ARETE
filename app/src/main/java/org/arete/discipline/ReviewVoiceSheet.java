@@ -57,7 +57,7 @@ final class ReviewVoiceSheet {
         option(ReviewVoice.Option.PANDORA,"moon");
         option(ReviewVoice.Option.PHONE,"play");
         String optionsNote=connected
-            ? "Online voices use your ARETĒ account, review period, planner counts and next event time. Health Connect totals stay on this phone. Choose Phone voice to hear them in your review."
+            ? "Online voices use your Aretē account, review period, planner counts and next event time. Health Connect totals stay on this phone. Choose Phone voice to hear them in your review."
             : "Phone styles use installed offline speech voices. Health Connect totals stay on this phone.";
         TextView note=text(optionsNote,12,false);
         updates.add(colors->note.setTextColor(colors.muted));

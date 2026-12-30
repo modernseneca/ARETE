@@ -145,7 +145,7 @@ final class ReminderScheduler {
             if(item!=null&&TEST.equals(item.optString("id")))items.remove(i);
         }
         long target=System.currentTimeMillis()+20_000L;
-        items.put(Store.obj("id",TEST,"title","ARETĒ test alert","kind","Alert settings test",
+        items.put(Store.obj("id",TEST,"title","Aretē test alert","kind","Alert settings test",
             "at",target,"next",target,"alarm",true));
         c.getSystemService(NotificationManager.class).cancel(TEST,1);
         c.getSharedPreferences(PREF,0).edit().putLong(TEST_AT,target).remove(TEST_POSTED).remove(TEST_RESULT).apply();
@@ -511,7 +511,7 @@ final class ReminderScheduler {
             .setVisibility(showTitle&&timed?Notification.VISIBILITY_PUBLIC:Notification.VISIBILITY_PRIVATE);
         if(timed) {
             Notification.Builder generic=new Notification.Builder(c,channel).setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle("ARETĒ reminder").setContentText(kind).setContentIntent(open(c,item));
+                .setContentTitle("Aretē reminder").setContentText(kind).setContentIntent(open(c,item));
             long delivery=item.optLong(ACTION_AT);
             if(delivery>0&&canSnooze(item)) {
                 Notification.Action snooze=snoozeAction(c,key,delivery);

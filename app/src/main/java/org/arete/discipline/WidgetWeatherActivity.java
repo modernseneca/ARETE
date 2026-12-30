@@ -81,7 +81,7 @@ public final class WidgetWeatherActivity extends Activity {
         TextView title = label("Home-screen widgets", 30, ink, true);
         if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
         add(body, title, 18);
-        add(body, label("Touch and hold an empty spot on your Android home screen. Open Widgets, then choose Areté.",
+        add(body, label("Touch and hold an empty spot on your Android home screen. Open Widgets, then choose Aretē.",
             15, muted, false), 7);
 
         LinearLayout setup = column();

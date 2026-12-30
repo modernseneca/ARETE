@@ -281,7 +281,7 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost, P
         return t;
     }
     private TextView label(String s) {
-        TextView t=text(s.toUpperCase(Locale.ROOT),11,AEGEAN,MEDIUM);
+        TextView t=text(s.startsWith("Aretē")?s:s.toUpperCase(Locale.ROOT),11,AEGEAN,MEDIUM);
         t.setLetterSpacing(.13f);
         return t;
     }
@@ -374,7 +374,7 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost, P
     private void top(String headline) {
         LinearLayout head=row();
         LinearLayout words=col();
-        TextView wordmark=label("ARETĒ");
+        TextView wordmark=label("Aretē");
         wordmark.setTextColor(signal(appearance));
         wordmark.setLetterSpacing(.24f);
         add(words,wordmark,0);
@@ -1425,7 +1425,7 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost, P
         }
     }
     private void settingsPage() {
-        detailBack("ARETĒ / SETTINGS");
+        detailBack("Aretē / SETTINGS");
         add(page,text("Make it yours.",34,INK,SERIF),20);
         LinearLayout c=card(30,0xe7ffffff,0xc8e0e9e7);
         add(c,label("APPEARANCE"),0);
@@ -1464,7 +1464,7 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost, P
         add(backup,button("Export tracking backup","journal",true,this::exportBackup),14);
         add(backup,button("Restore tracking backup","book",false,()->pick(RESTORE,"application/json")),10);
         add(page,backup,14);
-        add(page,small("ARETĒ "+BuildConfig.VERSION_NAME+" · MIT"),20);
+        add(page,small("Aretē "+BuildConfig.VERSION_NAME+" · MIT"),20);
     }
     private void studioPage() {
         detailBack("ACADEMY / SCULPTURE");
@@ -1483,7 +1483,7 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost, P
         add(page,controls,9);
         File imported=new File(getFilesDir(),"sculpture.stl");
         if(!studioFromProfile&&imported.isFile()) {
-            add(page,button("Remove imported model","close",false,()->confirm("Remove the imported model from ARETĒ?",()-> {
+            add(page,button("Remove imported model","close",false,()->confirm("Remove the imported model from Aretē?",()-> {
                 if(imported.delete()||!imported.exists())render(false);
                 else toast("Could not remove the imported model");
             })),10);
@@ -1826,7 +1826,7 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost, P
                         store.restore(backup,guides);render(false);toast("Backup restored. Books remain separate.");
                     }
                     catch(Exception e) {
-                        toast("Invalid Areté backup");
+                        toast("Invalid Aretē backup");
                     }
                 });
             }
