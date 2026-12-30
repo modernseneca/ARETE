@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.13.0 (local preview)
+## 0.13.0
 
 - Added Today, Plan and You, local-time artwork and a Reduce motion switch.
 - Added Call Aura with spoken and typed turns, briefing playback controls, calendar checks and confirmation before moving an item.

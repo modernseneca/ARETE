@@ -1,6 +1,14 @@
 
 # Verification
 
+## ARETĒ 0.13.0
+
+The Android 16 emulator passed native instrumentation. Checks covered local onboarding, morning, afternoon and evening layouts, task completion and undo, a saved first task across restart, and turning the daily reminder on and off. A simulated reminder delivery posted a private notification. On-device timing with the phone asleep still needs a hardware check.
+
+With the microphone denied, Aura accepted typed commands. A conflicting move left the task unchanged. A follow-up time produced a proposal and the new time was saved only after confirmation. A separate test handed a new task back to Plan. Live interruption, hosted narration and physical Samsung behavior still need testing.
+
+The core logic, daily planning and Aura command tests passed. Android Lint reported 116 warnings and no errors. The GitHub APK uses the same signing certificate as the 0.11.9 GitHub APK. Android may reject an update over an installation signed by Google Play.
+
 ## ARETĒ 0.12.0
 
 The Android 16 emulator completed the native checks. A disposable Firebase email account verified the cancel and confirm paths for account deletion. Firebase refused sign-in after deletion, the local account avatar and session were removed, and an unrelated local avatar and planner task were preserved. The bundled Privacy Policy opened with network access disabled.
