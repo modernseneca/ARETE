@@ -2,6 +2,15 @@ package org.arete.discipline;
 
 import android.content.Context;
 import android.content.res.Resources;
+import android.os.Handler;
+import android.os.Looper;
+import androidx.credentials.ClearCredentialStateRequest;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.exceptions.ClearCredentialException;
+import com.google.android.gms.tasks.Task;
+import com.google.android.gms.tasks.TaskCompletionSource;
+import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.FirebaseOptions;
 import com.google.firebase.auth.FirebaseAuth;
@@ -10,6 +19,7 @@ import com.google.firebase.auth.FirebaseUser;
 /** The ARETĒ project owns this session. Firebase manages its credentials. */
 final class AreteAccounts {
     private static final String FIREBASE_NAME="arete-accounts";
+    private static Task<Boolean> pendingDeletion;
 
     private AreteAccounts() {}
 
@@ -48,5 +58,53 @@ final class AreteAccounts {
         if(user==null)return "";
         String name=user.getDisplayName();
         return name==null?"":name.trim();
+    }
+
+    static boolean isCurrent(FirebaseAuth auth, FirebaseUser expected) {
+        FirebaseUser current=auth==null?null:auth.getCurrentUser();
+        return current!=null&&expected!=null&&current.getUid().equals(expected.getUid());
+    }
+
+    static synchronized Task<Boolean> pendingDeletion() {
+        if(pendingDeletion!=null&&pendingDeletion.isComplete())pendingDeletion=null;
+        return pendingDeletion;
+    }
+
+    /** Completes after Firebase deletes the account and its private avatar is removed. */
+    static synchronized Task<Boolean> delete(Context context, FirebaseUser expected) {
+        Context app=context.getApplicationContext();
+        FirebaseAuth auth=auth(app);
+        if(!isCurrent(auth,expected))return Tasks.forException(new IllegalStateException("ARETĒ account changed"));
+        if(pendingDeletion()!=null)return Tasks.forException(new IllegalStateException("Deletion already in progress"));
+        String owner=ProfileUi.identity(expected);
+        TaskCompletionSource<Boolean> result=new TaskCompletionSource<>();
+        pendingDeletion=result.getTask();
+        expected.delete().addOnCompleteListener(remote->{
+            if(!remote.isSuccessful()) {
+                Exception error=remote.getException();
+                result.setException(error==null?new IllegalStateException("Account deletion was interrupted"):error);
+                return;
+            }
+            ProfileUi.removePhoto(app,owner,removed->{
+                // A different account may have signed in while the server request was pending.
+                if(auth.getCurrentUser()==null)clearCredentialState(app,()->{});
+                result.setResult(removed);
+            });
+        });
+        return result.getTask();
+    }
+
+    static void clearCredentialState(Context context,Runnable completed) {
+        Handler main=new Handler(Looper.getMainLooper());
+        try {
+            CredentialManager.create(context.getApplicationContext()).clearCredentialStateAsync(
+                new ClearCredentialStateRequest(),null,main::post,
+                new CredentialManagerCallback<Void,ClearCredentialException>() {
+                    @Override public void onResult(Void unused) {completed.run();}
+                    @Override public void onError(ClearCredentialException error) {completed.run();}
+                });
+        } catch(RuntimeException unavailable) {
+            completed.run();
+        }
     }
 }

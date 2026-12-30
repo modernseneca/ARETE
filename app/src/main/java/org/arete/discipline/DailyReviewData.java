@@ -100,9 +100,10 @@ final class DailyReviewData {
         nextName = nextTitle;
     }
 
-    JSONObject voicePayload() {
+    JSONObject hostedVoicePayload(ReviewVoice.Option voice) {
         JSONObject values = new JSONObject();
         Store.put(values, "phase", period.name().toLowerCase(Locale.ROOT));
+        Store.put(values, "voice", voice.id);
         Store.put(values, "variation", variation());
         Store.put(values, "meetings", meetings);
         Store.put(values, "remainingMeetings", remainingMeetings);
@@ -110,9 +111,6 @@ final class DailyReviewData {
         Store.put(values, "tasksOpen", unfinished.size());
         Store.put(values, "habitsDone", checkedIn);
         Store.put(values, "habitsOpen", habitsOpen);
-        if (health.steps != null) Store.put(values, "steps", health.steps);
-        if (health.sleepMinutes != null) Store.put(values, "sleepMinutes", health.sleepMinutes);
-        if (health.exerciseMinutes != null) Store.put(values, "workoutMinutes", health.exerciseMinutes);
         if (next != null) Store.put(values, "nextMeetingMinutes", next.getHour() * 60 + next.getMinute());
         return values;
     }

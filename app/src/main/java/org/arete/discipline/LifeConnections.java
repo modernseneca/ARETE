@@ -240,12 +240,19 @@ final class LifeConnections {
             return;
         }
         String[] missing=HealthTilesData.missingPermissions(owner);
-        if(missing.length>0)owner.requestPermissions(missing,READ_HEALTH);
-        else {
-            Intent manage=new Intent("android.health.connect.action.MANAGE_HEALTH_PERMISSIONS")
-                .putExtra(Intent.EXTRA_PACKAGE_NAME,owner.getPackageName());
-            open(manage,"Open Health Connect in Android settings to manage access");
+        if(missing.length>0) {
+            new AlertDialog.Builder(owner).setTitle("Connect Health Connect?")
+                .setMessage("ARETĒ can read your steps, sleep and exercise totals from Health Connect. "
+                    +"It shows them alongside your plans and can include them in optional spoken reviews generated on this phone.\n\n"
+                    +"Access is optional and read-only. The information stays on this device.")
+                .setNegativeButton("Not now",null)
+                .setPositiveButton("Continue",(dialog,which)->owner.requestPermissions(missing,READ_HEALTH))
+                .show();
+            return;
         }
+        Intent manage=new Intent("android.health.connect.action.MANAGE_HEALTH_PERMISSIONS")
+            .putExtra(Intent.EXTRA_PACKAGE_NAME,owner.getPackageName());
+        open(manage,"Open Health Connect in Android settings to manage access");
     }
 
     boolean permissionsResult(int request) {

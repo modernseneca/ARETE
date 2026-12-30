@@ -2,6 +2,8 @@ package org.arete.discipline;
 
 import android.animation.ValueAnimator;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
@@ -10,6 +12,7 @@ import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.CancellationSignal;
@@ -30,14 +33,12 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import androidx.credentials.ClearCredentialStateRequest;
 import androidx.credentials.Credential;
 import androidx.credentials.CredentialManager;
 import androidx.credentials.CredentialManagerCallback;
 import androidx.credentials.CustomCredential;
 import androidx.credentials.GetCredentialRequest;
 import androidx.credentials.GetCredentialResponse;
-import androidx.credentials.exceptions.ClearCredentialException;
 import androidx.credentials.exceptions.GetCredentialCancellationException;
 import androidx.credentials.exceptions.GetCredentialException;
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
@@ -45,12 +46,15 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import com.google.android.gms.tasks.Task;
 import com.google.firebase.FirebaseNetworkException;
 import com.google.firebase.FirebaseTooManyRequestsException;
+import com.google.firebase.auth.AuthCredential;
+import com.google.firebase.auth.EmailAuthProvider;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthException;
 import com.google.firebase.auth.FirebaseAuthInvalidUserException;
+import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.auth.GoogleAuthProvider;
-import java.util.Objects;
+import com.google.firebase.auth.UserInfo;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 
@@ -59,13 +63,15 @@ public final class AreteAccountActivity extends Activity {
     private static final String EXTRA_ONBOARDING="org.arete.discipline.extra.ONBOARDING";
     private static final long VERIFY_EMAIL_INTERVAL_MS=60_000;
     private static final String RESET_STATUS="If an account uses this email, you’ll receive a reset link.";
+    private static final String DELETION_URL="https://modernseneca.github.io/ARETE/delete-account/";
+    private static final String CLEAR_DEVICE_DATA="To erase device data, open Android Settings → Apps → Areté → Storage → Clear data.";
     private final Executor main=command->new Handler(Looper.getMainLooper()).post(command);
     private final FirebaseAuth.AuthStateListener authChanged=unused->renderIfSessionChanged();
     private FirebaseAuth auth;
     private CancellationSignal googleRequest;
     private LinearLayout page;
     private EditText email,password;
-    private TextView notice,signIn,signUp,reset,checkEmail,resend,signOut,loginTab,createTab,continueButton;
+    private TextView notice,signIn,signUp,reset,checkEmail,resend,signOut,deleteAccount,loginTab,createTab,continueButton;
     private View google;
     private String emailDraft="",status="",renderedSession="";
     private boolean busy,creating,dark,onboarding;
@@ -94,6 +100,8 @@ public final class AreteAccountActivity extends Activity {
         auth=AreteAccounts.auth(this);
         if(auth!=null)auth.useAppLanguage();
         render(onboarding&&saved==null);
+        Task<Boolean> deletion=AreteAccounts.pendingDeletion();
+        if(deletion!=null)observeDeletion(deletion,user(),true);
     }
 
     @Override protected void onStart() {
@@ -188,7 +196,7 @@ public final class AreteAccountActivity extends Activity {
         scroll.addView(center);
 
         email=password=null;
-        signIn=signUp=reset=checkEmail=resend=signOut=loginTab=createTab=continueButton=null;
+        signIn=signUp=reset=checkEmail=resend=signOut=deleteAccount=loginTab=createTab=continueButton=null;
         google=null;
         if(onboarding)add(actionLink("Back to name",this::finish,Gravity.START),0);
         else add(button("Back to ARETĒ",false,this::finish),0);
@@ -212,6 +220,7 @@ public final class AreteAccountActivity extends Activity {
             continueButton=actionLink("Continue on this device",this::completeOnboarding,Gravity.CENTER);
             add(continueButton,10);
         }
+        if(!onboarding)add(actionLink("Account deletion help",this::openDeletionHelp,Gravity.CENTER),8);
         if(onboarding) {
             FrameLayout surface=new FrameLayout(this);
             setFullScreenLayer(surface,new WelcomeArt(this,true));
@@ -367,6 +376,136 @@ public final class AreteAccountActivity extends Activity {
         }
         signOut=button("Sign out",false,this::signOut);
         add(signOut,16);
+        if(!onboarding) {
+            deleteAccount=button("Delete account",false,()->confirmDeletion(user));
+            deleteAccount.setTextColor(dark?0xffffafb6:0xff9d2938);
+            add(deleteAccount,10);
+        }
+    }
+
+    private void openDeletionHelp() {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(DELETION_URL)));
+        } catch(ActivityNotFoundException unavailable) {
+            showStatus("Open "+DELETION_URL+" in a web browser for account deletion help.");
+        }
+    }
+
+    private void confirmDeletion(FirebaseUser expected) {
+        if(!sameUser(expected)) {deletionAccountChanged();return;}
+        String email=expected.getEmail();
+        String identity=email==null||email.isEmpty()?"your signed-in account":email;
+        accountDialog("Delete your ARETĒ account?")
+            .setMessage("This permanently deletes the ARETĒ account for "+identity+" and removes its profile photo from this device. "
+                +"Your device-only planner, calendar links, journals, and settings stay on this phone.\n\n"+CLEAR_DEVICE_DATA)
+            .setNegativeButton("Cancel",null)
+            .setPositiveButton("Delete account",(dialog,which)->beginDeletion(expected,true))
+            .show();
+    }
+
+    private AlertDialog.Builder accountDialog(String title) {
+        int theme=dark?android.R.style.Theme_Material_Dialog_Alert:android.R.style.Theme_Material_Light_Dialog_Alert;
+        return new AlertDialog.Builder(this,theme).setTitle(title);
+    }
+
+    private void beginDeletion(FirebaseUser expected,boolean allowReauthentication) {
+        if(!sameUser(expected)) {deletionAccountChanged();return;}
+        observeDeletion(AreteAccounts.delete(this,expected),expected,allowReauthentication);
+    }
+
+    private void observeDeletion(Task<Boolean> deletion,FirebaseUser expected,boolean allowReauthentication) {
+        setBusy(true,"Deleting your ARETĒ account…");
+        deletion.addOnCompleteListener(main,result->{
+            if(!active())return;
+            if(result.isSuccessful()) {
+                emailDraft="";
+                creating=false;
+                lastVerificationSent=0;
+                setBusy(false,Boolean.TRUE.equals(result.getResult())?"Your ARETĒ account was deleted.":
+                    "Your account was deleted. To remove the photo from this device, clear ARETĒ’s app data in Android Settings.");
+                render(true);
+                return;
+            }
+            Exception error=result.getException();
+            if(error instanceof FirebaseAuthRecentLoginRequiredException&&sameUser(expected)) {
+                setBusy(false,"");
+                if(allowReauthentication)confirmDeletionSignIn(expected);
+                else showStatus("Sign out and sign in to this account again before deleting it.");
+                return;
+            }
+            setBusy(false,message(error,"Couldn’t delete your ARETĒ account. Open the intended account and try again."));
+            renderIfSessionChanged();
+        });
+    }
+
+    private void confirmDeletionSignIn(FirebaseUser expected) {
+        boolean withPassword=expected.getEmail()!=null&&hasProvider(expected,EmailAuthProvider.PROVIDER_ID);
+        boolean withGoogle=!AreteAccounts.googleClient(this).isEmpty()&&hasProvider(expected,GoogleAuthProvider.PROVIDER_ID);
+        if(withPassword&&withGoogle) {
+            accountDialog("Confirm the account to delete")
+                .setItems(new String[]{"Verify with password","Verify with Google"},(dialog,choice)->{
+                    if(choice==0)passwordForDeletion(expected);
+                    else googleForDeletion(expected);
+                }).setNegativeButton("Cancel",null).show();
+        } else if(withPassword) {
+            passwordForDeletion(expected);
+        } else if(withGoogle) {
+            accountDialog("Confirm with Google")
+                .setMessage("Choose the same Google account you used to sign in to ARETĒ.")
+                .setNegativeButton("Cancel",null)
+                .setPositiveButton("Continue",(dialog,which)->googleForDeletion(expected)).show();
+        } else {
+            showStatus("Sign out and sign in to this account again before deleting it.");
+        }
+    }
+
+    private boolean hasProvider(FirebaseUser user,String providerId) {
+        for(UserInfo provider:user.getProviderData())if(providerId.equals(provider.getProviderId()))return true;
+        return false;
+    }
+
+    private void passwordForDeletion(FirebaseUser expected) {
+        if(!sameUser(expected)) {deletionAccountChanged();return;}
+        EditText entered=new EditText(this);
+        entered.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        entered.setSingleLine(true);
+        entered.setHint("Password");
+        entered.setSaveEnabled(false);
+        LinearLayout body=new LinearLayout(this);
+        body.setPadding(dp(24),0,dp(24),0);
+        body.addView(entered,new LinearLayout.LayoutParams(-1,-2));
+        AlertDialog dialog=accountDialog("Confirm your password")
+            .setMessage("Enter the ARETĒ password for "+expected.getEmail()+" to continue deleting this account.")
+            .setView(body).setNegativeButton("Cancel",null).setPositiveButton("Verify and delete",null).create();
+        dialog.setOnDismissListener(unused->entered.getText().clear());
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view->{
+            if(entered.length()==0) {entered.setError("Enter your password");return;}
+            AuthCredential credential=EmailAuthProvider.getCredential(expected.getEmail(),entered.getText().toString());
+            dialog.dismiss();
+            reauthenticateForDeletion(expected,credential);
+        });
+    }
+
+    private void googleForDeletion(FirebaseUser expected) {
+        if(!sameUser(expected)) {deletionAccountChanged();return;}
+        requestGoogleCredential(credential->reauthenticateForDeletion(expected,credential));
+    }
+
+    private void reauthenticateForDeletion(FirebaseUser expected,AuthCredential credential) {
+        if(!sameUser(expected)) {deletionAccountChanged();return;}
+        setBusy(true,"Verifying your sign-in…");
+        expected.reauthenticate(credential).addOnCompleteListener(main,result->{
+            if(!active())return;
+            if(!sameUser(expected)) {deletionAccountChanged();return;}
+            if(result.isSuccessful())beginDeletion(expected,false);
+            else setBusy(false,message(result.getException(),"Couldn’t verify this account. Check your credentials and try again."));
+        });
+    }
+
+    private void deletionAccountChanged() {
+        setBusy(false,"The signed-in account changed. Open the account you want to delete and try again.");
+        renderIfSessionChanged();
     }
 
     private void completeOnboarding() {
@@ -481,11 +620,14 @@ public final class AreteAccountActivity extends Activity {
     }
 
     private boolean sameUser(FirebaseUser expected) {
-        FirebaseUser current=user();
-        return current!=null&&Objects.equals(expected.getUid(),current.getUid());
+        return AreteAccounts.isCurrent(auth,expected);
     }
 
     private void googleSignIn() {
+        requestGoogleCredential(this::signInWithGoogle);
+    }
+
+    private void requestGoogleCredential(Consumer<AuthCredential> completed) {
         String client=AreteAccounts.googleClient(this);
         if(client.isEmpty())return;
         hideKeyboard();
@@ -498,7 +640,7 @@ public final class AreteAccountActivity extends Activity {
             new CredentialManagerCallback<GetCredentialResponse,GetCredentialException>() {
                 @Override public void onResult(GetCredentialResponse response) {
                     googleRequest=null;
-                    if(active())completeGoogle(response.getCredential());
+                    if(active())completeGoogle(response.getCredential(),completed);
                 }
 
                 @Override public void onError(GetCredentialException error) {
@@ -510,7 +652,7 @@ public final class AreteAccountActivity extends Activity {
             });
     }
 
-    private void completeGoogle(Credential credential) {
+    private void completeGoogle(Credential credential,Consumer<AuthCredential> completed) {
         if(!(credential instanceof CustomCredential custom)||
             !GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(custom.getType())) {
             setBusy(false,"Google didn’t return an account credential.");
@@ -523,8 +665,12 @@ public final class AreteAccountActivity extends Activity {
             setBusy(false,"Google returned an unreadable credential. Try again.");
             return;
         }
+        completed.accept(GoogleAuthProvider.getCredential(token,null));
+    }
+
+    private void signInWithGoogle(AuthCredential credential) {
         showStatus("Signing in with Google…");
-        auth.signInWithCredential(GoogleAuthProvider.getCredential(token,null)).addOnCompleteListener(main,result->{
+        auth.signInWithCredential(credential).addOnCompleteListener(main,result->{
             if(!active())return;
             if(!result.isSuccessful()) {
                 setBusy(false,message(result.getException(),"Couldn’t complete Google sign-in. Try again."));
@@ -544,14 +690,8 @@ public final class AreteAccountActivity extends Activity {
         lastVerificationSent=0;
         status="Signed out.";
         render(true);
-        CredentialManager.create(getApplicationContext()).clearCredentialStateAsync(
-            new ClearCredentialStateRequest(),null,main,new CredentialManagerCallback<Void,ClearCredentialException>() {
-                @Override public void onResult(Void unused) {enableAfterSignOut();}
-                @Override public void onError(ClearCredentialException error) {enableAfterSignOut();}
-            });
+        AreteAccounts.clearCredentialState(this,()->{if(active())setBusy(false,"Signed out.");});
     }
-
-    private void enableAfterSignOut() {if(active())setBusy(false,"Signed out.");}
 
     private String message(Exception error,String fallback) {
         if(error instanceof FirebaseNetworkException)return "Check your internet connection and try again.";
@@ -561,6 +701,7 @@ public final class AreteAccountActivity extends Activity {
                 case "ERROR_OPERATION_NOT_ALLOWED" -> "This sign-in method is currently unavailable.";
                 case "ERROR_WEAK_PASSWORD" -> "Choose a stronger password and try again.";
                 case "ERROR_ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL" -> "Use the sign-in method you originally chose.";
+                case "ERROR_USER_MISMATCH" -> "Choose the same account to verify this request.";
                 default -> fallback;
             };
         }
@@ -574,7 +715,7 @@ public final class AreteAccountActivity extends Activity {
     }
 
     private void setControlsEnabled(boolean enabled) {
-        for(View control:new View[]{email,password,signIn,signUp,reset,google,checkEmail,resend,signOut,loginTab,createTab,continueButton}) {
+        for(View control:new View[]{email,password,signIn,signUp,reset,google,checkEmail,resend,signOut,deleteAccount,loginTab,createTab,continueButton}) {
             if(control!=null)control.setEnabled(enabled);
         }
     }

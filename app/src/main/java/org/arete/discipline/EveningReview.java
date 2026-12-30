@@ -53,8 +53,12 @@ final class EveningReview {
     private boolean ready, closed, cloud;
     private ReviewVoice.Option narrator = ReviewVoice.Option.PHONE;
     private int request, engineGeneration;
-    private String script, utterance, cachedRequest;
+    private String phoneScript, utterance, cachedRequest;
     private byte[] cachedAudio;
+    private record Bookmark(String text, ReviewVoice.Option voice, boolean hosted, int position) {}
+    private Bookmark bookmark;
+    private boolean briefing;
+    private int phonePosition, mediaPosition, sentenceStart;
 
     EveningReview(Context context, Listener listener) {
         this.context = context.getApplicationContext();
@@ -67,18 +71,35 @@ final class EveningReview {
     boolean active() { return state.active(); }
     boolean usingHostedVoice() { return cloud; }
 
-    void listen(DailyReviewData day, ReviewVoice.Option choice, boolean allowHosted) {
+    void listen(DailyReviewData day, ReviewVoice.Option choice, boolean allowHosted, String localScript, boolean resume) {
         if (closed || active()) return;
         narrator = choice;
         cloud = allowHosted && choice.isCloud();
-        script = day.summary();
+        briefing = true;
+        phoneScript = localScript;
+        // Continue only when the narrator and the current briefing still match.
+        if (resume && bookmark != null && bookmark.voice() == choice && bookmark.hosted() == cloud
+                && bookmark.text().equals(localScript)) {
+            if (cloud) mediaPosition = bookmark.position();
+            else phonePosition = bookmark.position();
+        }
+        bookmark = null;
         int ticket = ++request;
         update(Playback.PREPARING, cloud ? "Preparing " + choice.label + " online…" : "Preparing " + phoneLabel() + "…");
-        if (cloud) {
-            JSONObject payload = day.voicePayload();
-            Store.put(payload, "voice", choice.id);
-            prepareCloud(ticket, payload, choice);
-        } else preparePhone(ticket);
+        if (cloud) prepareCloud(ticket, day.hostedVoicePayload(choice), choice);
+        else preparePhone(ticket);
+    }
+
+    /** Names and free-form replies are always spoken locally. */
+    void reply(String text, ReviewVoice.Option choice) {
+        if (closed || active()) return;
+        briefing = false;
+        narrator = choice;
+        cloud = false;
+        phoneScript = text;
+        int ticket = ++request;
+        update(Playback.PREPARING, "Preparing reply…");
+        preparePhone(ticket);
     }
 
     private String phoneLabel() {
@@ -93,7 +114,11 @@ final class EveningReview {
         arm(() -> voiceUnavailable("Install an English voice in your phone settings to listen."), VOICE_WAIT_MS);
         if (voice == null) {
             int generation = ++engineGeneration;
-            voice = new TextToSpeech(context, result -> main.post(() -> onVoiceReady(generation, result)));
+            try {
+                voice = new TextToSpeech(context, result -> main.post(() -> onVoiceReady(generation, result)));
+            } catch (RuntimeException unavailable) {
+                voiceUnavailable("English speech is unavailable on this device.");
+            }
         }
     }
 
@@ -133,6 +158,7 @@ final class EveningReview {
             media.setOnPreparedListener(prepared -> {
                 if (!current(ticket) || player != prepared) return;
                 try {
+                    if (mediaPosition > 0) prepared.seekTo(mediaPosition);
                     prepared.start();
                     cancelTimeout();
                     update(Playback.SPEAKING, narrator.label + " is speaking · Online voice");
@@ -171,6 +197,15 @@ final class EveningReview {
                 });
             }
             @Override public void onDone(String id) { main.post(() -> finishSpeech(id, true)); }
+            @Override public void onRangeStart(String id, int start, int end, int frame) {
+                main.post(() -> {
+                    if (!id.equals(utterance) || !briefing || start < 0) return;
+                    int cursor = Math.min(phoneScript.length() - 1, phonePosition + start);
+                    int offset = Math.max(phoneScript.lastIndexOf(". ", cursor),
+                        Math.max(phoneScript.lastIndexOf("! ", cursor), phoneScript.lastIndexOf("? ", cursor)));
+                    sentenceStart = offset < 0 ? 0 : offset + 2;
+                });
+            }
             @Override public void onError(String id) { main.post(() -> finishSpeech(id, false)); }
         });
         if (active() && !cloud) speak(request);
@@ -208,7 +243,8 @@ final class EveningReview {
         if (!focus(ticket)) return;
         String id = "arete-review-" + ticket;
         utterance = id;
-        if (voice.speak(script, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) {
+        sentenceStart = phonePosition;
+        if (voice.speak(phoneScript.substring(phonePosition), TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) {
             finishSpeech(id, false);
             return;
         }
@@ -249,9 +285,9 @@ final class EveningReview {
     private void cloudFailed() {
         cachedRequest = null;
         cachedAudio = null;
-        String summary = script;
+        String summary = phoneScript;
         resetPlayback();
-        script = summary;
+        phoneScript = summary;
         cloud = false;
         update(Playback.PREPARING, narrator.label + " is unavailable online. Using its phone style…");
         preparePhone(request);
@@ -287,9 +323,22 @@ final class EveningReview {
         if (player != null) player.release();
         player = null;
         utterance = null;
-        script = null;
+        phoneScript = null;
+        phonePosition = mediaPosition = sentenceStart = 0;
         if (audioFocus != null) audio.abandonAudioFocusRequest(audioFocus);
         audioFocus = null;
+    }
+
+    boolean canResume() { return bookmark != null; }
+
+    void pauseBriefing() {
+        if (!briefing || state != Playback.SPEAKING) return;
+        int position = sentenceStart;
+        if (cloud && player != null) {
+            try { position = Math.max(0, player.getCurrentPosition() - 350); }
+            catch (IllegalStateException unavailable) { position = 0; }
+        }
+        bookmark = new Bookmark(phoneScript, narrator, cloud, position);
     }
 
     void stop() {
@@ -314,5 +363,6 @@ final class EveningReview {
         if (network != null) network.shutdownNow();
         cachedRequest = null;
         cachedAudio = null;
+        bookmark = null;
     }
 }

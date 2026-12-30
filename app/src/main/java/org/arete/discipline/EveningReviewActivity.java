@@ -54,6 +54,8 @@ public final class EveningReviewActivity extends Activity {
     private CalendarStore store;
     private DailyReviewData day;
     private EveningReview review;
+    private AuraCall call;
+    private boolean calling;
     private LifeConnections connections;
     private SharedPreferences settings;
     private ReviewPalette palette;
@@ -86,6 +88,7 @@ public final class EveningReviewActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        calling=getIntent().getBooleanExtra("arete.call",false);
         store=new CalendarStore(this);
         connections=new LifeConnections(this,this::startWhenReady);
         settings=getSharedPreferences("arete_review_voice",MODE_PRIVATE);
@@ -123,7 +126,7 @@ public final class EveningReviewActivity extends Activity {
         });
 
         layout.addView(header(),new LinearLayout.LayoutParams(MATCH,WRAP));
-        layout.addView(player(),new LinearLayout.LayoutParams(MATCH,0,1));
+        layout.addView(player(),new LinearLayout.LayoutParams(MATCH,WRAP,1));
 
         carry=action("Carry forward",true,this::showCarry);
         carry.setContentDescription("Carry forward");
@@ -155,6 +158,7 @@ public final class EveningReviewActivity extends Activity {
         close.setBackground(pill(palette.glass,palette.edge));
         for(Button button:new Button[]{voiceOptions,read,install})styleAction(button,false);
         styleAction(carry,true);
+        if(call!=null)call.apply(palette);
         if(voices!=null)voices.setPalette(palette);
         if(styleCarry!=null)styleCarry.run();
         if(styleOverlay!=null)styleOverlay.run();
@@ -176,8 +180,24 @@ public final class EveningReviewActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         updateAppearance(ZonedDateTime.now());
+        if(call!=null)call.foreground();
         if(openedAutomatically)return;
         openedAutomatically=true;
+        if(call==null||call.start())prepareReview();
+    }
+
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results) {
+        super.onRequestPermissionsResult(request,permissions,results);
+        if(call!=null&&request==AuraCall.PERMISSION)call.permissionResult();
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if(focused&&call!=null)call.windowReady();
+    }
+
+    void prepareReview() {
+        if(isFinishing()||isDestroyed())return;
         pendingStart=true;
         updatePlayback(EveningReview.Playback.PREPARING,"Getting your review ready…");
         orb.postDelayed(startPlayback,DATA_WAIT_MS);
@@ -201,11 +221,16 @@ public final class EveningReviewActivity extends Activity {
         if(orb!=null)orb.removeCallbacks(startPlayback);
     }
 
-    private void stopPlayback() {
+    void stopPlayback() {
         if(pendingStart) {
             cancelStartup();
             updatePlayback(EveningReview.Playback.IDLE,"Audio stopped.");
         } else review.stop();
+    }
+
+    @Override protected void onPause() {
+        if(call!=null)call.background();
+        super.onPause();
     }
 
     @Override protected void onStop() {
@@ -217,6 +242,7 @@ public final class EveningReviewActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if(call!=null)call.close();
         if(voices!=null)voices.close();
         if(overlay!=null)overlay.dismiss();
         if(carrySheet!=null)carrySheet.dismiss();
@@ -249,8 +275,10 @@ public final class EveningReviewActivity extends Activity {
         panel.setPadding(0,dp(12),0,dp(20));
         panel.setClipChildren(false);
         orb=new EveningOrbView(this,motion);
+        orb.setCallMode(calling);
         int size=Math.min(340,Math.max(158,getResources().getConfiguration().screenWidthDp-44));
         if(getResources().getConfiguration().screenHeightDp<550)size=Math.min(size,230);
+        if(calling)size=Math.min(size,getResources().getConfiguration().screenHeightDp<700?178:236);
         LinearLayout.LayoutParams sphereBounds=new LinearLayout.LayoutParams(dp(size),dp(size));
         sphereBounds.gravity=Gravity.CENTER_HORIZONTAL;
         panel.addView(orb,sphereBounds);
@@ -263,10 +291,20 @@ public final class EveningReviewActivity extends Activity {
         playbackStatus=label("",16,palette.muted,false);
         playbackStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         add(panel,playbackStatus,0);
+        if(calling)call=new AuraCall(this,store,connections,review,orb,playbackStatus,panel);
         voiceOptions=action("Voice options",false,this::chooseVoice);
         read=action("Read review",false,this::showTranscript);
         install=action("Install voice data",false,this::installVoice);
-        for(Button button:new Button[]{voiceOptions,read,install}) {
+        if(calling) {
+            LinearLayout options=new LinearLayout(this);
+            options.setGravity(Gravity.CENTER);
+            for(Button button:new Button[]{voiceOptions,read}) {
+                button.setPadding(dp(8),dp(5),dp(8),dp(5));
+                options.addView(button,new LinearLayout.LayoutParams(0,WRAP,1f));
+            }
+            add(panel,options,4);
+            add(panel,install,4);
+        } else for(Button button:new Button[]{voiceOptions,read,install}) {
             LinearLayout.LayoutParams sizeOfButton=new LinearLayout.LayoutParams(WRAP,WRAP);
             sizeOfButton.gravity=Gravity.CENTER_HORIZONTAL;
             sizeOfButton.topMargin=dp(7);
@@ -284,17 +322,36 @@ public final class EveningReviewActivity extends Activity {
         ZonedDateTime now=ZonedDateTime.now();
         day=new DailyReviewData(this,store,now,connections.availabilityReady(now.toLocalDate())
             ?connections.events():Collections.emptyList(),connections.health());
-        title.setText(day.period.title);
-        close.setContentDescription("Close "+day.period.title.toLowerCase(java.util.Locale.ROOT));
-        dateLabel.setText(DISPLAY_DATE.format(day.date));
+        title.setText(calling?"Aura":day.period.title);
+        close.setContentDescription(calling?"End call":"Close "+day.period.title.toLowerCase(java.util.Locale.ROOT));
+        dateLabel.setText(calling?switch(day.period) {
+            case MORNING -> "Morning clarity";
+            case AFTERNOON -> "Afternoon momentum";
+            case EVENING -> "Evening closure";
+        }:DISPLAY_DATE.format(day.date));
         carry.setText("Carry forward · "+day.unfinished.size());
-        carry.setVisibility(day.period==DailyReviewData.Period.EVENING&&!day.unfinished.isEmpty()?View.VISIBLE:View.INVISIBLE);
+        carry.setVisibility(day.period==DailyReviewData.Period.EVENING&&!day.unfinished.isEmpty()
+            ?View.VISIBLE:calling?View.GONE:View.INVISIBLE);
+    }
+
+    void replay() { listen(defaultVoice()); }
+    void resumeBriefing() { listen(defaultVoice(),true); }
+
+    void reply(String text) {
+        playingVoice=defaultVoice();
+        review.reply(text,playingVoice);
     }
 
     private void listen(ReviewVoice.Option voice) {
+        listen(voice,false);
+    }
+
+    private void listen(ReviewVoice.Option voice,boolean resume) {
         playingVoice=voice;
         refreshSnapshot();
-        review.listen(day,voice,hostedVoiceAllowed(voice));
+        boolean hosted=hostedVoiceAllowed(voice);
+        String script=call==null?day.summary():call.briefing(day);
+        review.listen(day,voice,hosted,script,resume);
     }
 
     private ReviewVoice.Option defaultVoice() {
@@ -310,6 +367,7 @@ public final class EveningReviewActivity extends Activity {
 
     private void chooseVoice() {
         if(voices!=null)return;
+        if(call!=null)call.interrupt();
         boolean connected=ReviewVoice.available(this);
         voices=new ReviewVoiceSheet(this,palette,defaultVoice(),connected,voice->saveVoice(voice,connected),()->voices=null);
         voices.show();
@@ -330,11 +388,13 @@ public final class EveningReviewActivity extends Activity {
             ?"Replay review":"Listen to review");
         playbackStatus.setText(message);
         boolean issue=state==EveningReview.Playback.ERROR||state==EveningReview.Playback.UNAVAILABLE;
-        read.setVisibility(issue?View.VISIBLE:View.GONE);
+        read.setVisibility(calling||issue?View.VISIBLE:View.GONE);
         install.setVisibility(state==EveningReview.Playback.UNAVAILABLE?View.VISIBLE:View.GONE);
+        if(call!=null)call.playback(state);
     }
 
     private void showTranscript() {
+        if(call!=null)call.interrupt();
         refreshSnapshot();
         showOverlay(day.period.title,day.summary(),"Close",null);
     }
@@ -347,6 +407,7 @@ public final class EveningReviewActivity extends Activity {
     }
 
     private void showCarry() {
+        if(call!=null)call.interrupt();
         stopPlayback();
         if(carrySheet!=null)return;
         refreshSnapshot();
@@ -425,7 +486,7 @@ public final class EveningReviewActivity extends Activity {
             });
     }
 
-    private void showOverlay(String heading,String message,String positive,Runnable confirm) {
+    void showOverlay(String heading,String message,String positive,Runnable confirm) {
         if(overlay!=null)return;
         Dialog dialog=new Dialog(this);
         overlay=dialog;
@@ -463,7 +524,7 @@ public final class EveningReviewActivity extends Activity {
         showDialog(dialog,Gravity.CENTER,420);
     }
 
-    private void showDialog(Dialog dialog,int gravity,int maxWidth) {
+    void showDialog(Dialog dialog,int gravity,int maxWidth) {
         dialog.show();
         Window window=dialog.getWindow();
         if(window!=null) {
@@ -473,7 +534,7 @@ public final class EveningReviewActivity extends Activity {
         }
     }
 
-    private Button action(String title,boolean filled,Runnable run) {
+    Button action(String title,boolean filled,Runnable run) {
         Button button=new Button(this);
         button.setAllCaps(false);
         button.setText(title);
@@ -487,7 +548,7 @@ public final class EveningReviewActivity extends Activity {
         return button;
     }
 
-    private void styleAction(Button button,boolean filled) {
+    void styleAction(Button button,boolean filled) {
         int[] disabled={-android.R.attr.state_enabled};
         button.setTextColor(new ColorStateList(new int[][]{disabled,{}},
             new int[]{palette.muted,filled?palette.onPrimary:palette.ink}));
@@ -513,18 +574,18 @@ public final class EveningReviewActivity extends Activity {
         return layout;
     }
 
-    private void add(LinearLayout layout,View child,int margin) {
+    void add(LinearLayout layout,View child,int margin) {
         LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(MATCH,WRAP);
         size.topMargin=dp(margin);
         layout.addView(child,size);
     }
 
-    private RippleDrawable pill(int color,int stroke) {
+    RippleDrawable pill(int color,int stroke) {
         return new RippleDrawable(ColorStateList.valueOf(palette.ripple),rounded(color,stroke,27),
             rounded(Color.WHITE,Color.TRANSPARENT,27));
     }
 
-    private GradientDrawable rounded(int color,int stroke,int radius) {
+    GradientDrawable rounded(int color,int stroke,int radius) {
         GradientDrawable backdrop=new GradientDrawable();
         backdrop.setColor(color);
         backdrop.setCornerRadius(dp(radius));

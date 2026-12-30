@@ -309,6 +309,7 @@ final class ReminderScheduler {
                     c.getSystemService(NotificationManager.class).cancel(key,1);
                 }
             }
+            DailyPlanningReminder.refresh(c);
         }
         catch(JSONException ignored) {
         }
@@ -484,16 +485,19 @@ final class ReminderScheduler {
 
     private static PendingIntent open(Context c,JSONObject item) {
         String key=item.optString("id");
-        Class<?> destination=key.startsWith("h-")||key.equals("focus")||key.equals("review")
-            ?MainActivity.class:CalendarActivity.class;
+        Class<?> destination=key.equals("focus")?MainActivity.class:
+            key.equals("review")?EveningReviewActivity.class:CalendarActivity.class;
         Intent intent=new Intent(c,destination).setData(Uri.parse("arete://reminder/open/"+key))
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        if(key.startsWith("h-"))intent.putExtra(LauncherWidgets.EXTRA_DESTINATION,"habits")
+            .putExtra(LauncherWidgets.EXTRA_EVENT_ID,key.substring(2));
         return PendingIntent.getActivity(c,0,intent,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
     private static boolean post(Context c,NotificationManager manager,JSONObject item,String channel,
                                 boolean snoozed,boolean late) {
         String key=item.optString("id"),title=item.optString("title");
+        if(key.equals("review"))title=DailyReviewData.Period.at(ZonedDateTime.now()).title;
         boolean timed=isAlarm(item),showTitle=AlarmOptions.enabled(c,AlarmOptions.TITLES);
         String kind=item.optString("kind");
         if(kind.isEmpty())kind=item.optBoolean("linked")?"Event starts now":"Scheduled reminder";

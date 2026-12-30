@@ -515,6 +515,10 @@ final class Visuals {
                 case "back":line(c,20,12,4,12,10,6);
                 line(c,4,12,10,18);
                 break;
+                case "person":
+                circ(c,12,7.5f,4);
+                line(c,4,21,4.5f,18,6,16,9,14.5f,15,14.5f,18,16,19.5f,18,20,21);
+                break;
                 case "mic":
                 rect(c,9,3,15,14,3);
                 line(c,5,11,5,14,8,17,12,18,16,17,19,14,19,11);

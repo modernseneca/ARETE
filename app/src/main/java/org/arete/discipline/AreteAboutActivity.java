@@ -45,6 +45,8 @@ import java.security.NoSuchAlgorithmException;
 public final class AreteAboutActivity extends Activity {
     private static final String REPOSITORY = "https://github.com/modernseneca/ARETE";
     private static final String MAIN_FILES = REPOSITORY + "/blob/main/";
+    private static final String PRIVACY_POLICY = "https://modernseneca.github.io/ARETE/privacy/";
+    private static final String DELETE_ACCOUNT = "https://modernseneca.github.io/ARETE/delete-account/";
     private static final String DOCUMENT = "document";
     private static final int MATCH = -1;
     private static final int WRAP = -2;
@@ -56,7 +58,8 @@ public final class AreteAboutActivity extends Activity {
 
     private enum Document {
         LICENSE("License", "arete-mit.txt", "LICENSE"),
-        TERMS("Terms of use", "arete-terms.txt", "TERMS.md");
+        TERMS("Terms of use", "arete-terms.txt", "TERMS.md"),
+        PRIVACY("Privacy Policy", "arete-privacy.txt", "PRIVACY.md");
 
         final String title, asset, repositoryFile;
 
@@ -69,6 +72,10 @@ public final class AreteAboutActivity extends Activity {
 
     static void open(Context context) {
         context.startActivity(new Intent(context, AreteAboutActivity.class));
+    }
+
+    static void openPrivacyPolicy(Context context) {
+        context.startActivity(new Intent(context, AreteAboutActivity.class).putExtra(DOCUMENT, Document.PRIVACY.ordinal()));
     }
 
     @Override protected void onCreate(Bundle saved) {
@@ -192,6 +199,10 @@ public final class AreteAboutActivity extends Activity {
         notices.addView(link("License", "MIT License", "book", () -> showDocument(Document.LICENSE)));
         divider(notices);
         notices.addView(link("Terms of use", "Using ARETĒ and its connected services", "practice", () -> showDocument(Document.TERMS)));
+        divider(notices);
+        notices.addView(link("Privacy Policy", "What the app uses and sends", "journal", () -> showDocument(Document.PRIVACY)));
+        divider(notices);
+        notices.addView(link("Account deletion help", "How to delete your ARETĒ account", "arrow", () -> openUrl(DELETE_ACCOUNT)));
         add(body, notices, 9);
 
         String certificate = fingerprints();
@@ -217,15 +228,19 @@ public final class AreteAboutActivity extends Activity {
     private void legal(LinearLayout body, Document document) {
         LinearLayout content = card();
         String value = readNotice(document);
-        CharSequence legalText = value == null ? "Read the current text on GitHub."
-            : document == Document.TERMS ? markHeadings(value) : value;
+        CharSequence legalText = value == null ? "Read the current text online."
+            : document == Document.LICENSE ? value : markHeadings(value);
         TextView fullText = text(legalText, 16, ink, Typeface.DEFAULT);
         fullText.setPadding(dp(17), dp(16), dp(17), dp(16));
         fullText.setLineSpacing(dp(4), 1f);
         fullText.setTextIsSelectable(true);
         add(content, fullText, 0);
         add(body, content, 16);
-        add(body, link("View on GitHub", document.repositoryFile, "arrow", () -> openUrl(MAIN_FILES + document.repositoryFile)), 14);
+        if (document == Document.PRIVACY) {
+            add(body, link("View privacy policy online", "Public copy", "arrow", () -> openUrl(PRIVACY_POLICY)), 14);
+        } else {
+            add(body, link("View on GitHub", document.repositoryFile, "arrow", () -> openUrl(MAIN_FILES + document.repositoryFile)), 14);
+        }
     }
 
     private CharSequence markHeadings(String legalText) {
@@ -256,7 +271,7 @@ public final class AreteAboutActivity extends Activity {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(destination)).addCategory(Intent.CATEGORY_BROWSABLE));
         } catch (ActivityNotFoundException | SecurityException unavailable) {
-            Toast.makeText(this, "Open GitHub in a web browser to continue.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Open the link in a web browser to continue.", Toast.LENGTH_LONG).show();
         }
     }
 

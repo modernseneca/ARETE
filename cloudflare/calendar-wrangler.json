@@ -17,6 +17,14 @@
             }
         }
     ],
+    "d1_databases": [
+        {
+            "binding": "ARETE_AI_REPORTS",
+            "database_name": "arete-ai-output-reports",
+            "database_id": "1142e9e1-380c-4d10-b258-c9e940ce51f5"
+        }
+    ],
+    "triggers": { "crons": ["19 3 * * *"] },
     "observability": {
         "enabled": false
     },

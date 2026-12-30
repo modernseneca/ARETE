@@ -1,6 +1,12 @@
 
 # Verification
 
+## ARETĒ 0.12.0
+
+The Android 16 emulator completed the native checks. A disposable Firebase email account verified the cancel and confirm paths for account deletion. Firebase refused sign-in after deletion, the local account avatar and session were removed, and an unrelated local avatar and planner task were preserved. The bundled Privacy Policy opened with network access disabled.
+
+A local payload check verified that Health Connect totals did not change the online request and remained available to Phone voice in each review period. The Worker tests passed, including handling of requests from earlier builds. The public Privacy Policy and account-deletion page were reachable without sign-in. The dedicated Google Play reviewer account successfully signed in using email and password.
+
 ## ARETĒ 0.11.9
 
 Verified both membership pages, the Plus availability message, and Android Back on the Android 15 emulator. The Free and Plus navigation also passed on Android 16. Evening Review matched Day, Night, and Automatic on Android 15, including the themed voice picker. The Android 16 test image showed faint light-mode system navigation buttons in both ARETĒ and Android's own Settings.

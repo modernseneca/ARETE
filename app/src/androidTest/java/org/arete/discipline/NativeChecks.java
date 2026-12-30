@@ -31,6 +31,50 @@ public final class NativeChecks extends Instrumentation {
         z.closeEntry();
     }
 
+    private void checkDailyPlanning() {
+        android.content.Context context=getTargetContext();
+        String channel="arete_daily_planning";
+        android.content.SharedPreferences prefs=context.getSharedPreferences(channel,0);
+        java.time.ZonedDateTime now=java.time.ZonedDateTime.now();
+        int minute=now.getHour()*60+now.getMinute();
+        java.time.ZonedDateTime day=now.truncatedTo(java.time.temporal.ChronoUnit.MINUTES);
+        long due=day.toInstant().toEpochMilli();
+        check(DailyPlanningReminder.next(now,minute,"",due).equals(day),"pending window survives a sync");
+        check(DailyPlanningReminder.next(now,minute,day.toLocalDate().toString(),due).equals(day.plusDays(1)),
+            "daily prompt not repeated after delivery");
+        java.time.ZonedDateTime spring=java.time.ZonedDateTime.parse("2026-03-08T00:00-05:00[America/New_York]");
+        check(DailyPlanningReminder.next(spring,150,"",0).getHour()==3,"nonexistent spring hour adjusted");
+        if(!AlarmOptions.notifications(context)||!prefs.getAll().isEmpty())return;
+        NotificationManager manager=context.getSystemService(NotificationManager.class);
+        try {
+            prefs.edit().putInt("minuteOfDay",minute).remove("lastLocalDay").apply();
+            DailyPlanningReminder.refresh(context);
+            NotificationChannel quiet=manager.getNotificationChannel(channel);
+            check(quiet!=null&&quiet.getImportance()==NotificationManager.IMPORTANCE_LOW&&quiet.getSound()==null,
+                "daily planner has a separate silent channel");
+            DailyPlanningReminder receiver=new DailyPlanningReminder();
+            receiver.onReceive(context,new android.content.Intent().putExtra("plannedAt",due-60000));
+            check(!prefs.contains("lastLocalDay"),"stale alarm ignored");
+            receiver.onReceive(context,new android.content.Intent().putExtra("plannedAt",due));
+            check(prefs.contains("lastLocalDay")&&prefs.getLong("plannedAt",0)>due,"next alert scheduled after delivery");
+            Notification shown=null;
+            for(int pass=0;pass<25&&shown==null;pass++) {
+                for(android.service.notification.StatusBarNotification n:manager.getActiveNotifications())
+                    if(channel.equals(n.getTag()))shown=n.getNotification();
+                if(shown==null)android.os.SystemClock.sleep(60);
+            }
+            check(shown!=null&&shown.contentIntent!=null&&shown.visibility==Notification.VISIBILITY_PRIVATE,
+                "daily notification posted with private visibility and an action");
+        } finally {
+            manager.cancel(channel,1);
+            prefs.edit().clear().apply();
+            android.content.Intent active=new android.content.Intent(context,DailyPlanningReminder.class);
+            PendingIntent token=PendingIntent.getBroadcast(context,0,active,
+                PendingIntent.FLAG_NO_CREATE|PendingIntent.FLAG_IMMUTABLE);
+            if(token!=null)context.getSystemService(AlarmManager.class).cancel(token);
+        }
+    }
+
     private void checkReminderChannels() {
         NotificationManager manager=getTargetContext().getSystemService(NotificationManager.class);
         Uri notificationTone=RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
@@ -155,7 +199,9 @@ public final class NativeChecks extends Instrumentation {
             Store store=new Store(getTargetContext());
             store.data=Store.fresh();
             store.save();
-            check(store.stats(LocalDate.now())[1]==4,"initial habits");
+            check(store.stats(LocalDate.now())[1]==0,"a new user chooses their own habits");
+            store.get("habits").put(Store.obj("id","reading","name","Read philosophy",
+                "target","20 minutes","icon","book","time","","start",Store.today()));
             store.toggle("reading",Store.today());
             Store again=new Store(getTargetContext());
             check(again.done("reading",Store.today()),"persistent habit");
@@ -186,6 +232,8 @@ public final class NativeChecks extends Instrumentation {
             Set<String> guides=new HashSet<>(Arrays.asList("marcus","confucius"));
             again.restore(backup,guides);
             Store restored=new Store(getTargetContext());
+            check(restored.find("habits","reading")!=null&&restored.done("reading",Store.today()),
+                "existing habits and check-ins survive import");
             check("confucius".equals(restored.data.optString("philosopher")),"expanded guide restored");
             check(restored.data.optBoolean("batterySaver"),"battery preference restored");
             TodayBoard layout=new TodayBoard(restored.data);
@@ -202,6 +250,13 @@ public final class NativeChecks extends Instrumentation {
                 java.time.LocalTime.of(11,0),java.time.LocalTime.of(12,0),"fixture notes",true,false));
             CalendarStore.Entry task=calendar.save(new CalendarStore.Entry(null,"Calendar task fixture",LocalDate.now(),
                 java.time.LocalTime.of(13,0),null,"task notes",false,false));
+            CalendarStore.Entry important=calendar.save(new CalendarStore.Entry(null,"Priority fixture",LocalDate.now(),
+                null,null,"",false,false));
+            calendar.setImportant(important.id,true);
+            LivingPlan first=new LivingPlan(calendar.on(LocalDate.now()),java.util.Collections.emptyList(),
+                java.time.ZonedDateTime.now(),"",java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+            check(first.focus!=null&&first.focus.id.equals(important.id),"an important open task leads Today");
+            check(calendar.remove(important.id),"priority fixture removed");
             check(calendar.setDone(task.id,true).done,"calendar task completion persisted");
             Store snapshot=new Store(getTargetContext());
             JSONObject currentBackup=new JSONObject(snapshot.data.toString());
@@ -212,6 +267,7 @@ public final class NativeChecks extends Instrumentation {
             snapshot.restore(currentBackup,guides);
             check(calendar.find(event.id)!=null,"legacy backup preserves new events");
             check(calendar.remove(event.id)&&calendar.find(event.id)==null,"calendar event removed");
+            checkDailyPlanning();
             again.data=Store.fresh();
             again.save();
             results.putString("stream","\nARETE_NATIVE_CHECKS: PASS\n");

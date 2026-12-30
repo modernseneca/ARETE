@@ -67,7 +67,10 @@ final class ProfileUi {
     }
 
     static String identity(Context context) {
-        FirebaseUser user = account(context);
+        return identity(account(context));
+    }
+
+    static String identity(FirebaseUser user) {
         return user == null ? "local" : digest(user.getUid());
     }
 
@@ -101,11 +104,18 @@ final class ProfileUi {
         Context app = context.getApplicationContext();
         WRITES.execute(() -> {
             File target = photoFile(app, owner);
-            new AtomicFile(target).delete();
-            boolean removed = !target.exists();
+            boolean removed;
+            try {
+                new AtomicFile(target).delete();
+                removed = !target.exists() && !new File(target.getPath()+".bak").exists()
+                    && !new File(target.getPath()+".new").exists();
+            } catch (SecurityException inaccessible) {
+                removed = false;
+            }
+            boolean cleared = removed;
             MAIN.post(() -> {
-                if (removed) photoChanged();
-                completed.accept(removed);
+                if (cleared) photoChanged();
+                completed.accept(cleared);
             });
         });
     }
@@ -167,9 +177,10 @@ final class ProfileUi {
             if (bitmap == null && remote != null) bitmap = fetchPhoto(app, remote);
             Bitmap photo = bitmap;
             MAIN.post(() -> {
+                List<WeakReference<Avatar>> views = WAITERS.remove(key);
+                if (!owner.equals(identity(app))) return;
                 long lifetime = photo == null ? FAILED_CACHE_MS : PHOTO_CACHE_MS;
                 PHOTOS.put(key, new CachedPhoto(photo, SystemClock.uptimeMillis() + lifetime));
-                List<WeakReference<Avatar>> views = WAITERS.remove(key);
                 if (views == null) return;
                 for (WeakReference<Avatar> reference : views) {
                     Avatar view = reference.get();

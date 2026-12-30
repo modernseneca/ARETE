@@ -7,8 +7,8 @@ android {
         applicationId 'org.arete.discipline'
         minSdk 26
         targetSdk 36
-        versionCode 28
-        versionName '0.11.9'
+        versionCode 31
+        versionName '0.13.0'
         testInstrumentationRunner 'org.arete.discipline.NativeChecks'
     }
     buildFeatures { buildConfig true }
@@ -27,6 +27,7 @@ def packageLegalAssets = tasks.register('packageLegalAssets', Sync) {
     into legalAssets.map { it.dir('licenses') }
     from(rootProject.file('LICENSE')) { rename { 'arete-mit.txt' } }
     from(rootProject.file('TERMS.md')) { rename { 'arete-terms.txt' } }
+    from(rootProject.file('PRIVACY.md')) { rename { 'arete-privacy.txt' } }
 }
 android.sourceSets.main.assets.srcDir(legalAssets)
 tasks.named('preBuild').configure { dependsOn(packageLegalAssets) }

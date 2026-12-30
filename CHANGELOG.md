@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.13.0 (local preview)
+
+- Added Today, Plan and You, local-time artwork and a Reduce motion switch.
+- Added Call Aura with spoken and typed turns, briefing playback controls, calendar checks and confirmation before moving an item.
+- Added a suggested task, completion undo, missed-task rescheduling and an evening choice for tomorrow.
+- Added a seven-day progress view and a quiet, optional daily planning reminder.
+- Kept existing habits and let new users choose their own. Updated reminder destinations and the time picker.
+
+## 0.12.1
+
+- Explained optional Health Connect access before Android asks for permission.
+- Added in-app reporting for hosted planner answers and AI-polished voice drafts.
+- Limited hosted AI responses to planning and screened planner input and output.
+
+## 0.12.0
+
+- Added an offline Privacy Policy and public account-deletion instructions.
+- Added account deletion with Firebase identity confirmation in Settings → Profile → Manage account.
+- Kept Health Connect totals out of online narration requests. On-device spoken reviews can still use permitted health totals.
+
 ## 0.11.9
 
 - Replaced the membership sheet with full-page Free and ARETĒ+ views. Plus shows planned features and billing availability.

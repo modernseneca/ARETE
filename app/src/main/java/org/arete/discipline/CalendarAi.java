@@ -30,6 +30,7 @@ import javax.net.ssl.HttpsURLConnection;
 final class CalendarAi {
     private static final int MAX_REPLY_BYTES = 24 * 1024;
     private static final int MAX_PROMPT_CHARS = 1600;
+    static final int MAX_REPORT_DETAILS_CHARS = 800;
     private static final String PREFS = "arete_calendar_connection";
 
     static final class Result {
@@ -112,6 +113,40 @@ final class CalendarAi {
         return plan(context,prompt,date,zone,2_500,5_000,3);
     }
 
+    static void report(Context context, String reportId, String reason, String surface, String details) throws IOException {
+        HttpsURLConnection connection = null;
+        try {
+            URI planner = httpsUri(accountEndpoint(context));
+            if (!"/plan".equals(planner.getRawPath())) throw new RequestFailure("AI reporting is unavailable in this build.");
+            JSONObject report = new JSONObject().put("reportId", reportId).put("reason", reason)
+                .put("surface", surface).put("appVersion", BuildConfig.VERSION_NAME);
+            if (!details.isEmpty()) report.put("details", details);
+            String token = accountToken(context);
+            connection = (HttpsURLConnection) planner.resolve("/report/ai").toURL().openConnection();
+            writeJson(connection, token, report.toString().getBytes(StandardCharsets.UTF_8), 8_000, 12_000);
+            int status = connection.getResponseCode();
+            if (status == 401 || status == 403) {
+                throw new RequestFailure("Sign in again to send the report.");
+            }
+            if (status == 429) throw new RequestFailure("Too many reports. Wait a minute and try again.");
+            if (status == 400) throw new RequestFailure("Check your report and try again.");
+            if (status != 200 && status != 201) throw new RequestFailure("Reporting is unavailable right now. Try again later.");
+            try (InputStream input = connection.getInputStream()) {
+                if (!Boolean.TRUE.equals(new JSONObject(read(input)).opt("ok"))) {
+                    throw new RequestFailure("ARETĒ could not confirm delivery. Try again.");
+                }
+            }
+        } catch (RequestFailure error) {
+            throw error;
+        } catch (IllegalArgumentException error) {
+            throw new RequestFailure("AI reporting is unavailable in this build.");
+        } catch (IOException | JSONException error) {
+            throw new RequestFailure("Could not confirm delivery. Check your connection and try again.");
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
     private static Result plan(Context context,String prompt,LocalDate date,ZoneId zone,
                                int connectTimeout,int readTimeout,int authTimeoutSeconds) throws IOException {
         SharedPreferences settings = preferences(context);
@@ -131,21 +166,7 @@ final class CalendarAi {
                 .put("timezone", zone.getId())
                 .toString().getBytes(StandardCharsets.UTF_8);
             connection = (HttpsURLConnection) httpsUri(target).toURL().openConnection();
-            connection.setInstanceFollowRedirects(false);
-            connection.setUseCaches(false);
-            connection.setConnectTimeout(connectTimeout);
-            connection.setReadTimeout(readTimeout);
-            connection.setRequestMethod("POST");
-            connection.setRequestProperty("Authorization", "Bearer " + token);
-            connection.setRequestProperty("Accept", "application/json");
-            connection.setRequestProperty("User-Agent", "ARETE/" + BuildConfig.VERSION_NAME + " (Android)");
-            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-            connection.setRequestProperty("Cache-Control", "no-store");
-            connection.setFixedLengthStreamingMode(payload.length);
-            connection.setDoOutput(true);
-            try (OutputStream output = connection.getOutputStream()) {
-                output.write(payload);
-            }
+            writeJson(connection, token, payload, connectTimeout, readTimeout);
             int status = connection.getResponseCode();
             if (status == 401 || status == 403) {
                 throw new RequestFailure(manual?"Check the access code in Settings.":"Your ARETĒ session could not be verified. Sign in again.");
@@ -172,6 +193,25 @@ final class CalendarAi {
             throw new IOException("Could not connect to your Cloudflare Worker.");
         } finally {
             if (connection != null) connection.disconnect();
+        }
+    }
+
+    private static void writeJson(HttpsURLConnection connection, String token, byte[] payload,
+                                  int connectTimeout, int readTimeout) throws IOException {
+        connection.setInstanceFollowRedirects(false);
+        connection.setUseCaches(false);
+        connection.setConnectTimeout(connectTimeout);
+        connection.setReadTimeout(readTimeout);
+        connection.setRequestMethod("POST");
+        connection.setRequestProperty("Authorization", "Bearer " + token);
+        connection.setRequestProperty("Accept", "application/json");
+        connection.setRequestProperty("User-Agent", "ARETE/" + BuildConfig.VERSION_NAME + " (Android)");
+        connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+        connection.setRequestProperty("Cache-Control", "no-store");
+        connection.setFixedLengthStreamingMode(payload.length);
+        connection.setDoOutput(true);
+        try (OutputStream output = connection.getOutputStream()) {
+            output.write(payload);
         }
     }
 

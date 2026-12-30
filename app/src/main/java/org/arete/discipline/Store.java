@@ -62,21 +62,8 @@ final class Store {
         return LocalDate.now().toString();
     }
     static JSONObject fresh() {
-        JSONObject s=obj("version",1,"philosopher","marcus","logs",new JSONObject(),"reviewTime","","reducedMotion",false,"font",20);
-        JSONArray a=new JSONArray();
-        for(String[] h:new String[][] {
-            {
-                "reading","Read philosophy","20 minutes","book"
-            }, {
-                "finance","Trading / finance","Follow my plan","chart"
-            }, {
-                "exercise","Movement","30 minutes","activity"
-            }, {
-                "reflection","Evening reflection","5 minutes","moon"
-            }
-        })a.put(obj("id",h[0],"name",h[1],"target",h[2],"icon",h[3],"time","","start",today()));
-        put(s,"habits",a);
-        return s;
+        return obj("version",1,"philosopher","marcus","logs",new JSONObject(),"reviewTime","",
+            "reducedMotion",false,"font",20,"habits",new JSONArray());
     }
     void ensure() {
         for(String key:new String[] {
@@ -249,7 +236,6 @@ final class Store {
     void restore(JSONObject src,Set<String> guideIds) {
         if(src.optInt("version")!=1||src.optJSONArray("habits")==null||src.optJSONArray("tasks")==null||src.optJSONObject("logs")==null)throw new IllegalArgumentException("Not an Areté version 1 backup");
         JSONObject next=fresh();
-        put(next,"habits",new JSONArray());
         Set<String> ids=new HashSet<>();
         JSONArray habits=src.optJSONArray("habits");
         for(int i=0;i<habits.length();i++) {
