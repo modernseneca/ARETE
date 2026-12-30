@@ -61,7 +61,7 @@ final class PlanningVoiceSheet {
         if (Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
         host.add(body, heading, 0);
         host.add(body, host.text(CalendarAi.configured(host)
-            ? "Say what you’d like to plan. ARETĒ AI can turn your transcript into a draft."
+            ? "Say what you’d like to plan. Aura can turn your transcript into a draft."
             : "Say what you’d like to plan. You can edit the draft before adding it.",
             14, host.muted(), Typeface.DEFAULT), 5);
 

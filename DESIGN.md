@@ -1,4 +1,14 @@
-# ARETĒ / Αἰγαῖον — Native design system
+# ARETĒ — Native design system
+
+## Mist
+
+Today, Plan and You share a softly colored header and a floating dock. Day uses a pearl surface and dark text. Night uses graphite and pale lavender. The header fades into the page as it scrolls. When reduced motion is on, the header stays still.
+
+Plan opens as a left-aligned vertical index. Each section has a distinct icon, label and disclosure arrow. One row opens at a time. Calendar keeps its date gestures. You leads with the user's profile and seven days of activity. A day's ring compares check-offs with the most active day in that period. Tap the week to read the totals.
+
+The centered dialog frame adapts to the keyboard and lets longer forms scroll. Both Call Aura controls open the same conversation. The separate microphone in the dock starts quick dictation.
+
+## Previous experience
 
 The five supplied Pinterest screens are references, not assets to redistribute. Their names, original UI, photography, logos, and commercial content are not included in this repository. The first supplied screenshot documents the V3 Today-card stretching defect. This design deliberately changes the information architecture and interaction model, rather than re-skinning V4.
 
@@ -38,7 +48,7 @@ The background extends behind the Android status icons. The foreground content u
 
 The compact dock has a translucent tint, edge and directional sheen. Mint and iris accents carry through the active destination, the check-in dial, the weekly rhythm bars and the quick-actions panel. Actual content scrolls behind it. The dock keeps no sampled image or screenshot of the page. Each destination has a centered vector icon, label and accessible selected state. The referenced interfaces informed the grouping, visual hierarchy and translucency. Their art and brands remain outside the app.
 
-Horizontal swipes move one main destination at a time. The page follows the swipe and settles into place. Vertical scrolling, the horizontally scrollable tab rows and the 3D studio retain their own gestures. The Create panel opens above its dock button and can close from the close button, outside the panel, or with Android Back.
+Horizontal swipes move one main destination at a time. The page follows the swipe and settles into place. Vertical scrolling, the horizontally scrollable tab rows and the 3D studio retain their own gestures. The Create panel opens in the center and can close from the close button, outside the panel, or with Android Back.
 
 On Today the ambient animation pauses when the orbit leaves the scroll viewport or when the app goes to the background. Reduced motion and battery saver also pause orbit and navigation animation. The OpenGL sculpture viewport is fixed at 260 dp and renders only when needed. The packaged Marcus scan uses its source Y-up orientation. User-imported scans retain the Z-up default and a manual axis control.
 

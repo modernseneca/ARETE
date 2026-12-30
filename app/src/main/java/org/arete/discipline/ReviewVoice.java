@@ -67,7 +67,7 @@ final class ReviewVoice {
 
     static byte[] request(Context context, JSONObject stats, Option requested) throws IOException {
         URI target = endpoint(context);
-        if (target == null) throw new IOException("The ARETĒ AI voice is unavailable.");
+        if (target == null) throw new IOException("Aura’s voice is unavailable.");
         String token = CalendarAi.accountToken(context);
         ensureActive();
         byte[] payload = stats.toString().getBytes(StandardCharsets.UTF_8);
@@ -90,23 +90,23 @@ final class ReviewVoice {
             }
             int status = connection.getResponseCode();
             if (status == 401 || status == 403) {
-                throw new IOException("Your ARETĒ session could not be verified. Sign in again to use the AI voice.");
+                throw new IOException("Your ARETĒ session could not be verified. Sign in again to hear Aura.");
             }
-            if (status == 429) throw new IOException("The AI voice is busy. Try again in a minute.");
-            if (status != 200) throw new IOException("The AI voice is unavailable right now.");
+            if (status == 429) throw new IOException("Aura is busy. Try again in a minute.");
+            if (status != 200) throw new IOException("Aura’s voice is unavailable right now.");
             if (!requested.id.equals(connection.getHeaderField("X-Arete-Voice"))) {
-                throw new IOException("The AI voice service returned a different voice.");
+                throw new IOException("Aura couldn’t use your selected voice.");
             }
             String mime = connection.getContentType();
             if (mime == null || !mime.toLowerCase(Locale.ROOT).split(";", 2)[0].trim().equals("audio/mpeg")
                 || connection.getContentLengthLong() > MAX_AUDIO_BYTES) {
-                throw new IOException("The AI voice returned unreadable audio.");
+                throw new IOException("Aura’s audio couldn’t be played.");
             }
             try (InputStream input = connection.getInputStream()) {
                 return readAudio(input);
             }
         } catch (SocketTimeoutException timeout) {
-            throw new IOException("The AI voice is taking longer than usual. Try again.", timeout);
+            throw new IOException("Aura is taking longer than usual. Try again.", timeout);
         } finally {
             connection.disconnect();
         }
@@ -118,11 +118,11 @@ final class ReviewVoice {
         int count;
         while ((count = input.read(buffer)) != -1) {
             ensureActive();
-            if (output.size() + count > MAX_AUDIO_BYTES) throw new IOException("The AI voice returned unreadable audio.");
+            if (output.size() + count > MAX_AUDIO_BYTES) throw new IOException("Aura’s audio couldn’t be played.");
             output.write(buffer, 0, count);
         }
         byte[] audio = output.toByteArray();
-        if (audio.length < 4 || !isMpeg(audio)) throw new IOException("The AI voice returned unreadable audio.");
+        if (audio.length < 4 || !isMpeg(audio)) throw new IOException("Aura’s audio couldn’t be played.");
         return audio;
     }
 
@@ -132,7 +132,7 @@ final class ReviewVoice {
     }
 
     private static void ensureActive() throws IOException {
-        if (Thread.currentThread().isInterrupted()) throw new IOException("AI voice request stopped.");
+        if (Thread.currentThread().isInterrupted()) throw new IOException("Aura’s voice request stopped.");
     }
 
     static MediaDataSource source(byte[] audio) {

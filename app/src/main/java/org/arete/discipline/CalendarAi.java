@@ -70,10 +70,10 @@ final class CalendarAi {
 
     private static String accountToken(Context context,int timeoutSeconds) throws IOException {
         FirebaseUser user=AreteAccounts.verifiedUser(context);
-        if(user==null)throw new RequestFailure("Sign in to ARETĒ with a verified account to use AI.");
+        if(user==null)throw new RequestFailure("Sign in to ARETĒ with a verified account to use Aura.");
         try {
             String token=Tasks.await(user.getIdToken(false),timeoutSeconds,TimeUnit.SECONDS).getToken();
-            if(token==null||token.isEmpty())throw new RequestFailure("Sign in again to use ARETĒ AI.");
+            if(token==null||token.isEmpty())throw new RequestFailure("Sign in again to use Aura.");
             return token;
         } catch(InterruptedException error) {
             Thread.currentThread().interrupt();
@@ -152,7 +152,7 @@ final class CalendarAi {
         SharedPreferences settings = preferences(context);
         boolean manual=manualConfigured(context);
         String target=manual?endpoint(context):accountEndpoint(context);
-        if(target.isEmpty())throw new RequestFailure("Connect Cloudflare in Settings to use AI.");
+        if(target.isEmpty())throw new RequestFailure("Connect Cloudflare in Settings to use Aura.");
         String token=manual?settings.getString("access_token",""):accountToken(context,authTimeoutSeconds);
         String question = prompt == null ? "" : prompt.trim();
         if (question.isEmpty() || question.length() > MAX_PROMPT_CHARS) {

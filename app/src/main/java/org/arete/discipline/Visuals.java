@@ -444,6 +444,62 @@ final class Visuals {
             p.setStrokeJoin(Paint.Join.ROUND);
             p.setStrokeCap(Paint.Cap.ROUND);
             switch(name) {
+                case "star":
+                    line(c,12,2.5f,15,8.5f,21.6f,9.5f,16.8f,14.3f,18,21,12,17.9f,6,21,7.2f,14.3f,2.4f,9.5f,9,8.5f,12,2.5f);
+                    break;
+                case "todo": {
+                    Path box=new Path();
+                    box.moveTo(20.5f,11);
+                    box.lineTo(20.5f,17.5f);
+                    box.quadTo(20.5f,20.5f,17.5f,20.5f);
+                    box.lineTo(6.5f,20.5f);
+                    box.quadTo(3.5f,20.5f,3.5f,17.5f);
+                    box.lineTo(3.5f,6.5f);
+                    box.quadTo(3.5f,3.5f,6.5f,3.5f);
+                    box.lineTo(14,3.5f);
+                    c.drawPath(box,p);
+                    line(c,8,11.3f,11.3f,14.6f,21,4.8f);
+                    break;
+                }
+                case "calendar":
+                    rect(c,3,5,21,21,3);
+                    line(c,7.5f,2.5f,7.5f,7);
+                    line(c,16.5f,2.5f,16.5f,7);
+                    line(c,3,10,21,10);
+                    line(c,8,15,10,15);
+                    break;
+                case "repeat":
+                    c.drawArc(3,3,21,21,202,138,false,p);
+                    c.drawArc(3,3,21,21,22,138,false,p);
+                    line(c,3.4f,4,3.4f,9,8.4f,9);
+                    line(c,20.6f,20,20.6f,15,15.6f,15);
+                    break;
+                case "people":
+                    circ(c,9,7,3.6f);
+                    c.drawArc(2.5f,14,15.5f,25,180,180,false,p);
+                    c.drawArc(12,3.5f,19,10.5f,-80,160,false,p);
+                    c.drawArc(11,14,21.5f,25,-73,73,false,p);
+                    break;
+                case "next":line(c,9,5,16,12,9,19);break;
+                case "contrast":circ(c,12,12,9);line(c,12,3,12,21);break;
+                case "health": {
+                    Path heart=new Path();
+                    heart.moveTo(12,21);
+                    heart.lineTo(4,13);
+                    heart.cubicTo(-2.5f,6.5f,6,0,12,6.5f);
+                    heart.cubicTo(18,0,26.5f,6.5f,20,13);
+                    heart.close();
+                    c.drawPath(heart,p);
+                    line(c,7,12.5f,10,12.5f,11.5f,10,13,15,14.5f,12.5f,17,12.5f);
+                    break;
+                }
+                case "wave":
+                    float[] levels={2,5,8,4,7,3};
+                    for(int i=0;i<levels.length;i++) {
+                        float h=levels[i];
+                        line(c,3+i*3.6f,12-h,3+i*3.6f,12+h);
+                    }
+                    break;
                 case "home":circ(c,12,12,7);
                 circ(c,12,12,2.4f);
                 line(c,12,1.5f,12,4);

@@ -7,8 +7,8 @@ android {
         applicationId 'org.arete.discipline'
         minSdk 26
         targetSdk 36
-        versionCode 31
-        versionName '0.13.0'
+        versionCode 32
+        versionName '0.14.0'
         testInstrumentationRunner 'org.arete.discipline.NativeChecks'
     }
     buildFeatures { buildConfig true }

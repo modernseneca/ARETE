@@ -14,7 +14,7 @@ Email and Google sign-in use Firebase Authentication. Firebase processes your em
 
 ## Voice input and hosted AI
 
-Call Aura can listen for an interruption while it speaks, using Android's on-device recognizer on supported phones with microphone permission. Listening is limited to the open call. You can turn off hands-free listening, end the call, or type. An explicit tap on Talk can use your phone's speech service. Rescheduling checks your planner locally and requires confirmation. If you choose Ask ARETĒ AI, the question, current date and time zone go to the hosted planner.
+Call Aura can listen for an interruption while it speaks, using Android's on-device recognizer on supported phones with microphone permission. Listening is limited to the open call. You can turn off hands-free listening, end the call, or type. An explicit tap on Talk can use your phone's speech service. Rescheduling checks your planner locally and requires confirmation. If you choose Ask Aura, the question, current date and time zone go to the hosted planner.
 
 If you use voice input, ARETĒ asks Android's speech recognizer to turn microphone audio into text. It prefers on-device recognition when available. Your selected speech service may process the audio online when on-device recognition is unavailable. ARETĒ's planning service receives the resulting text when you choose an online planning feature.
 

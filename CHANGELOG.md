@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.0
+
+- Added Mist day and night colors, a soft gradient header and a lighter navigation bar.
+- Replaced the horizontal Plan tabs with six expandable rows. Search includes habits. The day brief and free-time suggestions are inside Calendar.
+- Simplified You with a profile header, seven days of activity, and shortcuts to reviews, habits, calendar and health, and preferences.
+- Centered the add menu, detail views, editors and voice options. The new Meeting shortcut saves a calendar event.
+- Renamed the assistant Aura throughout the app. Both Call Aura buttons on Today start the briefing. The dock microphone still takes dictation.
+
 ## 0.13.0
 
 - Added Today, Plan and You, local-time artwork and a Reduce motion switch.

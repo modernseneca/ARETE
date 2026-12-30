@@ -575,7 +575,7 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost, P
                 caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
                 control.addView(caption,new LinearLayout.LayoutParams(MATCH,d(16)));
             }
-            tap(control,create?()->createSheet(glyph):()->navigate(destination));
+            tap(control,create?this::createSheet:()->navigate(destination));
             weighted(dock,control,1,52,0);
         }
     }
@@ -1538,14 +1538,16 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost, P
         boolean save();
     }
     private EditText field(LinearLayout l,String name,String value,int lines,int input) {
+        MistDialog mist=MistDialog.of(appearance.dark);
         TextView caption=label(name);
+        caption.setTextColor(mist.muted);
         add(l,caption,13);
         EditText e=new EditText(dialogContext());
         e.setId(View.generateViewId());
         caption.setLabelFor(e.getId());
         e.setText(value);
-        e.setTextColor(appearance.ink);
-        e.setHintTextColor(appearance.muted);
+        e.setTextColor(mist.ink);
+        e.setHintTextColor(mist.muted);
         e.setTextSize(16);
         e.setTypeface(SANS);
         e.setInputType(input|(lines>1?InputType.TYPE_TEXT_FLAG_MULTI_LINE:0));
@@ -1555,7 +1557,7 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost, P
             e.setMaxLines(10);
             e.setGravity(Gravity.TOP|Gravity.START);
         }
-        e.setBackground(glass(this,20,0xf4ffffff,0xccecf0ec));
+        e.setBackground(MistDialog.rounded(this,mist.soft,16));
         pad(e,13,12);
         add(l,e,6);
         return e;
@@ -1565,31 +1567,29 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost, P
     }
     private Dialog form(String name,LinearLayout body,FormSave save) {
         Dialog dialog=new Dialog(dialogContext());
-        LinearLayout shell=card(32,0xfff3f5f0,0xffe6eeeb);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setTitle(name);
+        MistDialog mist=MistDialog.of(appearance.dark);
+        LinearLayout shell=col();
+        shell.setBackground(MistDialog.rounded(this,mist.surface,26));
         shell.setPadding(d(20),d(20),d(20),d(18));
-        add(shell,label("ARETĒ  /  CREATE"),0);
-        add(shell,text(name,28,INK,SERIF),7);
-        ScrollView sv=new ScrollView(this);
-        sv.setVerticalScrollBarEnabled(false);
-        sv.addView(body,new ScrollView.LayoutParams(MATCH,WRAP));
-        shell.addView(sv,new LinearLayout.LayoutParams(MATCH,0,1));
+        TextView heading=text(name,23,mist.ink,MEDIUM);
+        if(Build.VERSION.SDK_INT>=28)heading.setAccessibilityHeading(true);
+        add(shell,heading,0);
+        add(shell,body,0);
         LinearLayout buttons=row();
-        weighted(buttons,button("Cancel","",false,dialog::dismiss),1,WRAP,0);
-        weighted(buttons,button("Save","check",true,()-> {
+        TextView cancel=button("Cancel","",false,dialog::dismiss);
+        TextView confirm=button("Save","",true,()-> {
             if(save.save()) {
                 dialog.dismiss();render(true);
             }
-        }),1,WRAP,8);
-        add(shell,buttons,13);
-        dialog.setContentView(shell);
-        dialog.show();
-        Window window=dialog.getWindow();
-        if(window!=null) {
-            window.setBackgroundDrawableResource(android.R.color.transparent);
-            window.setLayout(Math.min(d(620),getResources().getDisplayMetrics().widthPixels-d(16)),Math.min(d(690),Math.round(getResources().getDisplayMetrics().heightPixels*.83f)));
-            window.setGravity(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
-            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        }
+        });
+        mist.style(cancel,false);
+        mist.style(confirm,true);
+        weighted(buttons,cancel,1,WRAP,0);
+        weighted(buttons,confirm,1,WRAP,8);
+        add(shell,buttons,18);
+        MistDialog.show(dialog,shell,500,motionEnabled());
         return dialog;
     }
     private TextView pickDate(LinearLayout l,String title,String value,boolean optional) {
@@ -1746,8 +1746,8 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost, P
             store.get("journal").put(obj("id",id(),"date",today(),"title",tool.optString("title"),"text",clip(b.toString(),10000)));store.save();return true;
         });
     }
-    private void createSheet(View anchor) {
-        QuickActionsSheet.show(this,anchor,appearance,motionEnabled(),
+    private void createSheet() {
+        QuickActionsSheet.show(this,appearance,motionEnabled(),
             ()->habitForm(null),()->taskForm(null),()->goalForm(null),()->journalForm(null),
             ()->pick(IMPORT_EPUB,"application/epub+zip"));
     }

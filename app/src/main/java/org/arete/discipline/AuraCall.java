@@ -334,17 +334,18 @@ final class AuraCall implements AuraMicrophone.Listener, AuraReschedule.Listener
         LinearLayout sheet = new LinearLayout(owner);
         sheet.setOrientation(LinearLayout.VERTICAL);
         sheet.setPadding(dp(19),dp(20),dp(19),dp(18));
-        sheet.setBackground(owner.rounded(palette.surface, palette.edge, 26));
+        MistDialog mist = MistDialog.of(palette.dark());
+        sheet.setBackground(owner.rounded(mist.surface, Color.TRANSPARENT, 26));
         EditText words = new EditText(owner);
         words.setHint(changes.awaitingTime() ? "Tomorrow at 3 PM" : "Move that to 3 PM");
         words.setContentDescription("Message Aura");
         words.setFilters(new InputFilter[]{new InputFilter.LengthFilter(1600)});
-        words.setTextColor(palette.ink);
-        words.setHintTextColor(palette.muted);
+        words.setTextColor(mist.ink);
+        words.setHintTextColor(mist.muted);
         words.setSingleLine();
         words.setImeOptions(EditorInfo.IME_ACTION_SEND);
         words.setPadding(dp(12),dp(14),dp(12),dp(14));
-        words.setBackground(owner.rounded(palette.soft, palette.edge, 15));
+        words.setBackground(owner.rounded(mist.soft, mist.edge, 15));
         owner.add(sheet, words, 0);
         Button send = owner.action("Send to Aura", true, () -> {
             String command = words.getText().toString().trim();
@@ -353,13 +354,19 @@ final class AuraCall implements AuraMicrophone.Listener, AuraReschedule.Listener
             onCommand(command);
         });
         words.setOnEditorActionListener((v, action, event) -> action == EditorInfo.IME_ACTION_SEND && send.performClick());
-        owner.add(sheet, send, 12);
-        owner.add(sheet, owner.action("Cancel", false, dialog::dismiss), 4);
-        dialog.setContentView(sheet);
+        Button cancel = owner.action("Cancel", false, dialog::dismiss);
+        mist.style(send, true);
+        mist.style(cancel, false);
+        LinearLayout actions = new LinearLayout(owner);
+        actions.addView(cancel, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout.LayoutParams next = new LinearLayout.LayoutParams(0, -2, 1.55f);
+        next.setMarginStart(dp(8));
+        actions.addView(send, next);
+        owner.add(sheet, actions, 14);
         dialog.setOnDismissListener(ignored -> input = null);
         if (dialog.getWindow() != null) dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
         words.requestFocus();
-        owner.showDialog(dialog, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 460);
+        owner.showDialog(dialog, sheet, 420);
     }
 
     @Override public void onCommand(String text) {
@@ -468,8 +475,8 @@ final class AuraCall implements AuraMicrophone.Listener, AuraReschedule.Listener
             return;
         }
         caption.setText(text);
-        onStatus("Send this request to ARETĒ AI online?");
-        options("Ask ARETĒ AI", () -> ask(text), "Cancel", this::cancel);
+        onStatus("Send this request to Aura online?");
+        options("Ask Aura", () -> ask(text), "Cancel", this::cancel);
     }
 
     private void ask(String text) {
@@ -493,7 +500,7 @@ final class AuraCall implements AuraMicrophone.Listener, AuraReschedule.Listener
                 main.post(() -> {
                     if (ticket != generation || !foreground) return;
                     query = null;
-                    onStatus("Couldn’t reach ARETĒ AI");
+                onStatus("Couldn’t reach Aura");
                     options("Try again", () -> ask(text), "Cancel", this::cancel);
                 });
             }

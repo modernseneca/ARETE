@@ -4,9 +4,7 @@ import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.res.ColorStateList;
-import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
@@ -16,7 +14,6 @@ import android.view.View;
 import android.view.Window;
 import android.widget.Button;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
 import org.json.JSONObject;
@@ -116,15 +113,24 @@ final class WeeklyReview {
 
     private WeeklyReview(Activity host, boolean dark) {
         this.host = host;
-        ink = dark ? 0xfff8f6ff : 0xff182e29;
-        muted = dark ? 0xffcac7df : 0xff50605b;
-        accent = dark ? 0xffded6ff : 0xff17493e;
-        surface = dark ? 0xff141426 : 0xfffbf8f1;
-        tint = dark ? 0xff30294b : 0xffdcedde;
+        MistDialog mist = MistDialog.of(dark);
+        ink = mist.ink;
+        muted = mist.muted;
+        accent = mist.accent;
+        surface = mist.surface;
+        tint = mist.soft;
         Store store = new Store(host);
         motion = ValueAnimator.areAnimatorsEnabled() && !store.data.optBoolean("reducedMotion")
             && !store.data.optBoolean("batterySaver") && !host.getSystemService(PowerManager.class).isPowerSaveMode();
-        week = new Summary(LocalDate.now());
+        week = summary(host, store);
+    }
+
+    static Summary summary(Activity host) {
+        return summary(host, new Store(host));
+    }
+
+    private static Summary summary(Activity host, Store store) {
+        Summary week = new Summary(LocalDate.now());
         for (CalendarStore.Entry item : new CalendarStore(host).all()) {
             if (item.done) week.addTask(item.completedOn);
         }
@@ -135,23 +141,18 @@ final class WeeklyReview {
                 week.addHabit(i, id, habit.optString("name"), store.done(id, date.toString()));
             }
         }
+        return week;
     }
 
     private void open() {
         Dialog dialog = new Dialog(host);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout sheet = column();
-        sheet.setPadding(dp(22), dp(12), dp(22), dp(16));
-        GradientDrawable wash = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-            new int[]{tint, surface, surface});
-        wash.setCornerRadius(dp(30));
-        sheet.setBackground(wash);
-        ScrollView scroll = new ScrollView(host);
-        scroll.setVerticalScrollBarEnabled(false);
+        sheet.setPadding(dp(21), dp(21), dp(21), dp(18));
+        sheet.setBackground(rounded(surface, 26));
         LinearLayout body = column();
-        scroll.addView(body, new ScrollView.LayoutParams(MATCH, WRAP));
-        body.setPadding(0, dp(10), 0, dp(16));
-        TextView title = label(body, "Your week", 32, ink, true, 0);
+        body.setPadding(0, 0, 0, dp(18));
+        TextView title = label(body, "Your week", 26, ink, true, 0);
         title.setLetterSpacing(-.04f);
         if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
         DateTimeFormatter date = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH);
@@ -171,24 +172,17 @@ final class WeeklyReview {
             }
             if (week.possible > 0) addHabits(body);
         }
-        sheet.addView(scroll, new LinearLayout.LayoutParams(MATCH, WRAP, 1f));
+        sheet.addView(body, new LinearLayout.LayoutParams(MATCH, WRAP));
         Button close = new Button(host);
         close.setAllCaps(false);
         close.setText("Done");
         close.setTextSize(16);
         close.setTextColor(surface);
         close.setMinHeight(dp(50));
-        close.setBackground(new RippleDrawable(ColorStateList.valueOf(0x55797979), rounded(accent, 28), null));
+        close.setBackground(new RippleDrawable(ColorStateList.valueOf(0x55797979), rounded(accent, 16), null));
         close.setOnClickListener(v -> dialog.dismiss());
         sheet.addView(close, new LinearLayout.LayoutParams(MATCH, WRAP));
-        dialog.setContentView(sheet);
-        Window window = dialog.getWindow();
-        window.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        window.setDimAmount(.38f);
-        int width = Math.min(500, host.getResources().getConfiguration().screenWidthDp - 16);
-        window.setLayout(dp(width), WRAP);
-        dialog.show();
+        MistDialog.show(dialog, sheet, 460, motion);
     }
 
     private void addChart(LinearLayout body) {

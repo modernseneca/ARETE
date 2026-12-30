@@ -11,7 +11,6 @@ import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.StateListDrawable;
@@ -370,7 +369,7 @@ public final class EveningReviewActivity extends Activity {
         if(call!=null)call.interrupt();
         boolean connected=ReviewVoice.available(this);
         voices=new ReviewVoiceSheet(this,palette,defaultVoice(),connected,voice->saveVoice(voice,connected),()->voices=null);
-        voices.show();
+        voices.show(motion);
     }
 
     private void saveVoice(ReviewVoice.Option voice,boolean offeredHostedVoice) {
@@ -431,11 +430,8 @@ public final class EveningReviewActivity extends Activity {
         TextView explanation=label("Selected tasks will move without their old times or reminders.",14,palette.muted,false);
         add(body,explanation,7);
 
-        ScrollView scroller=new ScrollView(this);
         LinearLayout tasks=column();
-        scroller.addView(tasks,new ScrollView.LayoutParams(MATCH,WRAP));
-        int listLimit=Math.max(84,getResources().getConfiguration().screenHeightDp/3);
-        body.addView(scroller,new LinearLayout.LayoutParams(MATCH,dp(Math.min(listLimit,snapshot.unfinished.size()*54))));
+        add(body,tasks,10);
         Set<String> selected=new LinkedHashSet<>();
         Button move=action("Move selected tasks",true,()->confirmCarry(snapshot,selected,sheet));
         move.setEnabled(false);
@@ -448,6 +444,7 @@ public final class EveningReviewActivity extends Activity {
                 if(checked)selected.add(item.id);
                 else selected.remove(item.id);
                 move.setEnabled(!selected.isEmpty());
+                move.setAlpha(move.isEnabled()?1f:.55f);
             });
             add(tasks,row,2);
         }
@@ -455,22 +452,22 @@ public final class EveningReviewActivity extends Activity {
         Button cancel=action("Cancel",false,sheet::dismiss);
         add(body,cancel,5);
         styleCarry=()-> {
-            body.setBackground(rounded(palette.surface,palette.edge,26));
-            heading.setTextColor(palette.ink);
-            explanation.setTextColor(palette.muted);
+            MistDialog mist=MistDialog.of(palette.dark());
+            body.setBackground(rounded(mist.surface,Color.TRANSPARENT,26));
+            heading.setTextColor(mist.ink);
+            explanation.setTextColor(mist.muted);
             ColorStateList tint=new ColorStateList(new int[][]{{android.R.attr.state_checked},{}},
-                new int[]{palette.accent,palette.muted});
+                new int[]{mist.accent,mist.muted});
             for(int i=0;i<tasks.getChildCount();i++) {
                 CheckBox row=(CheckBox)tasks.getChildAt(i);
-                row.setTextColor(palette.ink);
+                row.setTextColor(mist.ink);
                 row.setButtonTintList(tint);
             }
-            styleAction(move,true);
-            styleAction(cancel,false);
+            mist.style(move,true);
+            mist.style(cancel,false);
         };
         styleCarry.run();
-        sheet.setContentView(body);
-        showDialog(sheet,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL,500);
+        showDialog(sheet,body,460);
     }
 
     private void confirmCarry(DailyReviewData snapshot,Set<String> selected,Dialog sheet) {
@@ -496,10 +493,8 @@ public final class EveningReviewActivity extends Activity {
             styleOverlay=null;
         });
 
-        ScrollView scroll=new ScrollView(this);
         LinearLayout body=column();
         body.setPadding(dp(22),dp(20),dp(22),dp(18));
-        scroll.addView(body,new ScrollView.LayoutParams(MATCH,WRAP));
         TextView title=label(heading,23,palette.ink,true);
         if(Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
         add(body,title,0);
@@ -513,25 +508,19 @@ public final class EveningReviewActivity extends Activity {
         Button cancel=confirm==null?null:action("Cancel",false,dialog::dismiss);
         if(cancel!=null)add(body,cancel,5);
         styleOverlay=()-> {
-            scroll.setBackground(rounded(palette.surface,palette.edge,26));
-            title.setTextColor(palette.ink);
-            words.setTextColor(palette.muted);
-            styleAction(next,true);
-            if(cancel!=null)styleAction(cancel,false);
+            MistDialog mist=MistDialog.of(palette.dark());
+            body.setBackground(rounded(mist.surface,Color.TRANSPARENT,26));
+            title.setTextColor(mist.ink);
+            words.setTextColor(mist.muted);
+            mist.style(next,true);
+            if(cancel!=null)mist.style(cancel,false);
         };
         styleOverlay.run();
-        dialog.setContentView(scroll);
-        showDialog(dialog,Gravity.CENTER,420);
+        showDialog(dialog,body,420);
     }
 
-    void showDialog(Dialog dialog,int gravity,int maxWidth) {
-        dialog.show();
-        Window window=dialog.getWindow();
-        if(window!=null) {
-            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            window.setGravity(gravity);
-            window.setLayout(dp(Math.min(maxWidth,getResources().getConfiguration().screenWidthDp-20)),WRAP);
-        }
+    void showDialog(Dialog dialog,View body,int maxWidth) {
+        MistDialog.show(dialog,body,maxWidth,motion);
     }
 
     Button action(String title,boolean filled,Runnable run) {

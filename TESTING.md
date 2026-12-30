@@ -1,6 +1,12 @@
 
 # Verification
 
+## ARETĒ 0.14.0
+
+Android 16 emulator checks covered an upgrade from the 0.13.0 GitHub APK with a saved task, expanding and collapsing Plan, marking an item important, the seven-day activity view, habit creation, a meeting, day and night appearance, and centered menus at two screen sizes. Both Today buttons opened the Aura call screen. This emulator had no installed speech voice, so spoken playback and microphone interruption need a separate device check.
+
+Native instrumentation, host logic, planning snapshots, Aura command tests and both Worker test files passed. Android Lint reported 0 errors and 120 warnings. The APK signature verified with the same certificate as the 0.13.0 GitHub release. Physical Samsung devices and an update over a Google Play install were not tested.
+
 ## ARETĒ 0.13.0
 
 The Android 16 emulator passed native instrumentation. Checks covered local onboarding, morning, afternoon and evening layouts, task completion and undo, a saved first task across restart, and turning the daily reminder on and off. A simulated reminder delivery posted a private notification. On-device timing with the phone asleep still needs a hardware check.

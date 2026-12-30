@@ -80,9 +80,16 @@ def scroll_toward_bottom(go_down):
 def reveal(name, go_down=True):
     for direction in (go_down, not go_down):
         for _ in range(5):
-            try:
-                return node(name,root=dump())
-            except AssertionError:
+            snapshot=dump()
+            match=find_node(name,snapshot)
+            if match is not None:
+                # Android exposes content beneath the floating dock. Scroll it
+                # clear before tapping, including newly expanded Plan rows.
+                dock=find_node('Add',snapshot)
+                if dock is None or find_node('You',snapshot) is None or bounds(match)[3] <= bounds(dock)[1]:
+                    return match
+                scroll_toward_bottom(True)
+            else:
                 scroll_toward_bottom(direction)
     return node(name)
 
@@ -115,26 +122,41 @@ def launch():
 
 def check_planner():
     screenshot('00-today')
+    tap('Add')
+    menu=dump()
+    for action in ('Task','Event','Habit'):
+        node(action,root=menu)
+    screenshot('00-add')
+    adb('shell','input','keyevent','4')
     tap('Plan')
-    tap('Calendar')
+    rows=('Important','To-do','Calendar','Habits','Meetings','Aura')
+    overview=dump()
+    for detail in ('New task','Show month','New habit'):
+        assert find_node(detail,overview) is None, f'Unexpected expanded Plan control: {detail}'
+    screenshot('00-plan')
+    for row in rows:
+        if find_node(row,overview) is None:
+            reveal(row)
+    touch(reveal('Calendar',go_down=False))
     touch(reveal('Show month'))
     touch(reveal('Show week'))
     touch(reveal('Show day brief'))
     reveal('Day brief')
     screenshot('00-calendar')
     tap('You')
-    require('Your week')
-    tap('Habits')
-    require('There are no habits for this day.')
-    tap('New habit')
+    reveal('This week')
+    screenshot('00-you')
+    touch(reveal('My habits',go_down=False))
+    reveal('There are no habits for this day.')
+    touch(reveal('New habit',go_down=False))
     enter_task_title('Read philosophy')
     tap('Save habit')
-    require('Check in Read philosophy')
+    reveal('Check in Read philosophy')
     screenshot('00-habits')
 
 def open_previous():
     tap('You')
-    tap('Settings')
+    touch(reveal('Settings'))
     touch(reveal('More'))
     touch(reveal('Open previous ARETĒ'))
     time.sleep(.8)

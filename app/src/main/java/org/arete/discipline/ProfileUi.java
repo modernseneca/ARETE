@@ -401,7 +401,13 @@ final class ProfileUi {
             float x = bounds.centerX();
             float y = bounds.centerY();
             paint.setColor(surface);
+            if (surface == android.graphics.Color.TRANSPARENT && photo == null) {
+                paint.setAlpha(255);
+                paint.setShader(new android.graphics.LinearGradient(0, 0, getWidth()*.6f, getHeight(),
+                    new int[]{0xff699eea,0xff8665c2,0xffcf806a},null,android.graphics.Shader.TileMode.CLAMP));
+            }
             canvas.drawPath(circle, paint);
+            paint.setShader(null);
             if (photo != null) {
                 int layer = canvas.save();
                 canvas.clipPath(circle);
