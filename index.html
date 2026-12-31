@@ -16,7 +16,10 @@
   <link rel="icon" type="image/svg+xml" href="./arete-mark.svg">
   <link rel="preload" href="./Manrope.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="./home.css">
+  <link rel="stylesheet" href="./handsets.css">
+  <link rel="stylesheet" href="./preview.css">
   <script defer src="./home.js"></script>
+  <script defer src="./preview.js"></script>
 </head>
 <body>
 <a href="#main" class="skip">Skip to content</a>
@@ -31,27 +34,42 @@
   <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
   <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
   <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+  <symbol id="exit" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M20.7 14A9 9 0 1 1 10 3.3 8 8 0 0 0 20.7 14Z"/></symbol>
+  <symbol id="day" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+  <symbol id="reset" viewBox="0 0 24 24"><path d="M4 10a8.2 8.2 0 1 1 2 8M4 4v6h6"/></symbol>
 </svg>
 <main id="main">
   <div class="sky">
+    <div class="landscape" aria-hidden="true">
+      <div class="morning-light"></div>
+      <div class="sunrise"></div>
+      <div class="ridgelines"></div>
+      <div class="swifts">
+        <svg viewBox="0 0 40 18"><path d="M1 1Q15 3 20 15Q23 7 39 5Q25 10 20 18Q14 8 1 1Z"/></svg>
+        <svg viewBox="0 0 40 18"><path d="M0 5Q10 4 20 15Q25 4 40 1Q27 7 20 18Q14 9 0 5Z"/></svg>
+        <svg viewBox="0 0 40 18"><path d="M0 5Q9 3 20 15Q29 3 40 5Q27 9 20 18Q13 9 0 5Z"/></svg>
+      </div>
+    </div>
     <header class="wrap">
-      <a class="brand" href="./"><img src="./arete-mark.svg" width="42" height="42" alt="">Aretē</a>
-      <nav aria-label="Main"><a href="#aura">Aura</a><a href="#widgets">Widgets</a><a class="privacy" href="./privacy/">Privacy Policy</a></nav>
-      <a href="https://github.com/modernseneca/ARETE" class="github">GitHub <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+      <a class="brand" href="./" aria-label="Aretē home"><img src="./arete-mark.svg" width="44" height="44" alt="">Aretē</a>
+      <nav aria-label="Main"><a href="#aura">Aura</a><a href="#widgets">Widgets</a><a class="privacy" href="./privacy/">Privacy</a></nav>
+      <a href="https://github.com/modernseneca/ARETE/releases/latest" class="github"><svg aria-hidden="true"><use href="#android"/></svg> Get for Android</a>
     </header>
     <section class="hero wrap" aria-labelledby="headline">
       <div class="intro">
-        <h1 id="headline">A day<br>well lived<span>.</span></h1>
-        <p>Aretē brings your calendar, tasks and habits together. Pick one thing to focus on, then talk through the rest with Aura.</p>
+        <h1 id="headline">Aretē</h1>
+        <h2>A day well lived<span>.</span></h2>
+        <p>Plan your tasks, calendar and habits in one place. Talk through the day with Aura.</p>
         <div class="actions">
-          <a class="download" href="https://github.com/modernseneca/ARETE/releases/latest"><svg aria-hidden="true"><use href="#android"/></svg>Get for Android</a>
+          <button id="launch" class="download" hidden aria-haspopup="dialog" aria-controls="try-app">Get started <svg aria-hidden="true"><use href="#next"/></svg></button>
+          <noscript><a class="download" href="https://github.com/modernseneca/ARETE/releases/latest">Get for Android</a></noscript>
           <a class="listen" href="#aura"><svg aria-hidden="true"><use href="#wave"/></svg>Meet Aura</a>
         </div>
       </div>
-      <div class="device">
-        <img src="./today.png" alt="Aretē on Android. Today shows one task, an afternoon review from Aura, and habit progress." fetchpriority="high" width="1080" height="1920">
-      </div>
     </section>
+    <a class="down" href="#aura" aria-label="Explore Aretē"><svg aria-hidden="true"><use href="#next"/></svg></a>
   </div>
 
   <section class="night" id="aura" aria-labelledby="aura-heading">
@@ -156,5 +174,43 @@
   <a href="mailto:modernsenecastudio.support@gmail.com">Contact support</a>
   <a href="https://github.com/modernseneca/ARETE">Source code</a>
 </footer>
+<dialog id="try-app" aria-labelledby="demo-title">
+  <div class="studio">
+    <button class="exit-demo" aria-label="Close demo" autofocus><svg aria-hidden="true"><use href="#exit"/></svg></button>
+    <aside class="controls">
+      <h2 id="demo-title">Try Aretē<span>.</span></h2>
+      <p>Finish a task, change a habit or ask Aura to move a plan. Switch phones and keep your changes.</p>
+      <div class="models" role="group" aria-label="Choose your phone">
+        <button type="button" data-phone="galaxy" aria-pressed="true"><i aria-hidden="true"></i><span><small>Samsung · Android</small>Galaxy S26 Ultra</span><svg aria-hidden="true"><use href="#check"/></svg></button>
+        <button type="button" data-phone="iphone" aria-pressed="false"><i aria-hidden="true"></i><span><small>iOS preview</small>iPhone 18 Pro Max</span><svg aria-hidden="true"><use href="#check"/></svg></button>
+      </div>
+      <div class="demo-tools">
+        <button id="appearance" aria-label="Toggle night theme" aria-pressed="false"><svg aria-hidden="true"><use href="#moon"/></svg><span>Night</span></button>
+        <button id="restart"><svg aria-hidden="true"><use href="#reset"/></svg>Reset</button>
+      </div>
+      <p class="disclaimer">Sample data · Android app only</p>
+    </aside>
+    <div class="phone-stage">
+      <div class="handset" data-model="galaxy">
+        <div class="hardware" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="display">
+          <div class="demo-status" aria-hidden="true">
+            <b>9:41</b>
+            <svg viewBox="0 0 72 16">
+              <g class="ios-signal" fill="currentColor"><rect y="10" width="3.5" height="5" rx="1"/><rect x="5" y="7" width="3.5" height="8" rx="1"/><rect x="10" y="4" width="3.5" height="11" rx="1"/><rect x="15" y="1" width="3.5" height="14" rx="1"/></g>
+              <path class="android-signal" d="M4 15 18 1V15Z" fill="currentColor"/>
+              <path d="M24 5Q33 -2 42 5M27 8Q33 3 39 8M30 11Q33 8 36 11M33 14h.1" stroke-width="2.5" stroke="currentColor"/>
+              <rect x="47" y="2" width="21" height="12" rx="3" stroke="currentColor" stroke-width="1.3"/>
+              <path stroke="currentColor" d="M70.5 6v4"/><rect x="49" y="4" width="15" height="8" rx="1.5" fill="currentColor"/>
+            </svg>
+          </div>
+          <div id="sim" role="region" aria-label="Aretē interactive demo"></div>
+          <div class="gesture" aria-hidden="true"></div>
+          <div class="sr" role="status" id="demo-message"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</dialog>
 </body>
 </html>

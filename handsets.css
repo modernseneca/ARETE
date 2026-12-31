@@ -1,0 +1,137 @@
+/* The same viewport stays mounted as the hardware changes around it. */
+.handset {
+  --case-radius: 9.4cqw;
+  --glass-inset: 1.35cqw;
+  --screen-inset: 2.8cqw;
+  --brushed: #adb8cc;
+  --edge: #414a60;
+  --mid: #69768f;
+  --polish: #f1f9ff;
+  --camera-x: 50%;
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  flex: none;
+  width: var(--phone-width, 308px);
+  aspect-ratio: 1 / 2.095;
+}
+.handset[data-model="iphone"] {
+  --case-radius: 15.6cqw;
+  --glass-inset: 1.48cqw;
+  --screen-inset: 3.12cqw;
+  --brushed: #e5dacf;
+  --edge: #625d5b;
+  --mid: #928a81;
+  --polish: #fffdf6;
+  --camera-x: 58%;
+}
+
+/* Brushed edge, inlaid dark glass and a speaker slit just above the screen. */
+.handset::before, .handset::after,
+.handset > .hardware::before, .handset > .display::before, .handset > .display::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+.handset::before {
+  inset: 0;
+  border-radius: var(--case-radius);
+  background:
+    linear-gradient(180deg,#ffffffc2,transparent 2%,#ffffff78 4%,#16162940 6%,transparent 10% 72%,#242b4a40 92%,#fff9 97%,#07071866),
+    linear-gradient(90deg,var(--mid),var(--polish) .58%,var(--brushed) 1.05%,var(--edge) 1.55%,var(--polish) 5%,var(--brushed) 14%,var(--polish) 35%,var(--mid) 66%,var(--brushed) 89%,var(--polish) 95%,var(--edge) 98.55%,var(--brushed) 98.96%,var(--polish) 99.5%,var(--mid));
+  box-shadow:
+    inset 0 0 0 .24cqw var(--edge), inset 0 0 0 .46cqw #ffffff65,
+    0 .7cqw .8cqw #18132b24, 1.3cqw 5.5cqw 9cqw -1.6cqw #19122e45,
+    4cqw 11cqw 18cqw -6cqw #27184050;
+}
+.handset::after {
+  inset: var(--glass-inset);
+  border-radius: calc(var(--case-radius) - var(--glass-inset));
+  background: linear-gradient(137deg,#35343d 0%,#0b0a10 10%,#020204 76%,#18171e 100%);
+  box-shadow: 0 0 0 .2cqw #21212a, inset 0 .25cqw .15cqw #fff2;
+  z-index: 0;
+}
+.handset > .hardware {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.handset > .hardware::before {
+  z-index: 1;
+  left: 50%;
+  top: var(--glass-inset);
+  transform: translateX(-50%);
+  width: 15%;
+  height: .55cqw;
+  border-radius: 1cqw;
+  background: #020204;
+  box-shadow: 0 .17cqw .12cqw #ffffff1c;
+}
+.handset > .hardware > i {
+  position: absolute;
+  z-index: -1;
+  right: -.77cqw;
+  width: 1.6cqw;
+  border-radius: .65cqw;
+  background:
+    linear-gradient(180deg,var(--edge),var(--polish) 2%,transparent 6% 94%,var(--edge) 98%),
+    linear-gradient(90deg,var(--edge),var(--brushed) 53%,var(--polish) 67%,var(--mid) 78%,var(--edge));
+  box-shadow: .08cqw .26cqw .32cqw #1b142333;
+}
+.handset > .hardware > i:nth-child(1) { top: 24.8%; height: 11.4% }
+.handset > .hardware > i:nth-child(2) { top: 39.2%; height: 6.1% }
+.handset[data-model="iphone"] > .hardware > i:not(:first-child) {
+  left: -.77cqw;
+  right: auto;
+  transform: scaleX(-1);
+}
+.handset[data-model="iphone"] > .hardware > i:nth-child(1) { top: 30.2%; height: 11.5% }
+.handset[data-model="iphone"] > .hardware > i:nth-child(2) { top: 17.8%; height: 4.3% }
+.handset[data-model="iphone"] > .hardware > i:nth-child(3) { top: 26%; height: 7.5% }
+.handset[data-model="iphone"] > .hardware > i:nth-child(4) { top: 35.3%; height: 7.5% }
+
+.handset > .display {
+  position: absolute;
+  inset: var(--screen-inset);
+  z-index: 1;
+  isolation: isolate;
+  container-type: inline-size;
+  overflow: hidden;
+  border-radius: calc(var(--case-radius) - var(--screen-inset));
+  box-shadow: 0 0 0 .22cqw #07070b;
+  background-color: #fbfaff;
+}
+.handset > .display::before, .handset > .display::after {
+  z-index: 100;
+  top: 6.9cqw;
+  transform: translate(-50%, -50%);
+  border-radius: 10cqw;
+}
+.handset > .display::before {
+  left: 50%;
+  width: 3.55cqw;
+  height: 3.55cqw;
+  background: #060609;
+  box-shadow: 0 0 0 .12cqw #12101b66;
+}
+.handset[data-model="iphone"] > .display::before {
+  width: 23.8cqw;
+  height: 7.5cqw;
+}
+.handset > .display::after {
+  left: var(--camera-x);
+  width: 2.2cqw;
+  height: 2.2cqw;
+  background: radial-gradient(circle at 37% 32%,#8da2dd 0%,#3e466a 11%,#101421 30%,#070710 48%,#283256 72%,#080810 85%);
+  box-shadow: 0 0 0 .18cqw #181822;
+}
+.handset[data-model="iphone"] > .display::after { width: 3cqw; height: 3cqw }
+
+@media (prefers-reduced-motion: no-preference) {
+  .handset::before, .handset::after, .handset > .display {
+    transition: border-radius .4s var(--ease, ease-out), inset .4s var(--ease, ease-out);
+  }
+  .handset > .display::before, .handset > .display::after {
+    transition: width .38s var(--ease, ease-out), height .38s var(--ease, ease-out), left .38s var(--ease, ease-out);
+  }
+}
