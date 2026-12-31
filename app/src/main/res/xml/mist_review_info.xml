@@ -1,7 +1,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:minWidth="250dp" android:minHeight="124dp"
-    android:minResizeWidth="208dp" android:minResizeHeight="118dp"
-    android:targetCellWidth="4" android:targetCellHeight="2" android:resizeMode="horizontal|vertical"
+    android:minWidth="250dp" android:minHeight="62dp"
+    android:minResizeWidth="208dp" android:minResizeHeight="52dp" android:maxResizeHeight="122dp"
+    android:targetCellWidth="4" android:targetCellHeight="1" android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen" android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/mist_review" android:description="@string/mist_desc_review"
     android:previewImage="@drawable/mist_preview_review"/>

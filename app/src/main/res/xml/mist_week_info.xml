@@ -1,6 +1,6 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp" android:minHeight="124dp"
-    android:minResizeWidth="208dp" android:minResizeHeight="118dp"
+    android:minResizeWidth="222dp" android:minResizeHeight="118dp" android:maxResizeHeight="406dp"
     android:targetCellWidth="4" android:targetCellHeight="2" android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen" android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/mist_week" android:description="@string/mist_desc_week"

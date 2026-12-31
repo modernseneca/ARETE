@@ -1,0 +1,32 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="44dp"
+    android:baselineAligned="false" android:layoutDirection="ltr">
+    <LinearLayout android:id="@+id/mist_action_call"
+        android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+        android:layout_marginEnd="4dp" android:gravity="center"
+        android:background="@drawable/mist_plan_pill" android:baselineAligned="false">
+        <ImageView android:id="@+id/mist_action_call_icon"
+            android:layout_width="18dp" android:layout_height="18dp" android:layout_marginEnd="6dp"
+            android:scaleType="fitCenter" android:importantForAccessibility="no" android:src="@drawable/mist_wave"/>
+        <TextView android:id="@+id/mist_action_call_text"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/mist_call_label" android:textColor="#FFFFFF"
+            android:includeFontPadding="false" android:fontFamily="sans-serif-medium"
+            android:letterSpacing="-0.015" android:textSize="14sp" android:maxLines="1"
+            android:autoSizeTextType="uniform" android:autoSizeMinTextSize="10dp" android:autoSizeMaxTextSize="15dp" android:autoSizeStepGranularity="1dp"/>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/mist_action_add"
+        android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+        android:layout_marginStart="4dp" android:gravity="center"
+        android:background="@drawable/mist_add_bg" android:baselineAligned="false">
+        <ImageView android:id="@+id/mist_action_add_icon"
+            android:layout_width="18dp" android:layout_height="18dp" android:layout_marginEnd="6dp"
+            android:scaleType="fitCenter" android:importantForAccessibility="no" android:src="@drawable/mist_plus"/>
+        <TextView android:id="@+id/mist_action_add_text"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/mist_add_label" android:textColor="#242239"
+            android:includeFontPadding="false" android:fontFamily="sans-serif-medium"
+            android:letterSpacing="-0.015" android:textSize="14sp" android:maxLines="1"
+            android:autoSizeTextType="uniform" android:autoSizeMinTextSize="10dp" android:autoSizeMaxTextSize="15dp" android:autoSizeStepGranularity="1dp"/>
+    </LinearLayout>
+</LinearLayout>

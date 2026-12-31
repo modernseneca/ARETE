@@ -1,0 +1,24 @@
+<resources>
+    <string name="mist_call_label">Call Aura</string>
+    <string name="mist_add_label">Add task</string>
+    <style name="MistWeekCell">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">center</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+    <style name="MistWeekLetter">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">16dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+    </style>
+    <style name="MistWeekNumber" parent="MistWeekLetter">
+        <item name="android:layout_width">28dp</item>
+        <item name="android:layout_height">28dp</item>
+    </style>
+    <string name="mist_week_undo_label">Undo</string>
+</resources>

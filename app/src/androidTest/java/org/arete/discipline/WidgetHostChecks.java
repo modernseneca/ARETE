@@ -77,7 +77,19 @@ final class WidgetHostChecks {
                 text(Kind.WEEK, R.id.mist_week_reset).equals("Today"));
             click(Kind.WEEK, R.id.mist_week_reset);
             await("return to today", () -> today.toString().equals(prefs(Kind.WEEK).getString("selected", ""))
-                && text(Kind.WEEK, R.id.mist_week_reset).equals("This week"));
+                && text(Kind.WEEK, R.id.mist_week_title).equals("Call Leo"));
+            for (Kind kind : new Kind[]{Kind.WEEK,Kind.TASKS}) {
+                for (int control : new int[]{R.id.mist_action_add,R.id.mist_action_call}) {
+                    check(main(() -> views.get(kind).findViewById(control).hasOnClickListeners()),
+                        "pinned action " + kind + " " + control);
+                }
+            }
+            click(Kind.WEEK, R.id.mist_week_mark);
+            await("week completion", () -> text(Kind.WEEK, R.id.mist_week_reset).equals("Undo")
+                && text(Kind.TASKS, R.id.mist_task_count).equals("1 of 1 done"));
+            click(Kind.WEEK, R.id.mist_week_reset);
+            await("week undo", () -> text(Kind.WEEK, R.id.mist_week_title).equals("Call Leo")
+                && text(Kind.TASKS, R.id.mist_task_count).equals("0 of 1 done"));
 
             long anchor = calendar.nextRepeatReminder(task.id);
             click(Kind.TASKS, R.id.mist_task_0);
@@ -87,6 +99,34 @@ final class WidgetHostChecks {
             await("undo task", () -> text(Kind.TASKS, R.id.mist_task_count).equals("0 of 1 done"));
             check(!calendar.find(task.id).done && calendar.nextRepeatReminder(task.id) == anchor && anchor > 0,
                 "restore exact repeat anchor");
+
+            CalendarStore.Entry second = calendar.save(new CalendarStore.Entry(null, "Next action",today,
+                null,null,"",false,false));
+            LauncherWidgets.refresh(c);
+            await("next task prepared", () -> text(Kind.TASKS,R.id.mist_task_count).equals("0 of 2 done"));
+            String before = textOnMain(Kind.TASKS,R.id.mist_task_name_0);
+            click(Kind.TASKS, R.id.mist_task_0);
+            await("advance to next task", () -> !before.equals(text(Kind.TASKS,R.id.mist_task_name_0))
+                && views.get(Kind.TASKS).findViewById(R.id.mist_task_undo).getVisibility()==View.VISIBLE);
+            click(Kind.TASKS, R.id.mist_task_undo);
+            await("undo with another pending", () -> text(Kind.TASKS,R.id.mist_task_count).equals("0 of 2 done"));
+            String beforeWeek = textOnMain(Kind.WEEK,R.id.mist_week_title);
+            resizeWeek(121, 1);
+            click(Kind.WEEK, R.id.mist_week_mark);
+            await("compact completion shows next item", () ->
+                !beforeWeek.equals(text(Kind.WEEK, R.id.mist_week_title))
+                && views.get(Kind.WEEK).findViewById(R.id.mist_week_undo).getVisibility()==View.VISIBLE);
+            click(Kind.WEEK, R.id.mist_week_undo);
+            await("compact undo", () -> text(Kind.WEEK, R.id.mist_week_title).equals(beforeWeek));
+            java.util.List<String> more = new java.util.ArrayList<>();
+            for (int i=0; i<3; i++) more.add(calendar.save(new CalendarStore.Entry(null, "Meeting "+i,
+                today,null,null,"",true,false)).id);
+            resizeWeek(246, 3);
+            resizeWeek(330, 5);
+            resizeWeek(154, 1);
+            for (String entry : more) calendar.remove(entry);
+            calendar.remove(second.id);
+            LauncherWidgets.refresh(c);
 
             click(Kind.HABIT, R.id.mist_habit_switch);
             await("cycle habit", () -> text(Kind.HABIT, R.id.mist_habit_name).startsWith("Read"));
@@ -123,6 +163,7 @@ final class WidgetHostChecks {
             }
             check(!prefs(Kind.REST).contains("cycle") && !prefs(Kind.WEEK).contains("steps"),
                 "actions remain scoped to the bound provider");
+            launchChecks(today,selected,monday);
         } finally {
             try {
                 main(() -> { host.stopListening(); return null; });
@@ -137,6 +178,111 @@ final class WidgetHostChecks {
                     previous.save();
                 }
             }
+        }
+    }
+
+    private void resizeWeek(int height, int rows) throws Exception {
+        Bundle options = new Bundle();
+        options.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, height);
+        options.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, height);
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            // Include a second landscape size and slightly imprecise legacy bounds.
+            options.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, height + 5);
+            java.util.ArrayList<android.util.SizeF> sizes = new java.util.ArrayList<>();
+            sizes.add(new android.util.SizeF(510, 112));
+            sizes.add(new android.util.SizeF(332, height));
+            options.putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, sizes);
+            check(MistWidgets.closestSize(options,332,height+5).getHeight()==height, "exact size");
+        }
+        manager.updateAppWidgetOptions(ids.get(Kind.WEEK), options);
+        await("resize to " + rows + " rows", () -> {
+            android.view.ViewGroup list = views.get(Kind.WEEK).findViewById(R.id.mist_week_rows);
+            View header = views.get(Kind.WEEK).findViewById(R.id.mist_week_header);
+            return list != null && list.getChildCount()==rows && header != null
+                && (header.getVisibility()==View.VISIBLE)==(height>=148);
+        });
+    }
+
+    // Exercise the actual PendingIntents installed by AppWidgetService, including the private alias.
+    private void launchChecks(LocalDate today, LocalDate selected, LocalDate monday) throws Exception {
+        click(Kind.WEEK, monday.equals(selected) ? R.id.mist_day_0 : R.id.mist_day_1);
+        await("appointment day", () -> text(Kind.WEEK,R.id.mist_week_title).equals("Check-in"));
+        destination(Kind.WEEK, R.id.mist_week_month, "Show month");
+        editor(Kind.WEEK,selected);
+        editor(Kind.TASKS,today);
+        destination(Kind.WEEK, R.id.mist_week_appointment, "Mark important");
+        destination(Kind.TASKS, R.id.mist_task_body, "Mark important");
+        destination(Kind.TASKS, R.id.mist_task_header, "New task");
+        destination(Kind.HABIT, R.id.mist_habit_progress, "New habit");
+        destination(Kind.GLANCE, R.id.mist_primary, "Mark important");
+        int[] days = {R.id.mist_day_0,R.id.mist_day_1,R.id.mist_day_2,R.id.mist_day_3,
+            R.id.mist_day_4,R.id.mist_day_5,R.id.mist_day_6};
+        for (int i=0; i<days.length; i++) {
+            LocalDate date = monday.plusDays(i);
+            click(Kind.WEEK,days[i]);
+            await("weekday " + i, () -> date.toString().equals(prefs(Kind.WEEK).getString("selected",""))
+                && text(Kind.WEEK,R.id.mist_week_title).equals(date.equals(today) ? "Call Leo" :
+                    date.equals(selected) ? "Check-in" : "Nothing planned"));
+        }
+        LocalDate empty = monday.plusDays(today.equals(monday.plusDays(3)) ? 4 : 3);
+        click(Kind.WEEK,days[empty.getDayOfWeek().getValue()-1]);
+        await("empty date", () -> empty.toString().equals(prefs(Kind.WEEK).getString("selected",""))
+            && text(Kind.WEEK,R.id.mist_week_title).equals("Nothing planned"));
+        destination(Kind.WEEK,R.id.mist_week_appointment,"New item");
+        visible("Event",true);
+        visible(empty.format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)),false);
+        destination(Kind.REST, R.id.mist_rest_open, "Calendar & health");
+        launch(Kind.SUNSET, R.id.mist_sky_city, WidgetWeatherActivity.class, false);
+        launch(Kind.WEEK, R.id.mist_action_call, EveningReviewActivity.class, true);
+        launch(Kind.TASKS, R.id.mist_action_call, EveningReviewActivity.class, true);
+        launch(Kind.AURA, R.id.mist_primary, EveningReviewActivity.class, true);
+        launch(Kind.REVIEW, R.id.mist_play, EveningReviewActivity.class, false);
+        destination(Kind.AURA, R.id.mist_mic, "Voice planner");
+    }
+
+    private void foreground() throws Exception {
+        android.app.Activity screen = tests.startActivitySync(new android.content.Intent(c,CalendarActivity.class)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        await("foreground for launcher tap", screen::hasWindowFocus);
+    }
+
+    private void editor(Kind kind, LocalDate date) throws Exception {
+        destination(kind, R.id.mist_action_add, "New item");
+        visible("Task", true);
+        visible(date.format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)), false);
+    }
+
+    private void destination(Kind kind, int button, String expected) throws Exception {
+        foreground();
+        click(kind,button);
+        visible(expected,false);
+    }
+
+    private void visible(String label, boolean selected) {
+        long until = SystemClock.elapsedRealtime() + 6000;
+        do {
+            android.view.accessibility.AccessibilityNodeInfo root = tests.getUiAutomation().getRootInActiveWindow();
+            if (root != null) {
+                for (android.view.accessibility.AccessibilityNodeInfo node : root.findAccessibilityNodeInfosByText(label)) {
+                    if (label.contentEquals(String.valueOf(node.getText())) && (!selected || node.isSelected())) return;
+                }
+            }
+            SystemClock.sleep(120);
+        } while (SystemClock.elapsedRealtime() < until);
+        throw new AssertionError("Missing launcher destination " + label);
+    }
+
+    private void launch(Kind kind, int button, Class<?> target, boolean call) throws Exception {
+        foreground();
+        Instrumentation.ActivityMonitor monitor = tests.addMonitor(target.getName(), null, false);
+        try {
+            click(kind,button);
+            android.app.Activity page = tests.waitForMonitorWithTimeout(monitor,6000);
+            check(page!=null, kind.key + " opens " + target.getSimpleName());
+            check(page.getIntent().getBooleanExtra("arete.call",false)==call,kind.key + " call mode");
+            tests.runOnMainSync(page::finish);
+        } finally {
+            tests.removeMonitor(monitor);
         }
     }
 

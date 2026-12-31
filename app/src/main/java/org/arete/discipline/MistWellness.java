@@ -9,7 +9,7 @@ import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.PathMeasure;
+import android.graphics.Typeface;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
@@ -91,10 +91,12 @@ final class MistWellness {
             }
             if (hourly) forecast = LauncherOutdoors.hourly(c, city, now);
         }
-        text(v, R.id.mist_sky_title, title, ink, compact || title.length() > 15 ? 16 : 21);
-        text(v, R.id.mist_sky_place, place, muted, compact ? 11 : 13);
-        text(v, R.id.mist_sky_status, caption, ink, compact ? 12 : 14);
-        text(v, R.id.mist_sky_mode, setup ? "" : hourly ? "Daylight ↗" : "Hourly ↗", muted, compact ? 11 : 13);
+        int span = width - 32;
+        text(c, v, R.id.mist_sky_title, title, ink, compact || title.length() > 15 ? 16 : 21, span * 3 / 5 - 4);
+        text(c, v, R.id.mist_sky_place, place, muted, compact ? 11 : 13, span * 2 / 5);
+        text(c, v, R.id.mist_sky_status, caption, ink, compact ? 12 : 14, span * 2 / 3 - 3);
+        text(c, v, R.id.mist_sky_mode, setup ? "" : hourly ? "Daylight ↗" : "Hourly ↗",
+            muted, compact ? 11 : 13, span / 3);
 
         StringBuilder spoken = new StringBuilder();
         v.setViewVisibility(R.id.mist_sky_art, hourly ? View.GONE : View.VISIBLE);
@@ -104,12 +106,16 @@ final class MistWellness {
             v.setImageViewBitmap(R.id.mist_sky_art, sky(width - 32, height - 84, dark, moon, fraction));
         } else if (forecast == null) {
             String status = "Hourly forecast unavailable";
-            text(v, R.id.mist_sky_missing, status, muted, 13);
+            text(c, v, R.id.mist_sky_missing, status, muted, 13, span);
             spoken.append(status).append(". ");
         } else {
             for (int i = 0; i < 4; i++) {
-                text(v, HOURS[i], forecast[i][0], muted, compact ? 10 : 12);
-                text(v, DEGREES[i], forecast[i][1], ink, compact ? 15 : 21);
+                String hour = forecast[i][0];
+                if (compact && !DateFormat.is24HourFormat(c)) {
+                    hour = hour.replace(":00 ", " ");
+                }
+                text(c, v, HOURS[i], hour, muted, compact ? 10 : 12, span / 4);
+                text(c, v, DEGREES[i], forecast[i][1], ink, compact ? 14 : 20, span / 4);
                 spoken.append(forecast[i][0]).append(", ").append(forecast[i][1]).append(". ");
             }
         }
@@ -147,21 +153,21 @@ final class MistWellness {
         LauncherWidgetHealth.Rest data = preview ? new LauncherWidgetHealth.Rest(462, 6248, "16:20") :
             LauncherWidgetHealth.rest(c, now, sleepVisible, stepsVisible);
         boolean compact = height < 131 || width < 253;
-        metric(c, v, id, true, sleepVisible, data.minutes, dark, compact, width, height);
-        metric(c, v, id, false, stepsVisible, data.steps, dark, compact, width, height);
+        metric(c, v, id, true, sleepVisible, data.minutes, dark, compact, width);
+        metric(c, v, id, false, stepsVisible, data.steps, dark, compact, width);
         String footer;
         if (!data.updated.isEmpty()) footer = "Updated " + data.updated + "  ·  Refresh ↗";
         else if (!sleepVisible && !stepsVisible) footer = "Health Connect ↗";
         else if (!HealthTilesData.isAvailable(c)) footer = Build.VERSION.SDK_INT < 34 ?
             "Requires Android 14 or later ↗" : "Check Health Connect ↗";
         else footer = "Open Aretē to update ↗";
-        text(v, R.id.mist_rest_open, footer, muted, compact ? 11 : 13);
+        text(c, v, R.id.mist_rest_open, footer, muted, compact ? 11 : 12, width - 24);
         v.setOnClickPendingIntent(R.id.mist_rest_open, MistWidgets.open(c, id, "health", ""));
         return v;
     }
 
     private static void metric(Context c, RemoteViews v, int id, boolean sleep, boolean visible,
-                               long total, boolean dark, boolean compact, int width, int height) {
+                               long total, boolean dark, boolean compact, int width) {
         int target = sleep ? R.id.mist_sleep_toggle : R.id.mist_steps_toggle;
         int eye = sleep ? R.id.mist_sleep_eye : R.id.mist_steps_eye;
         int title = sleep ? R.id.mist_sleep_title : R.id.mist_steps_title;
@@ -177,18 +183,35 @@ final class MistWellness {
             number = c.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED ? "No data" : "Connect ↘";
         } else if (!sleep) number = NumberFormat.getIntegerInstance().format(total);
         else number = total < 60 ? total + " min" : total / 60 + " h " + total % 60 + " m";
-        text(v, title, label, accent, compact ? 12 : 14);
-        text(v, value, number, ink, total < 0 ? compact ? 13 : 16 : compact ? 18 : width < 315 ? 21 : 24);
+        int padding = width < 260 ? 11 : 16;
+        int side = Math.round(padding * c.getResources().getDisplayMetrics().density);
+        v.setViewPadding(target, side, 0, side, 0);
+        int available = width / 2 - padding * 2 - 2;
+        text(c, v, title, label, accent, compact ? 12 : 14, available - 22);
+        int size = !visible || total < 0 ? compact ? 13 : 16 : compact ? 18 : width < 315 ? 20 : 22;
+        text(c, v, value, number, ink, size, available);
         v.setImageViewBitmap(eye, eye(accent, visible));
-        v.setImageViewBitmap(image, healthArt(width / 2 - 30, height - 103, sleep, total, dark));
+        v.setImageViewBitmap(image, healthArt(sleep, visible ? total : -1, dark));
         v.setContentDescription(target, label + ". " + (visible ? number + ". Tap to hide" : "Hidden. Tap to show"));
         v.setOnClickPendingIntent(target, MistWidgets.action(c, id, sleep ? "sleep" : "steps", ""));
     }
 
-    private static void text(RemoteViews v, int field, String text, int color, int size) {
+    /** Fit one line using the configured font scale and available launcher column width. */
+    private static void text(Context context, RemoteViews v, int field, String text,
+                             int color, int size, int widthDp) {
+        android.util.DisplayMetrics display = context.getResources().getDisplayMetrics();
+        float desired = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size, display);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        paint.setTextSize(desired);
+        float measured = paint.measureText(text);
+        float limit = Math.max(0, widthDp - 2) * display.density;
+        float fit = measured > limit ? desired * limit / measured : desired;
+        // Keep large fonts where they fit. A minimum prevents unreadable type for long city names.
+        float bounded = Math.max(10 * display.density, Math.min(size * 1.3f * display.density, fit));
         v.setTextViewText(field, text);
         v.setTextColor(field, color);
-        v.setTextViewTextSize(field, TypedValue.COMPLEX_UNIT_SP, size);
+        v.setTextViewTextSize(field, TypedValue.COMPLEX_UNIT_PX, bounded);
     }
 
     private static Paint stroke(int color, float width) {
@@ -222,7 +245,8 @@ final class MistWellness {
     }
 
     private static Bitmap sky(int width, int height, boolean dark, boolean moon, float fraction) {
-        Bitmap b = artwork(width, height);
+        // Keep the horizon low and wide, including on particularly tall One UI cells.
+        Bitmap b = artwork(width, Math.min(height, Math.round(width * .30f)));
         Canvas c = new Canvas(b);
         float w = b.getWidth(), h = b.getHeight();
         float r = Math.min(21, h * .115f);
@@ -266,53 +290,48 @@ final class MistWellness {
         c.drawPath(outer, p);
     }
 
-    /** Hidden metrics never affect a drawing, even when another widget is showing the same total. */
-    private static Bitmap healthArt(int width, int height, boolean sleep, long total, boolean dark) {
-        Bitmap b = artwork(width, height);
+    /**
+     * A fixed 110 by 56 drawing space keeps the dials circular. Both views use fitCenter,
+     * so a launcher can change either dimension without elongating the marks.
+     * The display scales are not personalized health goals. Totals remain uncapped in text.
+     */
+    private static Bitmap healthArt(boolean sleep, long total, boolean dark) {
+        Bitmap b = Bitmap.createBitmap(330, 168, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
-        float w = b.getWidth(), h = b.getHeight();
-        if (sleep) {
-            float stroke = Math.min(14, h * .132f);
-            Paint p = stroke(dark ? 0xff43425d : 0xffdcd7f3, stroke);
-            RectF face = new RectF(w * .075f, stroke, w * .925f, 2 * h - stroke * 2.6f);
-            c.drawArc(face, 180, 180, false, p);
-            int accent = dark ? 0xffc8bfff : 0xff8271d8;
+        c.scale(3, 3);
+        int track = sleep ? (dark ? 0xff504c69 : 0xffded8f4) : (dark ? 0xff325756 : 0xffc8e6e2);
+        int accent = sleep ? (dark ? 0xffc8bfff : 0xff7765c7) : (dark ? 0xff90e3bf : 0xff238b74);
+        int symbol = sleep ? (dark ? 0xffe4deff : 0xff6958b7) : (dark ? 0xffb2f1d9 : 0xff136555);
+        Paint p = stroke(track, 5.5f);
+        RectF face = new RectF(4, 2, 106, 104);
+        c.drawArc(face, 180, 180, false, p);
+        if (total > 0) {
+            float scale = sleep ? 720f : 10_000f;
             p.setColor(accent);
-            // A half dial spans twelve hours, independent of any personal sleep target.
-            if (total > 0) c.drawArc(face, 180, 180 * Math.min(720, total) / 720f, false, p);
-            p.setStyle(Paint.Style.FILL);
-            p.setColor(dark ? 0xffeee8ff : 0xff6958b7);
-            crescent(c, p, w * .5f, h * .69f, Math.min(w * .124f, h * .25f));
+            c.drawArc(face, 180, 180 * Math.min(1f, total / scale), false, p);
+        }
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(symbol);
+        if (sleep) {
+            crescent(c, p, 55, 40, 12);
         } else {
-            // Decorative walking path. Each waypoint stands for a thousand steps, not an hourly reading.
-            int accent = dark ? 0xff90e3bf : 0xff26977c;
-            float line = Math.min(6, h * .075f);
-            Paint p = stroke(total < 0 ? (dark ? 0xff466161 : 0xffb5d9d0) : accent, line);
-            Path trail = new Path();
-            trail.moveTo(w * .04f, h * .79f);
-            trail.cubicTo(w * .22f, h * .04f, w * .27f, h * 1.1f, w * .44f, h * .58f);
-            trail.cubicTo(w * .61f, h * .06f, w * .67f, h * .99f, w * .945f, h * .19f);
-            c.drawPath(trail, p);
-            if (total >= 0) {
-                p.setStyle(Paint.Style.FILL);
-                Path fill = new Path(trail);
-                fill.lineTo(w * .945f, h);
-                fill.lineTo(w * .04f, h);
-                fill.close();
-                p.setShader(new LinearGradient(0, 0, 0, h, dark ? 0x989ce3c9 : 0x6978d6b7,
-                    Color.TRANSPARENT, Shader.TileMode.CLAMP));
-                c.drawPath(fill, p);
-                p.setShader(null);
-                int marks = (int) Math.min(24, total / 1000L);
-                PathMeasure route = new PathMeasure(trail, false);
-                float[] point = new float[2];
-                p.setColor(dark ? 0xffedfff6 : 0xff136555);
-                for (int i = 1; i <= marks; i++) {
-                    route.getPosTan(route.getLength() * i / (marks + 1), point, null);
-                    c.drawCircle(point[0], point[1], line * .78f, p);
-                }
-                c.drawCircle(w * .945f, h * .19f, line * 1.37f, p);
-            }
+            c.drawCircle(57, 28, 3.3f, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(2.9f);
+            Path walker = new Path();
+            walker.moveTo(43, 42);
+            walker.lineTo(48, 39);
+            walker.lineTo(52, 34);
+            walker.lineTo(57, 35.5f);
+            walker.lineTo(61, 40);
+            walker.lineTo(66, 41);
+            walker.moveTo(56, 35.5f);
+            walker.lineTo(53, 43);
+            walker.lineTo(45, 52);
+            walker.moveTo(53, 43);
+            walker.lineTo(60, 47);
+            walker.lineTo(62, 53);
+            c.drawPath(walker, p);
         }
         return b;
     }

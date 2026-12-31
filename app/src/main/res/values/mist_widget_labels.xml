@@ -1,8 +1,8 @@
 <resources>
     <string name="mist_name_week">Day ahead</string>
-    <string name="mist_desc_week">Tap a date to see its first event, then open your calendar.</string>
+    <string name="mist_desc_week">Pick a day, check off tasks, add a task or call Aura. Resize for more items.</string>
     <string name="mist_name_tasks">One thing at a time</string>
-    <string name="mist_desc_tasks">Check off tasks or undo a check from your home screen.</string>
+    <string name="mist_desc_tasks">Finish your next task, undo a check, add a task or call Aura.</string>
     <string name="mist_name_habit">Little by little</string>
     <string name="mist_desc_habit">Log your daily habit. Tap its name to switch habits.</string>
     <string name="mist_name_aura">A voice shortcut</string>

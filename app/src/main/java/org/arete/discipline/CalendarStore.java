@@ -245,11 +245,15 @@ final class CalendarStore {
     /** The launcher can outlive the process. Keep only the repeat cadence on a checked
      * task so another tap today can restore it, even after a cold start. */
     boolean toggleWidgetTask(String id, LocalDate day, boolean expectedDone) {
+        return toggleWidgetTask(id, day, day, expectedDone);
+    }
+
+    boolean toggleWidgetTask(String id, LocalDate day, LocalDate due, boolean expectedDone) {
         synchronized (LOCK) {
             if (!LocalDate.now().equals(day)) return false;
             Store store = new Store(context);
             Row row = locate(store, id);
-            if (row == null || row.event || !day.equals(read(row.value, false).date)
+            if (row == null || row.event || !due.equals(read(row.value, false).date)
                     || row.value.optBoolean("done") != expectedDone) return false;
             JSONObject task = row.value;
             JSONObject undo = task.optJSONObject(WIDGET_UNDO);

@@ -23,7 +23,7 @@ Aretē is a native daily planner for Android 8.0 and newer. Bring your calendar,
 - **Calendar** opens within Plan and includes a swipeable week, expandable month, search, and a daily agenda. The Aretē date picker offers Today, month navigation, and a jump to year. Pull down on the agenda handle or tap Show day brief to see your day at a glance.
 - **Tasks** supports local tasks, due dates, edits and completion. The calendar supports timed and untimed events. Existing Aretē tasks appear automatically.
 - **Habits** lets you create, edit, archive or delete a habit. Set or clear a daily alert in the habit editor. Archiving keeps check-ins. Deleting removes check-ins and scheduled reminders.
-- **Home-screen widgets** open under **You → Settings → Home-screen widgets**. Tap a name to request placement on supported launchers, or long-press an empty spot on your home screen and choose Widgets → Aretē. This version replaces all eight older widgets. Add the new designs after upgrading. Your saved plans and weather city stay on your device.
+- **Home-screen widgets** open under **You → Settings → Home-screen widgets**. Tap a name to request placement on supported launchers, or long-press an empty spot on your home screen and choose Widgets → Aretē. The eight widgets use the same launcher identities as 0.17.0. Long-press a widget and drag its handles to resize it. If a launcher keeps an old size, remove just that widget from the home screen and add it again.
 - **Spoken review** starts when opened. Morning covers the agenda, afternoon checks progress and remaining events, and evening recaps completions. Tap the glowing ring to stop or replay. Choose **Phone voice** to hear available sleep, step and workout totals locally through an installed offline speech voice. A verified account can enable online narration with Helios, Draco or Pandora. It uses the part of day, a wording variation, meeting, task and habit counts, plus the next timed event's time if available. Health Connect totals and event titles stay on your phone. When online narration is unavailable, the selected voice falls back to its phone style. In the evening, **Carry forward** moves selected unfinished tasks to tomorrow and clears their time and reminder.
 - **Aura** can draft an item locally or use the Aretē Cloudflare Worker when you sign in with a verified Aretē account. Cloud planning sends your typed request or transcribed dictation with the selected date and time zone. When automatic briefing is enabled and AI is connected, a separate request uses the meeting, open task and remaining habit counts, the date, time zone and previous wording style if available. Switch it off in **You → Settings → Aura settings**. [Cloudflare Worker](cloudflare/README.md)
 
@@ -31,8 +31,8 @@ Aretē is a native daily planner for Android 8.0 and newer. Bring your calendar,
 
 | Widget | What to tap |
 | --- | --- |
-| Day ahead | Select a weekday, return to today or open the appointment. An empty date lets you create an event. |
-| One thing at a time | Check off a task, tap again to undo, or open the whole list from the heading. |
+| Day ahead | Pick a date in the week strip. Drag the bottom edge down to see up to one, three or five tasks and events. Tick a task, tap its title for details, or use Call Aura and Add task. New tasks use the selected day. |
+| One thing at a time | Tick the circle to advance, tap Undo to bring the task back, or tap the heading for the list. A taller widget shows up to three tasks. Call Aura and Add task stay at the bottom. |
 | Little by little | Switch between active habits, log today or undo the check-in. |
 | A voice shortcut | Tap the orb to call Aura or the microphone for a quick draft. |
 | Afterglow | Tap to open the current spoken review. Use Carry forward in the evening to choose tasks for tomorrow. |

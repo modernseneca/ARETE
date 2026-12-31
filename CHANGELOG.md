@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.18.0
+
+- Select a day in the new week strip. Day ahead combines unfinished tasks and calendar events and shows up to one, three or five items depending on its height.
+- Call Aura and Add task stay within reach on Day ahead and One thing at a time. Add task uses the selected day on the week strip and today on the focus widget.
+- Check off tasks from either widget. Undo restores the task and its repeating reminder. One thing at a time advances to the next task and can show two more when enlarged.
+- Kept dates round, gave sleep and steps matching gauges and adjusted the habit ring, weather arc, review, voice shortcut and summary for different launcher sizes.
+- Updated the eight Android picker previews. The 0.17.0 widget providers and saved preferences are retained.
+
 ## 0.17.0
 
 - Replaced the eight older Android home-screen widgets with Day ahead, One thing at a time, Little by little, A voice shortcut, Afterglow, Before sunset, Rest and movement and Just enough.

@@ -1,6 +1,15 @@
 
 # Verification
 
+## Aretē 0.18.0
+
+- The signed GitHub test APK was installed over 0.17.0 on a disposable Android 16 emulator. Both versions use the same package and signing certificate.
+- Android registered and bound eight launcher providers. The test rendered 80 samples across light and dark modes, narrow and tall sizes, fixture and live layouts, and a 350 × 222 dp slot approximating the reported Galaxy proportions.
+- An Android widget host resized Day ahead to one, three and five rows, tapped all seven weekdays, returned to today, completed a task and used Undo in compact and expanded layouts. The tests covered duplicate and stale actions, the next task, and restoring the reminder schedule.
+- Android opened the task editor with the selected day from Day ahead and today's date from One thing at a time. An empty date opened the event editor. The tests also opened the calendar, task list, item details, habit list, city chooser, health settings, dictation sheet, three Call Aura shortcuts and the separate spoken review.
+- Habit switching, logging and Undo, health visibility toggles, daylight and hourly switching, summary cycling, timed delivery, repeat and snooze passed. The planner, Aura command, host and Worker tests passed. Android lint reported 0 errors and 117 warnings, including newer Android XML attributes and layout performance suggestions.
+- Health and weather checks used synthetic inputs. The emulator checks verify navigation to the speaking and listening screens. Physical One UI sizing, microphone input, online audio, live forecasts and a personal Health Connect feed still need real-device testing.
+
 ## Aretē 0.17.0
 
 The eight new Android widgets replace all eight original launcher providers. On an isolated Android 16 emulator, the installed package advertised exactly eight providers. An Android AppWidgetHost bound each one and received its RemoteViews. Tests selected an appointment and returned to today, completed and reopened a recurring task, switched and checked a habit, undid the check-in, toggled hourly weather, hid and revealed both health panels and cycled through the three summaries. The task undo restored the original repeat anchor.

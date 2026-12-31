@@ -20,11 +20,11 @@ public abstract class MistWidgets extends AppWidgetProvider {
     private final Kind kind;
     private MistWidgets(Kind kind) {this.kind=kind;}
     enum Kind {
-        WEEK(Week.class,"week",R.string.mist_name_week,R.string.mist_desc_week,332,154),
-        TASKS(Tasks.class,"tasks",R.string.mist_name_tasks,R.string.mist_desc_tasks,332,154),
+        WEEK(Week.class,"week",R.string.mist_name_week,R.string.mist_desc_week,332,246),
+        TASKS(Tasks.class,"tasks",R.string.mist_name_tasks,R.string.mist_desc_tasks,332,182),
         HABIT(Habit.class,"habit",R.string.mist_name_habit,R.string.mist_desc_habit,156,154),
         AURA(Aura.class,"aura",R.string.mist_name_aura,R.string.mist_desc_aura,332,68),
-        REVIEW(Review.class,"review",R.string.mist_name_review,R.string.mist_desc_review,332,154),
+        REVIEW(Review.class,"review",R.string.mist_name_review,R.string.mist_desc_review,332,96),
         SUNSET(Sunset.class,"sunset",R.string.mist_name_sunset,R.string.mist_desc_sunset,332,154),
         REST(Rest.class,"rest",R.string.mist_name_rest,R.string.mist_desc_rest,332,154),
         GLANCE(Glance.class,"glance",R.string.mist_name_glance,R.string.mist_desc_glance,332,68);
@@ -102,7 +102,16 @@ public abstract class MistWidgets extends AppWidgetProvider {
                 boolean landscape=c.getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
                 int width=b.getInt(landscape?AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH:AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
                 int height=b.getInt(landscape?AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT:AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
-                m.updateAppWidget(id,render(c,id,kind,now,dark,width>0?width:kind.width,height>0?height:kind.height,false));
+                if (width <= 0) width = kind.width;
+                if (height <= 0) height = kind.height;
+                if (android.os.Build.VERSION.SDK_INT >= 31) {
+                    android.util.SizeF exact = closestSize(b, width, height);
+                    if (exact != null) {
+                        width = Math.round(exact.getWidth());
+                        height = Math.round(exact.getHeight());
+                    }
+                }
+                m.updateAppWidget(id,render(c,id,kind,now,dark,width,height,false));
             } catch(RuntimeException unavailable) {
                 Log.w("AreteWidgets","Refresh failed for "+kind.key,unavailable);
                 RemoteViews safe=new RemoteViews(c.getPackageName(),R.layout.mist_fallback);
@@ -112,6 +121,26 @@ public abstract class MistWidgets extends AppWidgetProvider {
             }
         }
     }
+    // A launcher's legacy width and height bounds can describe different orientations.
+    // Use the nearest real pair when supplied, without duplicating bitmap-heavy RemoteViews.
+    @androidx.annotation.RequiresApi(31)
+    @SuppressWarnings("deprecation")
+    static android.util.SizeF closestSize(Bundle options, int width, int height) {
+        java.util.ArrayList<android.util.SizeF> sizes =
+            options.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES);
+        android.util.SizeF best = null;
+        float distance = Float.MAX_VALUE;
+        if (sizes != null) for (android.util.SizeF size : sizes) {
+            if (size == null || size.getWidth() < 1 || size.getHeight() < 1) continue;
+            float delta = Math.abs(size.getWidth()-width) + Math.abs(size.getHeight()-height);
+            if (delta < distance) {
+                best = size;
+                distance = delta;
+            }
+        }
+        return best;
+    }
+
     static RemoteViews render(Context c,int id,Kind kind,ZonedDateTime now,boolean dark,int w,int h,boolean preview) {
         return switch(kind) {
             case WEEK,TASKS,HABIT -> MistPlanner.render(c,id,kind.key,now,dark,w,h,preview);
@@ -150,7 +179,7 @@ public abstract class MistWidgets extends AppWidgetProvider {
             AppWidgetProviderInfo info=AppWidgetManager.getInstance(c).getAppWidgetInfo(id);
             if(info==null)return;
             Kind owner=switch(key) {
-                case "selectDay" -> Kind.WEEK;
+                case "selectDay","weekTask" -> Kind.WEEK;
                 case "task" -> Kind.TASKS;
                 case "checkin","habitNext" -> Kind.HABIT;
                 case "cycle" -> Kind.GLANCE;

@@ -46,9 +46,22 @@ final class WidgetPlannerChecks {
                 "selected weekday shows its own event");
             MistPlanner.act(c, WEEK, "selectDay", chosen.plusWeeks(1).toString());
             check(chosen.toString().equals(MistWidgets.prefs(c, WEEK).getString("selected", "")), "reject stale week");
-            check("No events".equals(label(c, OTHER, "week", now, R.id.mist_week_title)), "independent copies");
-            check("No events".equals(label(c, WEEK, "week", now.plusWeeks(1), R.id.mist_week_title)), "reset after rollover");
+            check("Nothing planned".equals(label(c, OTHER, "week", now, R.id.mist_week_title)), "independent copies");
+            check("Nothing planned".equals(label(c, WEEK, "week", now.plusWeeks(1), R.id.mist_week_title)), "reset after rollover");
             check(calendar.remove(event.id), "remove fixture appointment");
+            CalendarStore.Entry other = calendar.save(new CalendarStore.Entry(null, "Prepare brief", chosen,
+                null, null, "", false, false));
+            String weekly = today + "|" + chosen + "|";
+            check("Prepare brief".equals(label(c, WEEK, "week", now, R.id.mist_week_title)), "selected day task");
+            MistPlanner.act(c, WEEK, "weekTask", today.minusDays(1) + "|" + chosen + "|0|" + other.id);
+            MistPlanner.act(c, OTHER, "weekTask", weekly + "0|" + other.id);
+            check(!calendar.find(other.id).done, "ignore stale week or different selection");
+            MistPlanner.act(c, WEEK, "weekTask", weekly + "0|" + other.id);
+            MistPlanner.act(c, WEEK, "weekTask", weekly + "0|" + other.id);
+            check(calendar.find(other.id).done, "complete selected task exactly once");
+            check("Undo".equals(label(c, WEEK, "week", now, R.id.mist_week_reset)), "offer week undo");
+            MistPlanner.act(c, WEEK, "weekTask", weekly + "1|" + other.id);
+            check(!calendar.find(other.id).done && calendar.remove(other.id), "restore selected task");
 
             CalendarStore.Entry task = calendar.save(new CalendarStore.Entry(null, "Widget task", today,
                 null, null, "", false, false), 20);
