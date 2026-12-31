@@ -1,0 +1,11 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/mist_bar"
+    android:orientation="horizontal" android:gravity="center_vertical" android:padding="5dp" android:background="@drawable/mist_frame_pill_day">
+    <LinearLayout android:id="@+id/mist_primary" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">
+
+        <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="5dp">
+            <TextView android:id="@+id/mist_headline" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="18sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="sans-serif-medium" />
+            <TextView android:id="@+id/mist_subhead" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:fontFamily="sans-serif" android:layout_marginTop="1dp"/>
+        </LinearLayout>
+    </LinearLayout>
+    <TextView android:id="@+id/mist_cycle" android:layout_width="wrap_content" android:layout_height="match_parent" android:minWidth="65dp" android:maxWidth="114dp" android:paddingHorizontal="12dp" android:gravity="center" android:textSize="15sp" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false"/>
+</LinearLayout>

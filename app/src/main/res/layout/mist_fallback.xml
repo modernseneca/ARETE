@@ -1,0 +1,3 @@
+<TextView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/mist_retry"
+ android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:textColor="#312846"
+ android:textSize="15sp" android:background="@drawable/mist_frame_day" android:padding="10dp"/>

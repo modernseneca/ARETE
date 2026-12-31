@@ -1,0 +1,7 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp" android:minHeight="124dp"
+    android:minResizeWidth="208dp" android:minResizeHeight="118dp"
+    android:targetCellWidth="4" android:targetCellHeight="2" android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen" android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/mist_tasks" android:description="@string/mist_desc_tasks"
+    android:previewImage="@drawable/mist_preview_tasks"/>

@@ -1,0 +1,7 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="115dp" android:minHeight="124dp"
+    android:minResizeWidth="106dp" android:minResizeHeight="118dp"
+    android:targetCellWidth="2" android:targetCellHeight="2" android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen" android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/mist_habit" android:description="@string/mist_desc_habit"
+    android:previewImage="@drawable/mist_preview_habit"/>

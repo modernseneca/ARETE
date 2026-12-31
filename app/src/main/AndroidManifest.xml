@@ -44,45 +44,39 @@
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/>
             <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/><action android:name="android.intent.action.TIME_SET"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter>
         </receiver>
-        <receiver android:name=".LauncherWidgets$Agenda" android:exported="false"
-            android:label="@string/widget_title_agenda">
+        <activity-alias android:name=".MistLaunch" android:targetActivity=".CalendarActivity" android:exported="false"/>
+        <receiver android:name=".MistWidgets$Tap" android:exported="false"/>
+        <receiver android:name=".MistWidgets$Week" android:exported="false" android:label="@string/mist_name_week">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_agenda_info"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/mist_week_info"/>
         </receiver>
-        <receiver android:name=".LauncherWidgets$WeatherBrief" android:exported="false"
-            android:label="@string/widget_title_weather_brief">
+        <receiver android:name=".MistWidgets$Tasks" android:exported="false" android:label="@string/mist_name_tasks">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_weather_brief_info"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/mist_tasks_info"/>
         </receiver>
-        <receiver android:name=".LauncherWidgets$Daylight" android:exported="false"
-            android:label="@string/widget_title_daylight">
+        <receiver android:name=".MistWidgets$Habit" android:exported="false" android:label="@string/mist_name_habit">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_daylight_info"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/mist_habit_info"/>
         </receiver>
-        <receiver android:name=".LauncherWidgets$Steps" android:exported="false"
-            android:label="@string/widget_title_steps">
+        <receiver android:name=".MistWidgets$Aura" android:exported="false" android:label="@string/mist_name_aura">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_steps_info"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/mist_aura_info"/>
         </receiver>
-        <receiver android:name=".LauncherWidgets$Weather" android:exported="false"
-            android:label="@string/widget_title_weather">
+        <receiver android:name=".MistWidgets$Review" android:exported="false" android:label="@string/mist_name_review">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_weather_info"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/mist_review_info"/>
         </receiver>
-        <receiver android:name=".LauncherWidgets$Journey" android:exported="false"
-            android:label="@string/widget_title_travel">
+        <receiver android:name=".MistWidgets$Sunset" android:exported="false" android:label="@string/mist_name_sunset">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_travel_info"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/mist_sunset_info"/>
         </receiver>
-        <receiver android:name=".LauncherWidgets$Sleep" android:exported="false"
-            android:label="@string/widget_title_sleep">
+        <receiver android:name=".MistWidgets$Rest" android:exported="false" android:label="@string/mist_name_rest">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_sleep_info"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/mist_rest_info"/>
         </receiver>
-        <receiver android:name=".LauncherWidgets$Progress" android:exported="false"
-            android:label="@string/widget_title_progress">
+        <receiver android:name=".MistWidgets$Glance" android:exported="false" android:label="@string/mist_name_glance">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_progress_info"/>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/mist_glance_info"/>
         </receiver>
     </application>
 </manifest>

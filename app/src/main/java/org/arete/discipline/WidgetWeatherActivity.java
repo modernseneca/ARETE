@@ -32,7 +32,7 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Launcher help and the optional city shared by the Weather and Golden hour widgets. */
+/** Launcher help and the optional city shared by the Before sunset widgets. */
 public final class WidgetWeatherActivity extends Activity {
     private final ExecutorService searcher = Executors.newSingleThreadExecutor();
     private int ink, muted, pane, edge, primary, onPrimary;
@@ -88,10 +88,10 @@ public final class WidgetWeatherActivity extends Activity {
         setup.setBackground(surface(pane));
         setup.setPadding(dp(16), dp(14), dp(16), dp(16));
         add(body, setup, 21);
-        add(setup, label("Weather and Golden hour", 21, ink, true), 0);
+        add(setup, label("Before sunset", 21, ink, true), 0);
         current = label("", 15, ink, true);
         add(setup, current, 9);
-        add(setup, label("Search sends your city name to Open-Meteo. Widgets use the city you pick.", 14, muted, false), 8);
+        add(setup, label("Search sends your city name to Open-Meteo. Your selected city sets the forecast and local daylight times. Tap the sky on the widget to switch views.", 14, muted, false), 8);
 
         city = new EditText(this);
         city.setTextColor(ink);
@@ -128,6 +128,25 @@ public final class WidgetWeatherActivity extends Activity {
         });
         add(setup, clear, 10);
         add(body, label("Weather data by Open-Meteo", 12, muted, false), 12);
+        add(body,label("Add to your home screen",21,ink,true),24);
+        add(body,label("Anyone who sees your home screen may see your plans. Sleep and steps start hidden. Showing steps also lets Just enough show the count.",14,muted,false),8);
+        android.appwidget.AppWidgetManager manager=android.appwidget.AppWidgetManager.getInstance(this);
+        for(MistWidgets.Kind kind:MistWidgets.Kind.values()) {
+            LinearLayout card=column();
+            card.setBackground(surface(pane));
+            card.setPadding(dp(15),dp(12),dp(15),dp(12));
+            add(body,card,12);
+            String name=getString(kind.name);
+            if(manager!=null&&manager.isRequestPinAppWidgetSupported()) {
+                add(card,action("＋   "+name,false,()->{
+                    boolean sent;
+                    try {sent=manager.requestPinAppWidget(new android.content.ComponentName(this,kind.type),null,null);}
+                    catch(IllegalStateException|SecurityException unavailable){sent=false;}
+                    if(!sent)android.widget.Toast.makeText(this,"Open Widgets on your home screen and choose Aretē.",android.widget.Toast.LENGTH_LONG).show();
+                }),0);
+            } else add(card,label(name,17,ink,true),0);
+            add(card,label(getString(kind.description),14,muted,false),6);
+        }
         body.setFocusableInTouchMode(true);
         body.requestFocus();
         updateCity();
@@ -188,7 +207,7 @@ public final class WidgetWeatherActivity extends Activity {
 
     private void updateCity() {
         LauncherOutdoors.City saved = LauncherOutdoors.selected(this);
-        current.setText(saved == null ? "Choose a city for both widgets." : saved.description);
+        current.setText(saved == null ? "Choose a city to get started." : saved.description);
         clear.setVisibility(saved == null ? View.GONE : View.VISIBLE);
     }
 

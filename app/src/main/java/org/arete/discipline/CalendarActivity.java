@@ -226,6 +226,28 @@ public final class CalendarActivity extends Activity {
         String destination=intent.getStringExtra(LauncherWidgets.EXTRA_DESTINATION);
         intent.removeExtra(LauncherWidgets.EXTRA_DESTINATION);
         if(destination==null)return;
+        if(intent.getComponent()!=null&&(getPackageName()+".MistLaunch").equals(intent.getComponent().getClassName())) {
+            LocalDate selected=LocalDate.now();
+            String day=intent.getStringExtra(LauncherWidgets.EXTRA_EVENT_DAY);
+            if(day!=null)try {selected=LocalDate.parse(day);} catch(java.time.DateTimeException ignored) {}
+            switch(destination) {
+                case "callAura" -> { callAura(new LivingPlan(this,store,java.time.ZonedDateTime.now()).focus);return; }
+                case "dictate" -> {root.post(()->{if(!isFinishing()&&!isDestroyed())voice();});return;}
+                case "review" -> {showDailyReview();return;}
+                case "todo" -> {setDate(selected);openHomeSection(SECTION_TODO);return;}
+                case "addTask","addEvent" -> {
+                    boolean event="addEvent".equals(destination);
+                    setDate(selected);
+                    openHomeSection(event?SECTION_CALENDAR:SECTION_TODO);
+                    edit(null,event);
+                    return;
+                }
+                case "addHabit" -> {
+                    setDate(selected);openHomeSection(SECTION_HABITS);editHabit(null,"");return;
+                }
+                case "agenda" -> {setDate(selected);openHomeSection(SECTION_CALENDAR);return;}
+            }
+        }
         switch(destination) {
             case "today" -> {
                 selectTab(HOME);
@@ -248,28 +270,8 @@ public final class CalendarActivity extends Activity {
                 JSONObject habit=id==null?null:new Store(this).find("habits",id);
                 if(habit!=null&&!isArchived(habit))showHabit(habit);
             }
-            case "agenda", "journey" -> {
-                LocalDate day=LocalDate.now();
-                Entry event=null;
-                if("journey".equals(destination)) {
-                    String id=intent.getStringExtra(LauncherWidgets.EXTRA_EVENT_ID);
-                    String selectedDay=intent.getStringExtra(LauncherWidgets.EXTRA_EVENT_DAY);
-                    if(id!=null)event=store.find(id);
-                    if(event!=null&&event.event)day=event.date;
-                    else if(selectedDay!=null) {
-                        try {day=LocalDate.parse(selectedDay);}
-                        catch(java.time.DateTimeException ignored) {}
-                    }
-                }
-                setDate(day);
-                openHomeSection(SECTION_CALENDAR);
-                if(event!=null&&event.event)showEntry(event);
-            }
+            case "agenda" -> {setDate(LocalDate.now());openHomeSection(SECTION_CALENDAR);}
             case "health" -> connectionsSettings();
-            case "progress" -> {
-                setDate(LocalDate.now());
-                openHomeSection(SECTION_HABITS);
-            }
         }
     }
 

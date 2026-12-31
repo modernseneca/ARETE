@@ -30,7 +30,7 @@ import java.util.concurrent.Executors;
 
 import javax.net.ssl.HttpsURLConnection;
 
-/** City-level weather and an on-device photographically useful daylight window. */
+/** City-level weather and an on-device calculation of sunrise and sunset. */
 final class LauncherOutdoors {
     private static final String FILE = "arete_widget_outdoors";
     private static final String SEARCH_HOST = "geocoding-api.open-meteo.com";
@@ -112,38 +112,25 @@ final class LauncherOutdoors {
         return cities;
     }
 
-    static LauncherWidgets.Tile tile(Context context, LauncherWidgets.Kind kind, ZonedDateTime now, boolean dark) {
-        City city = selected(context);
-        boolean summaryCard = kind == LauncherWidgets.Kind.WEATHER_BRIEF;
-        boolean weather = summaryCard || kind == LauncherWidgets.Kind.WEATHER;
-        String name = summaryCard ? "Weather brief" : weather ? "Weather" : "Golden hour";
-        if (city == null) return new LauncherWidgets.Tile(name, "Choose a city", "Tap to set up", "", "", "", -1, dark);
-        if (!weather) return goldenHour(context, city, now, dark);
+    static String conditions(Context context, City city, ZonedDateTime now) {
         SharedPreferences saved = prefs(context);
+        if (saved.getInt("city", 0) != city.id) return "Checking weather…";
         refreshForecast(context, city, saved);
-        long elapsed = System.currentTimeMillis() - saved.getLong("observed", 0);
+        long elapsed = now.toInstant().toEpochMilli() - saved.getLong("observed", 0);
         if (elapsed < 0 || elapsed >= WEATHER_EXPIRES) {
-            String status = saved.getBoolean("offline", false) ? "Weather unavailable" : "Checking weather…";
-            return new LauncherWidgets.Tile(name, "—", city.name, status, "", "", -1, dark);
+            return saved.getBoolean("offline", false) ? "Weather unavailable" : "Checking weather…";
         }
-        int humidity = saved.getInt("humidity", -1);
-        String temperature = saved.getInt("degrees", 0) + "°";
+        int degrees = saved.getInt("degrees", 0);
         String summary = elapsed < WEATHER_REFRESH ? description(saved.getInt("conditions", -1)) : "Last update";
-        if (summaryCard) {
-            String feelsLike = saved.contains("feels") ? "Feels like " + saved.getInt("feels", 0) + "° · " : "";
-            String details = feelsLike + summary;
-            return new LauncherWidgets.Tile(name, temperature + " in " + city.name, details,
-                humidity < 0 ? "" : humidity + "% humidity", "", "", -1, dark);
-        }
-        return new LauncherWidgets.Tile(name, temperature, city.name, summary,
-            humidity < 0 ? "" : humidity + "%", "", humidity, dark);
+        return degrees + "° · " + summary;
     }
 
     private static synchronized void refreshForecast(Context context, City city, SharedPreferences saved) {
         long now = System.currentTimeMillis();
         long previous = saved.getLong("observed", 0);
         long retry = saved.getLong("retry", 0);
-        if (inFlight || previous <= now && now - previous < WEATHER_REFRESH || retry > now && retry - now <= RETRY_DELAY) return;
+        if (inFlight || saved.contains("hourly") && previous <= now && now - previous < WEATHER_REFRESH
+                || retry > now && retry - now <= RETRY_DELAY) return;
         Context app = context.getApplicationContext();
         inFlight = true;
         saved.edit().putLong("retry", now + RETRY_DELAY).apply();
@@ -152,18 +139,20 @@ final class LauncherOutdoors {
                 Uri uri = new Uri.Builder().scheme("https").authority(FORECAST_HOST).path("v1/forecast")
                     .appendQueryParameter("latitude", String.valueOf(Math.round(city.latitude * 100) / 100.0))
                     .appendQueryParameter("longitude", String.valueOf(Math.round(city.longitude * 100) / 100.0))
-                    .appendQueryParameter("current", "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code").build();
-                JSONObject current = get(uri).getJSONObject("current");
+                    .appendQueryParameter("current", "temperature_2m,weather_code")
+                    .appendQueryParameter("hourly", "temperature_2m")
+                    .appendQueryParameter("forecast_hours", "12")
+                    .appendQueryParameter("timeformat", "unixtime").build();
+                JSONObject forecast = get(uri);
+                JSONObject current = forecast.getJSONObject("current");
                 double degrees = current.getDouble("temperature_2m");
-                double apparent = current.optDouble("apparent_temperature");
-                int humidity = current.optInt("relative_humidity_2m", -1);
                 if (!Double.isFinite(degrees) || degrees < -100 || degrees > 80) throw new IOException("Missing temperature");
                 if (saved.getInt("city", 0) == city.id) {
                     SharedPreferences.Editor result = saved.edit().putLong("observed", System.currentTimeMillis())
-                        .putInt("degrees", (int)Math.round(degrees)).putInt("humidity", humidity >= 0 && humidity <= 100 ? humidity : -1)
+                        .putInt("degrees", (int)Math.round(degrees)).remove("humidity").remove("feels")
                         .putInt("conditions", current.optInt("weather_code", -1)).putBoolean("offline", false);
-                    if (Double.isFinite(apparent)) result.putInt("feels", (int)Math.round(apparent));
-                    else result.remove("feels");
+                    JSONObject hourly = forecast.optJSONObject("hourly");
+                    result.putString("hourly", hourly == null ? "{}" : hourly.toString());
                     result.apply();
                 }
             } catch (IOException | JSONException | RuntimeException failure) {
@@ -173,6 +162,38 @@ final class LauncherOutdoors {
                 new Handler(Looper.getMainLooper()).post(() -> LauncherWidgets.refresh(app));
             }
         });
+    }
+
+    /** UTC instants keep these columns in chronological order through daylight-saving changes. */
+    static String[][] hourly(Context context, City city, ZonedDateTime now) {
+        SharedPreferences saved = prefs(context);
+        long elapsed = now.toInstant().toEpochMilli() - saved.getLong("observed", 0);
+        if (city.id != saved.getInt("city", 0) || elapsed < 0 || elapsed >= WEATHER_EXPIRES) return null;
+        try {
+            JSONObject hours = new JSONObject(saved.getString("hourly", "{}"));
+            DateTimeFormatter clock = DateTimeFormatter.ofPattern(DateFormat.is24HourFormat(context) ? "HH:mm" : "h:mm a");
+            return fourHours(hours, now.withZoneSameInstant(city.zone), clock);
+        } catch (JSONException invalid) { return null; }
+    }
+
+    static String[][] fourHours(JSONObject hours, ZonedDateTime now, DateTimeFormatter clock) {
+        JSONArray times = hours.optJSONArray("time"), temperatures = hours.optJSONArray("temperature_2m");
+        if (times == null || temperatures == null) return null;
+        String[][] rows = new String[4][2];
+        long current = now.toEpochSecond(), previous = 0;
+        int n = 0;
+        for (int i = 0; i < times.length(); i++) {
+            long time = times.optLong(i);
+            if (time <= current) continue;
+            if (n == 0 ? time > current + 3600 : time != previous + 3600) return null;
+            double temp = temperatures.optDouble(i);
+            if (!Double.isFinite(temp) || temp < -100 || temp > 80) return null;
+            rows[n][0] = clock.format(Instant.ofEpochSecond(time).atZone(now.getZone()));
+            rows[n][1] = Math.round(temp) + "°";
+            previous = time;
+            if (++n == 4) return rows;
+        }
+        return null;
     }
 
     private static JSONObject get(Uri uri) throws IOException {
@@ -212,40 +233,13 @@ final class LauncherOutdoors {
         };
     }
 
-    private static LauncherWidgets.Tile goldenHour(Context context, City city, ZonedDateTime now, boolean dark) {
-        ZonedDateTime here = now.withZoneSameInstant(city.zone);
-        Instant time = here.toInstant();
-        Window morning = solarWindow(here.toLocalDate(), city, true);
-        Window evening = solarWindow(here.toLocalDate(), city, false);
-        Window next = morning != null && time.isBefore(morning.end) ? morning
-            : evening != null && time.isBefore(evening.end) ? evening : solarWindow(here.toLocalDate().plusDays(1), city, true);
-        if (next == null) return new LauncherWidgets.Tile("Golden hour", "—", city.name, "No calculated window", "", "", -1, dark);
-        DateTimeFormatter format = DateTimeFormatter.ofPattern(DateFormat.is24HourFormat(context) ? "HH:mm" : "h:mm a");
-        String start = format.format(next.start.atZone(city.zone));
-        String end = format.format(next.end.atZone(city.zone));
-        boolean active = !time.isBefore(next.start);
-        boolean tomorrow = !next.start.atZone(city.zone).toLocalDate().equals(here.toLocalDate());
-        int progress = active ? (int) (100 * Duration.between(next.start, time).getSeconds()
-            / Duration.between(next.start, next.end).getSeconds()) : 0;
-        String caption = active ? "Ends in " + remaining(Duration.between(time, next.end))
-            : (tomorrow ? "Tomorrow morning" : "Starts in " + remaining(Duration.between(time, next.start)));
-        return new LauncherWidgets.Tile("Golden hour", active ? "Now" : start, caption, city.name, start, end, progress, dark);
-    }
-
-    private static String remaining(Duration duration) {
-        long minutes = Math.max(1, (duration.getSeconds() + 59) / 60);
-        if (minutes < 60) return minutes + " min";
-        long remainder = minutes % 60;
-        return minutes / 60 + "h" + (remainder == 0 ? "" : " " + remainder + "m");
-    }
-
     static final class Window {
         final Instant start, end;
         Window(Instant start, Instant end) { this.start = start; this.end = end; }
     }
 
-    // NOAA solar-position approximation. The golden band here runs from –4° to +6° elevation.
-    static Window solarWindow(LocalDate localDate, City city, boolean sunrise) {
+    // NOAA solar-position approximation with the standard horizon for atmospheric refraction.
+    static Window daylight(LocalDate localDate, City city) {
         double phase = 2 * Math.PI * (localDate.getDayOfYear() - 1) / localDate.lengthOfYear();
         double equation = 229.18 * (.000075 + .001868 * Math.cos(phase) - .032077 * Math.sin(phase)
             - .014615 * Math.cos(2 * phase) - .040849 * Math.sin(2 * phase));
@@ -253,12 +247,12 @@ final class LauncherOutdoors {
             - .006758 * Math.cos(2 * phase) + .000907 * Math.sin(2 * phase)
             - .002697 * Math.cos(3 * phase) + .001480 * Math.sin(3 * phase);
         double latitude = Math.toRadians(city.latitude);
-        double low = hourAngle(latitude, declination, -4), high = hourAngle(latitude, declination, 6);
-        if (!Double.isFinite(low) || !Double.isFinite(high)) return null;
+        double angle = hourAngle(latitude, declination, -0.833);
+        if (!Double.isFinite(angle)) return null;
         double noon = 720 - 4 * city.longitude - equation;
         Instant midnight = localDate.atStartOfDay(ZoneOffset.UTC).toInstant();
-        Instant start = midnight.plusSeconds(Math.round(60 * (noon + (sunrise ? -4 * low : 4 * high))));
-        Instant end = midnight.plusSeconds(Math.round(60 * (noon + (sunrise ? -4 * high : 4 * low))));
+        Instant start = midnight.plusSeconds(Math.round(60 * (noon - 4 * angle)));
+        Instant end = midnight.plusSeconds(Math.round(60 * (noon + 4 * angle)));
         int shift = Math.toIntExact(java.time.temporal.ChronoUnit.DAYS.between(start.atZone(city.zone).toLocalDate(), localDate));
         if (shift != 0) { start = start.plusSeconds(shift * 86_400L); end = end.plusSeconds(shift * 86_400L); }
         return end.isAfter(start) ? new Window(start, end) : null;

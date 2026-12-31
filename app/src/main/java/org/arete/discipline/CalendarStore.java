@@ -26,6 +26,7 @@ final class CalendarStore {
     private static final String START = "calendarStart";
     private static final String END = "calendarEnd";
     private static final String NOTES = "calendarNotes";
+    private static final String WIDGET_UNDO = "widgetRepeatUndo";
     private static final Object LOCK = new Object();
     // Only the visible Undo action owns this snapshot. No task data is kept after it goes away.
     private static WeakReference<CompletionUndo> pendingUndo = new WeakReference<>(null);
@@ -241,6 +242,34 @@ final class CalendarStore {
         }
     }
 
+    /** The launcher can outlive the process. Keep only the repeat cadence on a checked
+     * task so another tap today can restore it, even after a cold start. */
+    boolean toggleWidgetTask(String id, LocalDate day, boolean expectedDone) {
+        synchronized (LOCK) {
+            if (!LocalDate.now().equals(day)) return false;
+            Store store = new Store(context);
+            Row row = locate(store, id);
+            if (row == null || row.event || !day.equals(read(row.value, false).date)
+                    || row.value.optBoolean("done") != expectedDone) return false;
+            JSONObject task = row.value;
+            JSONObject undo = task.optJSONObject(WIDGET_UNDO);
+            int minutes = repeatMinutes(row);
+            long anchor = task.optLong(RepeatReminder.ANCHOR);
+            boolean restore = expectedDone && undo != null && day.toString().equals(task.optString("completedOn"))
+                    && task.optString("reminder").isEmpty()
+                    && RepeatReminder.valid(undo.optLong("anchor"), undo.optInt("minutes"));
+            updateTaskCompletion(task, !expectedDone);
+            if (!expectedDone && RepeatReminder.valid(anchor, minutes)) {
+                Store.put(task, WIDGET_UNDO, Store.obj("anchor", anchor, "minutes", minutes));
+            } else if (restore) {
+                Store.put(task, RepeatReminder.MINUTES, undo.optInt("minutes"));
+                Store.put(task, RepeatReminder.ANCHOR, undo.optLong("anchor"));
+            }
+            store.save();
+            return true;
+        }
+    }
+
     Entry setDone(String id, boolean done) {
         synchronized (LOCK) {
             Store store = new Store(context);
@@ -259,6 +288,7 @@ final class CalendarStore {
             CompletionUndo pending = pendingUndo.get();
             if (pending != null && pending.id.equals(task.optString("id"))) pendingUndo.clear();
         }
+        task.remove(WIDGET_UNDO);
         if(!done)task.remove("completedOn");
         else if(!task.optBoolean("done"))Store.put(task,"completedOn",Store.today());
         if(done)clearRepeat(task);
@@ -394,6 +424,7 @@ final class CalendarStore {
     }
 
     private static void clearRepeat(JSONObject task) {
+        task.remove(WIDGET_UNDO);
         task.remove(RepeatReminder.MINUTES);
         task.remove(RepeatReminder.ANCHOR);
     }

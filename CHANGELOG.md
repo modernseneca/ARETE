@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.17.0
+
+- Replaced the eight older Android home-screen widgets with Day ahead, One thing at a time, Little by little, A voice shortcut, Afterglow, Before sunset, Rest and movement and Just enough.
+- Choose widgets in Settings or use Android’s widget picker. Existing placements of older widgets need to be added again using the new designs.
+- Added weekday selection, task completion and undo, habit switching, quick dictation, Aura calls, spoken reviews, hourly temperatures and a rotating daily summary.
+- Sleep and steps start hidden. Tap each half to control visibility. Weather uses your selected city.
+- Added Android tests for widget placement, actions, timing, permission changes and rendering in both themes.
+
 ## 0.16.0
 
 - Open the morning, afternoon or evening review from an animated landscape on Today. Reduced motion and battery saver keep it still.

@@ -23,9 +23,24 @@ Aretē is a native daily planner for Android 8.0 and newer. Bring your calendar,
 - **Calendar** opens within Plan and includes a swipeable week, expandable month, search, and a daily agenda. The Aretē date picker offers Today, month navigation, and a jump to year. Pull down on the agenda handle or tap Show day brief to see your day at a glance.
 - **Tasks** supports local tasks, due dates, edits and completion. The calendar supports timed and untimed events. Existing Aretē tasks appear automatically.
 - **Habits** lets you create, edit, archive or delete a habit. Set or clear a daily alert in the habit editor. Archiving keeps check-ins. Deleting removes check-ins and scheduled reminders.
-- **Home-screen widgets** are available in Android's widget picker under **Aretē**. Choose Agenda, Golden hour, Steps, Weather, Weather Brief, Travel, Sleep clock, or Daily progress. They follow Aretē's appearance setting. Steps and Sleep clock can show Health Connect totals from the most recent time Aretē was open. Travel uses upcoming travel entries from the calendar. Choose a city for both weather layouts and Golden hour in **Settings → Home-screen widgets**. [Weather data by Open-Meteo](https://open-meteo.com/en/docs) · [Solar position calculations from NOAA](https://gml.noaa.gov/grad/solcalc/solareqns.PDF)
+- **Home-screen widgets** open under **You → Settings → Home-screen widgets**. Tap a name to request placement on supported launchers, or long-press an empty spot on your home screen and choose Widgets → Aretē. This version replaces all eight older widgets. Add the new designs after upgrading. Your saved plans and weather city stay on your device.
 - **Spoken review** starts when opened. Morning covers the agenda, afternoon checks progress and remaining events, and evening recaps completions. Tap the glowing ring to stop or replay. Choose **Phone voice** to hear available sleep, step and workout totals locally through an installed offline speech voice. A verified account can enable online narration with Helios, Draco or Pandora. It uses the part of day, a wording variation, meeting, task and habit counts, plus the next timed event's time if available. Health Connect totals and event titles stay on your phone. When online narration is unavailable, the selected voice falls back to its phone style. In the evening, **Carry forward** moves selected unfinished tasks to tomorrow and clears their time and reminder.
 - **Aura** can draft an item locally or use the Aretē Cloudflare Worker when you sign in with a verified Aretē account. Cloud planning sends your typed request or transcribed dictation with the selected date and time zone. When automatic briefing is enabled and AI is connected, a separate request uses the meeting, open task and remaining habit counts, the date, time zone and previous wording style if available. Switch it off in **You → Settings → Aura settings**. [Cloudflare Worker](cloudflare/README.md)
+
+## On your home screen
+
+| Widget | What to tap |
+| --- | --- |
+| Day ahead | Select a weekday, return to today or open the appointment. An empty date lets you create an event. |
+| One thing at a time | Check off a task, tap again to undo, or open the whole list from the heading. |
+| Little by little | Switch between active habits, log today or undo the check-in. |
+| A voice shortcut | Tap the orb to call Aura or the microphone for a quick draft. |
+| Afterglow | Tap to open the current spoken review. Use Carry forward in the evening to choose tasks for tomorrow. |
+| Before sunset | Choose a city, then tap the sky to switch between daylight and four hourly temperatures. Tap the city to change it. |
+| Rest and movement | Independently reveal or hide sleep and steps. Open Aretē to refresh permitted Health Connect totals. |
+| Just enough | Tap the right-hand pill to cycle through the next item, progress and habits. Tap the main text to open the relevant screen. |
+
+Home-screen details can be seen by anyone with access to the launcher. Rest and movement hides both totals initially. Revealing steps lets Just enough show the current step count in place of task progress. Weather uses the selected city, with forecasts from [Open-Meteo](https://open-meteo.com/en/docs) and [NOAA solar calculations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). Data may lag while Android throttles background updates.
 
 ## About and support
 

@@ -1,6 +1,16 @@
 
 # Verification
 
+## Aretē 0.17.0
+
+The eight new Android widgets replace all eight original launcher providers. On an isolated Android 16 emulator, the installed package advertised exactly eight providers. An Android AppWidgetHost bound each one and received its RemoteViews. Tests selected an appointment and returned to today, completed and reopened a recurring task, switched and checked a habit, undid the check-in, toggled hourly weather, hid and revealed both health panels and cycled through the three summaries. The task undo restored the original repeat anchor.
+
+A separate launcher check pinned A voice shortcut and Afterglow to the emulator home screen. Tapping the orb opened an Aura call. The microphone opened the quick planner and the play control opened the current afternoon review. The test image had no speech service, so these checks exercised the typing and transcript fallbacks. Android also rendered each widget at regular and compact sizes in both themes. The regular samples form the picker previews.
+
+Weather and health checks used synthetic inputs including missing temperatures, clock changes, stale observations and revoked access. No real Health Connect records were used. Physical Samsung launcher sizing, live weather service availability, Google login, microphone capture and online Aura playback still require a phone check. Debug, Android test and release bundle builds passed. Lint reported zero errors and 112 warnings. The APK signing certificate matches 0.16.0.
+
+To repeat the optional binding check on a disposable emulator, allow the test package to bind widgets with `adb shell appwidget grantbind --package org.arete.discipline --user 0`, run `adb shell am instrument -w -r -e widgetHost true org.arete.discipline.test/org.arete.discipline.NativeChecks` and revoke the temporary permission with `adb shell appwidget revokebind --package org.arete.discipline --user 0`. Use the same app and test build and grant notifications first. The test resets planner data.
+
 ## Aretē 0.16.0
 
 The GitHub APK targets Android 16 and accepts Android 8.0 and later. Its signing certificate matches 0.15.0. These checks used an isolated Android 16 emulator and synthetic entries.

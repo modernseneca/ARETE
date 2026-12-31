@@ -3,73 +3,65 @@ package org.arete.discipline;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.os.Build;
 import android.text.format.DateFormat;
 
-import java.text.NumberFormat;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 
 /** Stores only the current foreground aggregate for active health widgets. */
 final class LauncherWidgetHealth {
     private static final String PREFS = "arete_widget_health";
-    private static final String STEPS = "steps", SLEEP = "sleep", WORKOUT = "workout";
+    private static final String STEPS = "steps", SLEEP = "sleep";
 
     private LauncherWidgetHealth() {}
 
-    static void cache(Context context, HealthTilesData.Snapshot data, ZonedDateTime now, boolean steps, boolean sleep) {
+    static void cache(Context context, HealthTilesData.Snapshot data, ZonedDateTime now, boolean rest) {
+        if (!rest) {
+            prune(context, false);
+            return;
+        }
         SharedPreferences.Editor change = preferences(context).edit().clear()
             .putString("day", day(now)).putLong("observedAt", now.toInstant().toEpochMilli());
-        store(change, STEPS, data.steps, steps && granted(context, HealthTilesData.READ_STEPS));
-        store(change, SLEEP, data.sleepMinutes, sleep && granted(context, HealthTilesData.READ_SLEEP));
-        store(change, WORKOUT, data.exerciseMinutes, steps && granted(context, HealthTilesData.READ_EXERCISE));
+        store(change, STEPS, data.steps, granted(context, HealthTilesData.READ_STEPS));
+        store(change, SLEEP, data.sleepMinutes, granted(context, HealthTilesData.READ_SLEEP));
         change.apply();
     }
 
-    static void prune(Context context, boolean steps, boolean sleep) {
-        SharedPreferences.Editor change = preferences(context).edit();
-        if (!steps && !sleep) change.clear();
-        else {
-            if (!steps) change.remove(STEPS).remove(WORKOUT);
-            if (!sleep) change.remove(SLEEP);
-        }
-        change.apply();
-    }
-
-    static LauncherWidgets.Tile tile(Context context, LauncherWidgets.Kind kind, ZonedDateTime now, boolean dark) {
-        boolean steps = kind == LauncherWidgets.Kind.STEPS;
-        String permission = steps ? HealthTilesData.READ_STEPS : HealthTilesData.READ_SLEEP;
-        if (!HealthTilesData.isAvailable(context)) {
-            String hint = Build.VERSION.SDK_INT >= 34 ? "Health Connect unavailable" : "Requires Android 14 or later";
-            return empty(kind, hint, dark);
-        }
-        if (!granted(context, permission)) return empty(kind, "Connect Health Connect", dark);
+    static void prune(Context context, boolean rest) {
         SharedPreferences data = preferences(context);
-        if (!day(now).equals(data.getString("day", ""))) return empty(kind, "Open Aretē to update", dark);
-
-        long observed = data.getLong("observedAt", 0L);
-        if (observed > now.toInstant().toEpochMilli()) return empty(kind, "Open Aretē to update", dark);
-        long total = data.getLong(steps ? STEPS : SLEEP, -1L);
-        if (total < 0) return empty(kind, steps ? "No steps recorded today" : "No sleep measured last night", dark);
-
-        long workout = granted(context, HealthTilesData.READ_EXERCISE) ? data.getLong(WORKOUT, -1L) : -1L;
-        String time = "Updated " + java.time.Instant.ofEpochMilli(observed).atZone(now.getZone())
-            .format(DateTimeFormatter.ofPattern(DateFormat.is24HourFormat(context) ? "HH:mm" : "h:mm a"));
-        if (!steps) {
-            return new LauncherWidgets.Tile(kind.label, duration(total), "Last night", time, null, null, -1, dark);
+        if (!rest) {
+            if (!data.getAll().isEmpty()) data.edit().clear().apply();
+            return;
         }
-        String footer = workout >= 0 ? duration(workout) + " workout · " + time : time;
-        return new LauncherWidgets.Tile(kind.label, NumberFormat.getIntegerInstance().format(total), "Today",
-            footer, null, null, -1, dark);
+        SharedPreferences.Editor change = data.edit().remove("workout");
+        if (!granted(context, HealthTilesData.READ_STEPS)) change.remove(STEPS);
+        if (!granted(context, HealthTilesData.READ_SLEEP)) change.remove(SLEEP);
+        change.apply();
     }
 
-    private static LauncherWidgets.Tile empty(LauncherWidgets.Kind kind, String hint, boolean dark) {
-        return new LauncherWidgets.Tile(kind.label, "—", hint, null, null, null, -1, dark);
+    /** No records or history. Re-check grants and day boundaries before revealing either half. */
+    static final class Rest {
+        final long minutes, steps;
+        final String updated;
+        Rest(long minutes, long steps, String updated) {
+            this.minutes = minutes;
+            this.steps = steps;
+            this.updated = updated;
+        }
     }
 
-    private static String duration(long minutes) {
-        if (minutes < 60) return minutes + " min";
-        return minutes / 60 + "h " + minutes % 60 + "m";
+    static Rest rest(Context context, ZonedDateTime now, boolean showSleep, boolean showSteps) {
+        Rest none = new Rest(-1, -1, "");
+        if ((!showSleep && !showSteps) || !HealthTilesData.isAvailable(context)) return none;
+        SharedPreferences data = preferences(context);
+        long stamp = data.getLong("observedAt", 0);
+        if (!day(now).equals(data.getString("day", "")) || stamp <= 0
+                || stamp > now.toInstant().toEpochMilli()) return none;
+        long minutes = showSleep && granted(context, HealthTilesData.READ_SLEEP) ? data.getLong(SLEEP, -1) : -1;
+        long steps = showSteps && granted(context, HealthTilesData.READ_STEPS) ? data.getLong(STEPS, -1) : -1;
+        if (minutes < 0 && steps < 0) return none;
+        DateTimeFormatter format = DateTimeFormatter.ofPattern(DateFormat.is24HourFormat(context) ? "HH:mm" : "h:mm a");
+        return new Rest(minutes, steps, format.format(java.time.Instant.ofEpochMilli(stamp).atZone(now.getZone())));
     }
 
     private static String day(ZonedDateTime time) { return time.toLocalDate() + "|" + time.getZone().getId(); }

@@ -20,8 +20,10 @@ import java.util.zip.*;
 public final class NativeChecks extends Instrumentation {
     @Override public void onCreate(Bundle args) {
         super.onCreate(args);
+        host=args!=null&&"true".equals(args.getString("widgetHost"));
         start();
     }
+    private boolean host;
     void check(boolean v,String message) {
         if(!v)throw new AssertionError(message);
     }
@@ -478,6 +480,10 @@ public final class NativeChecks extends Instrumentation {
             checkDailyPlanning();
             checkReminderBoundaries();
             checkTaskUndo();
+            WidgetPlannerChecks.run(getTargetContext());
+            WidgetWellnessChecks.run(getTargetContext());
+            WidgetRenderChecks.run(this);
+            if(host)WidgetHostChecks.run(this);
             String delivery=checkTimedDelivery();
             again.data=Store.fresh();
             again.save();
@@ -485,7 +491,7 @@ public final class NativeChecks extends Instrumentation {
             finish(Activity.RESULT_OK,results);
         }
         catch(Throwable error) {
-            results.putString("stream","\nARETE_NATIVE_CHECKS: FAIL: "+error+"\n");
+            results.putString("stream","\nARETE_NATIVE_CHECKS: FAIL: "+android.util.Log.getStackTraceString(error)+"\n");
             finish(Activity.RESULT_CANCELED,results);
         }
     }
