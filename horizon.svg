@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 440" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="distant" x2="1" y2="0">
+      <stop stop-color="#9c82bf"/><stop offset=".46" stop-color="#f9b4a2"/><stop offset=".62" stop-color="#ffc8a3"/><stop offset=".85" stop-color="#b898c6"/><stop offset="1" stop-color="#9088c1"/>
+    </linearGradient>
+    <linearGradient id="mist" x2="1" y2=".2">
+      <stop stop-color="#8f83bd"/><stop offset=".23" stop-color="#ac90bf"/><stop offset=".48" stop-color="#db9fac"/><stop offset=".66" stop-color="#e8b7b2"/><stop offset=".88" stop-color="#887bb8"/><stop offset="1" stop-color="#7467a9"/>
+    </linearGradient>
+    <linearGradient id="ridge" x2="1" y2=".05">
+      <stop stop-color="#635e9d"/><stop offset=".36" stop-color="#8d79a4"/><stop offset=".59" stop-color="#bf90a5"/><stop offset=".79" stop-color="#7169a2"/><stop offset="1" stop-color="#505289"/>
+    </linearGradient>
+    <linearGradient id="shadow" x2="0" y2="1">
+      <stop stop-color="#515384"/><stop offset="1" stop-color="#29294d"/>
+    </linearGradient>
+    <linearGradient id="near" x2="0" y2="1">
+      <stop stop-color="#30305a"/><stop offset=".86" stop-color="#18172f"/>
+    </linearGradient>
+    <filter id="haze"><feGaussianBlur stdDeviation="3"/></filter>
+  </defs>
+  <g filter="url(#haze)">
+    <path fill="url(#distant)" opacity=".68" d="M-10 88Q80 124 149 150T252 164T359 173T520 157T660 148Q704 157 754 144T846 128T963 114Q995 111 1060 127T1177 130T1311 80T1426 53Q1475 52 1524 28T1610 3V440H-10Z"/>
+    <path fill="url(#mist)" opacity=".72" d="M-10 138Q84 137 153 161T248 187Q306 188 386 200T495 210T640 197T764 187Q793 189 878 159T965 145T1082 172Q1189 192 1326 143T1501 83T1610 56V440H-10Z"/>
+  </g>
+  <path fill="url(#ridge)" d="M0 159Q44 169 82 193T177 219Q244 220 307 235T406 248Q514 258 602 237T714 223T803 218Q899 198 1001 211T1170 212T1372 175Q1431 154 1488 145T1600 105V440H0Z"/>
+  <path fill="url(#shadow)" opacity=".79" d="M0 206Q65 231 98 233T169 249T278 263Q378 259 470 284T632 294T793 272Q871 263 934 272T1104 253Q1204 225 1281 225T1417 204Q1472 181 1513 184T1600 157V440H0Z"/>
+  <path fill="url(#shadow)" d="M0 249Q51 249 98 276T217 299Q310 296 390 311T552 329T715 318Q808 304 888 306T1027 326T1220 297Q1296 257 1357 260T1468 238T1600 213V440H0Z"/>
+  <path fill="url(#near)" d="M0 287Q64 308 121 314T226 337T383 355Q474 342 564 363T723 366Q833 345 890 357T1055 366T1234 340Q1318 313 1367 314T1485 295T1600 257V440H0Z"/>
+</svg>

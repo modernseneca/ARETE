@@ -1,12 +1,160 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Aretē · A day well lived.</title><link rel="icon" type="image/svg+xml" href="./arete-mark.svg"><meta name="color-scheme" content="light dark"><link rel="stylesheet" href="./style.css"></head>
-<body><a class="skip" href="#main">Skip to content</a>
-<header><a href="./" class="brand">Aretē</a><nav aria-label="Legal information"><a href="./privacy/">Privacy Policy</a><a href="./delete-account/">Delete account</a><a href="./terms/">Terms of Use</a></nav></header>
-<main id="main" class="home">
-<img src="./arete-mark.svg" alt="" width="88" height="88">
-<h1>Aretē</h1>
-<p class="tagline">A day well lived.</p>
-<p>Plan your day on Android with a calendar, tasks, reminders and habits in one place. Call Aura for a spoken briefing or ask to move a task. You decide which changes to keep.</p>
-<p>Use the planner on your device, or sign in with Google or email for connected features. Aretē uses your account to identify you and check access to online features.</p>
-<p>Read the <a href="privacy/">privacy policy</a> or find out <a href="delete-account/">how to delete your Aretē account</a>.</p></main><footer>Modern Seneca Studio <a href="https://github.com/modernseneca/ARETE">Aretē on GitHub</a></footer></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f8f5fc">
+  <title>Aretē · A day well lived.</title>
+  <meta name="description" content="An Android planner for tasks, calendars, habits and reminders. Talk through your day with Aura and keep the next thing on your home screen.">
+  <link rel="canonical" href="https://modernseneca.github.io/ARETE/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Aretē · A day well lived.">
+  <meta property="og:description" content="Plan your day on Android. Keep your calendar, tasks and habits together, and call Aura when plans change.">
+  <meta property="og:url" content="https://modernseneca.github.io/ARETE/">
+  <meta property="og:image" content="https://modernseneca.github.io/ARETE/today.png">
+  <meta property="og:image:alt" content="The Today screen in Aretē for Android">
+  <link rel="icon" type="image/svg+xml" href="./arete-mark.svg">
+  <link rel="preload" href="./Manrope.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="./home.css">
+  <script defer src="./home.js"></script>
+</head>
+<body>
+<a href="#main" class="skip">Skip to content</a>
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="symbols">
+  <symbol id="android" viewBox="0 0 24 24">
+    <path d="M2 17a10 10 0 0 1 20 0ZM7.2 8.4 4.8 4.5m12 3.9 2.4-3.9" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M7.2 13h.01m9.58 0h.01" stroke="var(--eye,#231f33)" stroke-width="2.2" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+  <symbol id="wave" viewBox="0 0 24 24"><path d="M2 10v4m5-8v12M12 2v20m5-15v10m5-8v6"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M7 4.7q0-1.5 1.4-.7l12 7.2q1.1.8 0 1.6L8.4 20q-1.4.8-1.4-.7Z"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+  <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4"/></symbol>
+</svg>
+<main id="main">
+  <div class="sky">
+    <header class="wrap">
+      <a class="brand" href="./"><img src="./arete-mark.svg" width="42" height="42" alt="">Aretē</a>
+      <nav aria-label="Main"><a href="#aura">Aura</a><a href="#widgets">Widgets</a><a class="privacy" href="./privacy/">Privacy Policy</a></nav>
+      <a href="https://github.com/modernseneca/ARETE" class="github">GitHub <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+    </header>
+    <section class="hero wrap" aria-labelledby="headline">
+      <div class="intro">
+        <h1 id="headline">A day<br>well lived<span>.</span></h1>
+        <p>Aretē brings your calendar, tasks and habits together. Pick one thing to focus on, then talk through the rest with Aura.</p>
+        <div class="actions">
+          <a class="download" href="https://github.com/modernseneca/ARETE/releases/latest"><svg aria-hidden="true"><use href="#android"/></svg>Get for Android</a>
+          <a class="listen" href="#aura"><svg aria-hidden="true"><use href="#wave"/></svg>Meet Aura</a>
+        </div>
+      </div>
+      <div class="device">
+        <img src="./today.png" alt="Aretē on Android. Today shows one task, an afternoon review from Aura, and habit progress." fetchpriority="high" width="1080" height="1920">
+      </div>
+    </section>
+  </div>
+
+  <section class="night" id="aura" aria-labelledby="aura-heading">
+    <div class="voice wrap">
+      <figure class="sample">
+        <button id="player" aria-label="Play Aura’s introduction" aria-describedby="voice-status" hidden>
+          <span class="orb">
+            <svg aria-hidden="true" class="playing"><use href="#pause"/></svg>
+            <svg aria-hidden="true" class="paused"><use href="#play"/></svg>
+          </span>
+        </button>
+        <figcaption>
+          <span id="voice-status" role="status">Hear Aura’s introduction</span>
+          <audio id="recording" controls preload="none" src="./aura_welcome.mp3"></audio>
+          <details><summary>Read transcript</summary><p>“Hi, I’m Aura. Welcome to Aretē. It’s an ancient Greek word for excellence. I’m here to help you make time for what matters, find your rhythm, and end each day feeling a little more accomplished.”</p></details>
+        </figcaption>
+      </figure>
+      <div>
+        <h2 id="aura-heading">Talk it through<br>with Aura.</h2>
+        <p>Start the morning with a spoken plan. Check in after lunch. In the evening, hear what you finished and choose what to carry into tomorrow.</p>
+        <p>Plans changed? Interrupt Aura and say <q>Move that to tomorrow at nine.</q> You confirm the new time before anything moves.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="showcase wrap" id="widgets" aria-labelledby="widget-heading">
+    <div class="selector">
+      <h2 id="widget-heading">Right on your<br>home screen.</h2>
+      <p>Eight Android widgets. Pick a pair to see how they fit together.</p>
+      <div id="widget-picker" aria-label="Widget preview pairs" role="group" hidden>
+        <button type="button" aria-pressed="true" aria-controls="plan">Plan the day</button>
+        <button type="button" aria-pressed="false" aria-controls="habit">Keep a rhythm</button>
+        <button type="button" aria-pressed="false" aria-controls="speak">Talk to Aura</button>
+        <button type="button" aria-pressed="false" aria-controls="outdoors">Check in</button>
+      </div>
+    </div>
+    <div class="gallery" aria-live="polite">
+      <figure id="plan">
+        <div class="wall rose" aria-hidden="true">
+          <div class="widget week">
+            <div class="row"><b>January</b><small>This week</small></div>
+            <div class="days"><span>M<b>4</b></span><span>T<b>5</b></span><span class="chosen">W<b>6</b></span><span>T<b>7</b></span><span>F<b>8</b></span><span>S<b>9</b></span><span>S<b>10</b></span></div>
+            <div class="event"><b>Design review</b><small>10:30 – 11:00 · Studio</small></div>
+          </div>
+          <div class="widget row brief"><div><b>Call the studio</b><small>Up next · 15:30</small></div><strong>2 left</strong></div>
+        </div>
+        <figcaption><b>Day ahead</b> shows your week. <b>Just enough</b> keeps the next item in sight.</figcaption>
+      </figure>
+      <figure id="habit">
+        <div class="wall green" aria-hidden="true">
+          <div class="widget todo">
+            <div class="row"><b>Today</b><small>1 of 3 done</small></div>
+            <s><svg><use href="#check"/></svg>Send the proposal</s><span>Call Leo</span><span>Collect the samples</span>
+          </div>
+          <div class="widget habit"><b>Walk outside</b><div class="circle">3 / 7</div><span>＋ Log today</span></div>
+        </div>
+        <figcaption><b>One thing at a time</b> lets you tick off tasks. <b>Little by little</b> tracks a habit through the week.</figcaption>
+      </figure>
+      <figure id="speak">
+        <div class="wall dusk" aria-hidden="true">
+          <div class="widget row call"><i></i><div><b>Call Aura</b><small>Plan out loud</small></div><svg><use href="#mic"/></svg></div>
+          <div class="widget afterglow">
+            <small>Aura · 1 minute</small>
+            <div class="row"><b>Evening review</b><svg><use href="#play"/></svg></div>
+            <span>3 tasks done · 1 left</span>
+          </div>
+        </div>
+        <figcaption><b>A voice shortcut</b> opens a call or a quick dictation. <b>Afterglow</b> starts your spoken review.</figcaption>
+      </figure>
+      <figure id="outdoors">
+        <div class="wall blue" aria-hidden="true">
+          <div class="widget weather">
+            <b>26° · Clear</b>
+            <small>Dar es Salaam</small>
+            <div class="sun"></div>
+            <div class="row"><b>Sunset in 1 h 42 min</b><small>Hourly ↗</small></div>
+          </div>
+          <div class="widget row health"><div><small>Sleep</small><b>7 h 42 m</b></div><div><small>Steps</small><b>6,248</b></div></div>
+        </div>
+        <figcaption><b>Before sunset</b> pairs daylight and weather. <b>Rest and movement</b> brings sleep and steps together with Health Connect.</figcaption>
+      </figure>
+      <small class="note">Illustrations with sample data</small>
+    </div>
+  </section>
+
+  <section class="start" aria-labelledby="get">
+    <div class="wrap">
+      <img src="./arete-mark.svg" width="72" height="72" alt="">
+      <h2 id="get">Make today yours.</h2>
+      <p>Choose the APK under Assets on the latest GitHub release. Aretē runs on Android 8.0 and later.</p>
+      <a class="download" href="https://github.com/modernseneca/ARETE/releases/latest"><svg aria-hidden="true"><use href="#android"/></svg>Get for Android</a>
+    </div>
+  </section>
+  <section class="account wrap" aria-labelledby="account-heading">
+    <h2 id="account-heading">Your Aretē account</h2>
+    <p>Use the planner on your device without an account. Sign in with Google or email for optional online features, including AI planning. Aretē uses your account to identify you and check access to those features. Tasks and habits stay on your device.</p>
+    <p><a href="./privacy/">Privacy Policy</a> <a href="./delete-account/">Delete account</a> <a href="./terms/">Terms of Use</a></p>
+  </section>
+</main>
+<footer class="wrap">
+  <span>Modern Seneca Studio</span>
+  <a href="mailto:modernsenecastudio.support@gmail.com">Contact support</a>
+  <a href="https://github.com/modernseneca/ARETE">Source code</a>
+</footer>
+</body>
+</html>
