@@ -1,6 +1,25 @@
 
 # Verification
 
+## Aretē 0.16.0
+
+The GitHub APK targets Android 16 and accepts Android 8.0 and later. Its signing certificate matches 0.15.0. These checks used an isolated Android 16 emulator and synthetic entries.
+
+- **Update and storage.** Created a task on the 0.15.0 APK, installed 0.16.0 over it and found the same task. Swiping it into Important updated both Plan sections.
+- **Fresh installation.** The automated UI run passed the welcome and guest setup, item creation menu, section expansion, week and month calendar, day brief and a new habit. In the previous Aretē experience it checked a habit, confirmed its state after relaunch, saved a task, completed a lesson and opened Mind.
+- **Appearance and navigation.** Checked a profile name change, Settings shortcuts, Free and Aretē+, About, theme changes and voice selection. Switching the emulator between Cape Verde, Nairobi and Tokyo showed morning, afternoon and evening reviews. Read review and Carry forward listed the expected unfinished task.
+- **Alarms.** The Android test received a real notification 1.023 seconds after its target in one run. It checked the next 20-minute interval, used the notification's ten-minute snooze action, rejected stale actions and cancelled the repeat on completion. The 20-second settings test opened a full-screen alert with the display off.
+- **Boundary tests.** Checked minute intervals, daylight-saving rollback, midnight delivery, clock and zone changes, a 301-entry queue, habit archive dates, stale edits and restoring the repeat anchor on Undo. Calculated intervals do not measure a physical phone's idle-mode delivery.
+- **Build.** Debug and Android test builds, host logic, planning, Aura commands, source syntax, XML, content checks and seven local Worker tests passed. Android lint reported zero errors and 120 warnings, including text localization, XML attributes, custom view constructors and touch accessibility.
+
+### Checks still needed on a phone
+
+Use a test account and a backed-up installation. Check login and account recovery, live calendar and Samsung Health permissions, online Aura planning, spoken voices, microphone interruption, notification sound and vibration, locked-screen behavior, battery restrictions and delivery after reboot. The emulator had no installed English speech voice. It showed the transcript and voice installation options. These results do not certify a Google Play update or physical Samsung behavior.
+
+For a reminder test, check **You → Settings → Alerts and alarms** and allow notifications. Try **Test alert in 20 seconds**, lock the display, then try a recurring task. Check both the next repeat and cancellation. Android controls when the full-screen activity or a banner is shown. See [Android alarm scheduling](https://developer.android.com/develop/background-work/services/alarms) and [time-sensitive notifications](https://developer.android.com/develop/ui/views/notifications/time-sensitive).
+
+Use only a disposable emulator for `tools/test_emulator.sh`. It resets test data and requires working notifications and exact alarms. The script fails if the timed test is skipped.
+
 ## Aretē 0.15.0
 
 An Android 16 emulator retained two test tasks and went straight to Today during an upgrade from the GitHub 0.14.0 APK. A separate clean install displayed the welcome, first-name and account pages. The final APK played the bundled introduction through to completion. Stop, Listen and Replay all changed the playback state as expected. The recording was also checked separately by ear.

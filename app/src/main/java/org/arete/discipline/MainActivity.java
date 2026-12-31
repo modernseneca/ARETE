@@ -1515,6 +1515,11 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost, P
             "25 minutes","50 minutes"
         },(a,i)-> {
             int m=i==0?25:50;put(store.data,"focusEnd",System.currentTimeMillis()+m*60000L);put(store.data,"focusMinutes",m);store.save();render(true);toast("Focus session started");
+            if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
+                requestNotifications();
+            else if(!AlarmOptions.notifications(this)||!AlarmOptions.channelEnabled(this,ReminderScheduler.alertChannelId(this)))
+                toast("Enable timed notifications in Android settings for the finish alert.");
+            else if(!AlarmOptions.exact(this))toast("Allow exact alarms for an on-time finish alert.");
         }).setNegativeButton("Cancel",null).show();
     }
     private void dayDialog(LocalDate date) {

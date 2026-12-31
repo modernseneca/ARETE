@@ -5,6 +5,7 @@ import android.content.Context;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.lang.ref.WeakReference;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -26,6 +27,8 @@ final class CalendarStore {
     private static final String END = "calendarEnd";
     private static final String NOTES = "calendarNotes";
     private static final Object LOCK = new Object();
+    // Only the visible Undo action owns this snapshot. No task data is kept after it goes away.
+    private static WeakReference<CompletionUndo> pendingUndo = new WeakReference<>(null);
     private static final Comparator<Entry> ORDER = Comparator
             .comparing((Entry entry) -> entry.date)
             .thenComparing(entry -> entry.start, Comparator.nullsFirst(Comparator.naturalOrder()))
@@ -112,7 +115,23 @@ final class CalendarStore {
     }
 
     Entry save(Entry entry) {
-        return save(entry, false, 0, null);
+        return save(entry, false, 0, null, null, 0);
+    }
+
+    /** An editor may stay open while a notification completes the task or stops its reminders. */
+    Entry saveEdited(Entry original, Entry edited, int originalRepeat, int repeatMinutes) {
+        if (original == null || original.id == null || !original.id.equals(edited.id)) {
+            throw new IllegalArgumentException("Open the item again before editing.");
+        }
+        return save(edited, originalRepeat != repeatMinutes, repeatMinutes, null, original, originalRepeat);
+    }
+
+    private static boolean matches(Entry original, Entry current) {
+        return original.event == current.event && original.done == current.done
+            && original.important == current.important && Objects.equals(original.completedOn, current.completedOn)
+            && Objects.equals(original.date, current.date) && Objects.equals(original.start, current.start)
+            && Objects.equals(original.end, current.end) && Objects.equals(original.title, current.title)
+            && Objects.equals(original.notes, current.notes);
     }
 
     Entry save(Entry entry, int repeatMinutes) {
@@ -120,10 +139,11 @@ final class CalendarStore {
     }
 
     Entry save(Entry entry, int repeatMinutes, LocalDateTime singleReminder) {
-        return save(entry, true, repeatMinutes, singleReminder);
+        return save(entry, true, repeatMinutes, singleReminder, null, 0);
     }
 
-    private Entry save(Entry entry, boolean setRepeat, int repeatMinutes, LocalDateTime singleReminder) {
+    private Entry save(Entry entry, boolean setRepeat, int repeatMinutes, LocalDateTime singleReminder,
+                       Entry original, int originalRepeat) {
         validateRepeat(repeatMinutes);
         if (entry.title == null || entry.title.trim().isEmpty()) {
             throw new IllegalArgumentException("Enter a title.");
@@ -146,6 +166,10 @@ final class CalendarStore {
             Row row = locate(store, entry.id);
             if (entry.id != null && row == null) {
                 throw new IllegalArgumentException("This item no longer exists.");
+            }
+            if (original != null && (row == null || !matches(original, read(row.value, row.event))
+                    || originalRepeat != repeatMinutes(row))) {
+                throw new IllegalArgumentException("This item changed. Reopen it in Plan to edit the latest version.");
             }
             JSONObject value = row == null ? Store.obj("id", Store.id()) : row.value;
             String date = entry.date.toString();
@@ -170,6 +194,53 @@ final class CalendarStore {
         }
     }
 
+    static final class CompletionUndo {
+        private final String id, completed;
+        private final int minutes;
+        private final long anchor;
+
+        private CompletionUndo(String id, String completed, int minutes, long anchor) {
+            this.id = id;
+            this.completed = completed;
+            this.minutes = minutes;
+            this.anchor = anchor;
+        }
+    }
+
+    CompletionUndo completeForUndo(String id) {
+        synchronized (LOCK) {
+            Store store = new Store(context);
+            Row row = locate(store, id);
+            if (row == null || row.event || row.value.optBoolean("done")) return null;
+            int minutes = repeatMinutes(row);
+            long anchor = row.value.optLong(RepeatReminder.ANCHOR);
+            updateTaskCompletion(row.value, true);
+            store.save();
+            CompletionUndo token = new CompletionUndo(id, row.value.toString(), minutes, anchor);
+            pendingUndo = new WeakReference<>(token);
+            return token;
+        }
+    }
+
+    boolean undoCompletion(CompletionUndo token) {
+        synchronized (LOCK) {
+            if (token == null || token != pendingUndo.get()) return false;
+            pendingUndo.clear();
+            Store store = new Store(context);
+            Row row = locate(store, token.id);
+            if (row == null || row.event || !row.value.optBoolean("done")
+                    || !token.completed.equals(row.value.toString())) return false;
+            updateTaskCompletion(row.value, false);
+            // Keep the original cadence. A fresh interval measured from Undo would drift.
+            if (RepeatReminder.valid(token.anchor, token.minutes)) {
+                Store.put(row.value, RepeatReminder.MINUTES, token.minutes);
+                Store.put(row.value, RepeatReminder.ANCHOR, token.anchor);
+            }
+            store.save();
+            return true;
+        }
+    }
+
     Entry setDone(String id, boolean done) {
         synchronized (LOCK) {
             Store store = new Store(context);
@@ -184,6 +255,10 @@ final class CalendarStore {
     }
 
     static void updateTaskCompletion(JSONObject task,boolean done) {
+        synchronized (LOCK) {
+            CompletionUndo pending = pendingUndo.get();
+            if (pending != null && pending.id.equals(task.optString("id"))) pendingUndo.clear();
+        }
         if(!done)task.remove("completedOn");
         else if(!task.optBoolean("done"))Store.put(task,"completedOn",Store.today());
         if(done)clearRepeat(task);

@@ -110,7 +110,7 @@ public final class EveningReviewActivity extends Activity {
         root.addView(backdrop,new FrameLayout.LayoutParams(MATCH,MATCH));
         ScrollView safe=new ScrollView(this);
         safe.setFillViewport(true);
-        safe.setClipToPadding(false);
+        safe.setClipToPadding(true);
         safe.setVerticalScrollBarEnabled(false);
         root.addView(safe,new FrameLayout.LayoutParams(MATCH,MATCH));
         LinearLayout layout=column();
@@ -276,7 +276,8 @@ public final class EveningReviewActivity extends Activity {
         orb=new EveningOrbView(this,motion);
         orb.setCallMode(calling);
         int size=Math.min(340,Math.max(158,getResources().getConfiguration().screenWidthDp-44));
-        if(getResources().getConfiguration().screenHeightDp<550)size=Math.min(size,230);
+        int height=getResources().getConfiguration().screenHeightDp;
+        size=Math.min(size,Math.max(156,height-447));
         if(calling)size=Math.min(size,getResources().getConfiguration().screenHeightDp<700?178:236);
         LinearLayout.LayoutParams sphereBounds=new LinearLayout.LayoutParams(dp(size),dp(size));
         sphereBounds.gravity=Gravity.CENTER_HORIZONTAL;
@@ -354,6 +355,11 @@ public final class EveningReviewActivity extends Activity {
     }
 
     private ReviewVoice.Option defaultVoice() {
+        return preferredVoice(this);
+    }
+
+    static ReviewVoice.Option preferredVoice(Context owner) {
+        SharedPreferences settings=owner.getSharedPreferences("arete_review_voice",MODE_PRIVATE);
         if(settings.contains(VOICE_SETTING))return ReviewVoice.Option.fromId(settings.getString(VOICE_SETTING,""));
         return settings.getBoolean(PREVIOUS_VOICE_SETTING,false)?ReviewVoice.Option.HELIOS:ReviewVoice.Option.PHONE;
     }
@@ -372,9 +378,14 @@ public final class EveningReviewActivity extends Activity {
         voices.show(motion);
     }
 
-    private void saveVoice(ReviewVoice.Option voice,boolean offeredHostedVoice) {
-        settings.edit().putString(VOICE_SETTING,voice.id).putBoolean(HOSTED_VOICE_SETTING,offeredHostedVoice&&voice.isCloud())
+    static void storeVoice(Context owner,ReviewVoice.Option voice,boolean offeredHostedVoice) {
+        owner.getSharedPreferences("arete_review_voice",MODE_PRIVATE).edit()
+            .putString(VOICE_SETTING,voice.id).putBoolean(HOSTED_VOICE_SETTING,offeredHostedVoice&&voice.isCloud())
             .remove(PREVIOUS_VOICE_SETTING).apply();
+    }
+
+    private void saveVoice(ReviewVoice.Option voice,boolean offeredHostedVoice) {
+        storeVoice(this,voice,offeredHostedVoice);
         cancelStartup();
         if(review.active()&&playingVoice==voice&&review.usingHostedVoice()==hostedVoiceAllowed(voice))return;
         if(review.active())review.stop();

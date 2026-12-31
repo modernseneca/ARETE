@@ -1,126 +1,70 @@
 package org.arete.discipline;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.res.ColorStateList;
-import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Paint;
-import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
-import android.view.Window;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
-
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 /** Read-only plan information until Google Play Billing is available. */
 public final class MembershipActivity extends Activity {
-    private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
-    private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
-    private static final Typeface DISPLAY = Typeface.create("sans-serif", Typeface.BOLD);
-    private static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
-    private static final Typeface NORMAL = Typeface.create("sans-serif", Typeface.NORMAL);
+    private static final int MATCH = -1, WRAP = -2;
 
     private record Feature(String icon, String title, String detail) {}
 
     private static final Feature[] FREE_FEATURES = {
-        new Feature("practice", "Calendar, tasks and events", null),
+        new Feature("calendar", "Calendar, tasks and events", null),
         new Feature("bell", "Habits and reminders", null),
-        new Feature("widgets", "Calendar and health connections", null),
-        new Feature("sparkle", "AI planning", null),
-        new Feature("mic", "Spoken daily reviews", null)
+        new Feature("health", "Calendar and health connections", null)
     };
-
+    private static final Feature[] FREE_AURA = {
+        new Feature("sparkle", "AI planning", null),
+        new Feature("wave", "Spoken daily reviews", null)
+    };
     private static final Feature[] PLUS_FEATURES = {
-        new Feature("sparkle", "More AI planning", "More room to draft tasks, events and plans."),
-        new Feature("practice", "Multi-day planning", "Break bigger projects down across your calendar."),
-        new Feature("timer", "Schedule suggestions", "Find a time for the tasks you want to finish."),
-        new Feature("mic", "Extended voice planning", "Turn a longer thought into a structured plan."),
+        new Feature("sparkle", "More AI planning", "Draft more tasks, events and plans with Aura."),
+        new Feature("calendar", "Multi-day planning", "Spread a larger project across several days."),
+        new Feature("timer", "Schedule suggestions", "Find a time for each task on your list."),
+        new Feature("book", "Planning templates", "Reuse a weekly plan that works for you.")
+    };
+    private static final Feature[] PLUS_PERSONAL = {
+        new Feature("mic", "Extended voice planning", "Talk through a longer plan with Aura."),
         new Feature("moon", "Personalized spoken reviews", "Choose what goes into your daily recap."),
-        new Feature("chart", "Weekly insights", "See patterns across your plans and habits."),
-        new Feature("book", "Planning templates", "Reuse layouts for the weeks you plan often."),
+        new Feature("chart", "Weekly insights", "Spot patterns in your plans and habits."),
         new Feature("widgets", "More home-screen widgets", "Choose additional ways to see your day.")
     };
 
-    private ScrollView scroll;
-    private LinearLayout body;
-    private boolean night, plus;
-    private int freeScroll, ink, muted, accent, panel, soft, border;
+    private MistDetailPage page;
+    private MistDialog palette;
+    private boolean plus, motion;
+    private int freeScroll;
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        int appearance = getSharedPreferences("arete_appearance", MODE_PRIVATE).getInt("mode", 0);
-        night = appearance == 2 || appearance == 0 && DayTheme.current().dark;
-        ink = night ? 0xfff5f1ff : 0xff211b3c;
-        muted = night ? 0xffc0bdd8 : 0xff545171;
-        accent = night ? 0xffd1c1ff : 0xff523b91;
-        panel = night ? 0xee1d233e : 0xf8fcfbff;
-        soft = night ? 0xff332d52 : 0xffede8fc;
-        border = night ? 0xff444a70 : 0xffd7d0ea;
+        page = new MistDetailPage(this, "Membership", this::onBackPressed);
+        palette = page.colors;
+        org.json.JSONObject prefs = new Store(this).data;
+        motion = android.animation.ValueAnimator.areAnimatorsEnabled()
+            && !prefs.optBoolean("reducedMotion") && !prefs.optBoolean("batterySaver");
         freeScroll = saved == null ? 0 : saved.getInt("freeScroll");
-
-        FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(night ? 0xff11162c : 0xfff8f8ff);
-        root.addView(new LifeArtwork.Background(this, night), new FrameLayout.LayoutParams(MATCH, MATCH));
-        scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.setClipToPadding(false);
-        root.addView(scroll, new FrameLayout.LayoutParams(MATCH, MATCH));
-
-        FrameLayout page = new FrameLayout(this);
-        scroll.addView(page, new ScrollView.LayoutParams(MATCH, WRAP));
-        body = column();
-        body.setPadding(dp(19), dp(10), dp(19), dp(26));
-        body.setDescendantFocusability(ViewGroup.FOCUS_BEFORE_DESCENDANTS);
-        body.setFocusableInTouchMode(true);
-        FrameLayout.LayoutParams bodyWidth = new FrameLayout.LayoutParams(
-            Math.min(getResources().getDisplayMetrics().widthPixels, dp(540)), WRAP,
-            Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        page.addView(body, bodyWidth);
-
-        Window window = getWindow();
-        WindowCompat.setDecorFitsSystemWindows(window, false);
-        window.setStatusBarColor(Color.TRANSPARENT);
-        window.setNavigationBarColor(Color.TRANSPARENT);
-        if (Build.VERSION.SDK_INT >= 29) {
-            window.setStatusBarContrastEnforced(false);
-            window.setNavigationBarContrastEnforced(true);
-        }
-        ViewCompat.setOnApplyWindowInsetsListener(scroll, (view, insets) -> {
-            androidx.core.graphics.Insets safe = insets.getInsets(WindowInsetsCompat.Type.systemBars()
-                | WindowInsetsCompat.Type.displayCutout());
-            scroll.setPadding(safe.left, safe.top, safe.right, safe.bottom);
-            int width = Math.min(getResources().getDisplayMetrics().widthPixels - safe.left - safe.right, dp(540));
-            if (width > 0 && bodyWidth.width != width) {
-                bodyWidth.width = width;
-                body.setLayoutParams(bodyWidth);
-            }
-            return insets;
-        });
-        setContentView(root);
-        WindowCompat.getInsetsController(window, window.getDecorView()).setAppearanceLightStatusBars(!night);
-        WindowCompat.getInsetsController(window, window.getDecorView()).setAppearanceLightNavigationBars(!night);
-        ViewCompat.requestApplyInsets(scroll);
         showPlan(saved != null && saved.getBoolean("plus"), saved == null ? 0 : saved.getInt("scroll"));
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putBoolean("plus", plus);
-        state.putInt("scroll", scroll.getScrollY());
+        state.putInt("scroll", page.scroll.getScrollY());
         state.putInt("freeScroll", freeScroll);
     }
 
@@ -131,101 +75,109 @@ public final class MembershipActivity extends Activity {
 
     private void showPlan(boolean showPlus, int scrollPosition) {
         plus = showPlus;
+        LinearLayout body = page.body;
+        boolean changing = body.getChildCount() > 0;
         body.removeAllViews();
+        page.back.setContentDescription(plus ? "Back to Free plan" : "Back");
         if (Build.VERSION.SDK_INT >= 28) body.setAccessibilityPaneTitle(plus ? "Aretē+" : "Free plan");
-        add(body, toolbar(), 0);
-        add(body, planHero(), 12);
-        add(body, heading(plus ? "Premium features" : "Included in Free", 19), 19);
-        if (plus) add(body, text("Planned for Aretē+", 13, muted, NORMAL), 4);
-        add(body, features(plus ? PLUS_FEATURES : FREE_FEATURES), 9);
+        add(body, planHero(), 0);
         if (plus) {
-            add(body, action("Get Aretē+", this::billingNotice), 14);
+            add(body, text("Planned for Aretē+", 14, palette.muted, 550), 16);
+            group(body, "Premium features", PLUS_FEATURES);
+            group(body, "Personalization", PLUS_PERSONAL);
+            add(body, action("Get Aretē+", this::billingNotice), 19);
         } else {
+            group(body, "Included in Free", FREE_FEATURES);
+            group(body, "With Aura", FREE_AURA);
             add(body, action("Explore Aretē+", () -> {
-                freeScroll = scroll.getScrollY();
+                freeScroll = page.scroll.getScrollY();
                 showPlan(true, 0);
-            }), 14);
+            }), 19);
         }
         body.requestFocus();
-        scroll.post(() -> {
-            if (plus == showPlus) scroll.scrollTo(0, scrollPosition);
+        page.scroll.post(() -> {
+            if (plus == showPlus) page.scroll.scrollTo(0, scrollPosition);
         });
-    }
-
-    private LinearLayout toolbar() {
-        LinearLayout bar = row();
-        ImageView back = icon("back", 21);
-        if (getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL) {
-            back.setScaleX(-1f);
+        if (motion && changing) {
+            body.animate().cancel();
+            int direction = body.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL ? -1 : 1;
+            body.setTranslationX(direction * dp(plus ? 18 : -18));
+            body.setAlpha(.44f);
+            body.animate().alpha(1f).translationX(0).setDuration(235)
+                .setInterpolator(new DecelerateInterpolator()).start();
         }
-        back.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        back.setFocusable(true);
-        back.setContentDescription(plus ? "Back to Free plan" : "Back");
-        back.setBackground(ripple(soft, border, 17, night ? 0x33ffffff : 0x25523b91));
-        back.setOnClickListener(view -> onBackPressed());
-        bar.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        LinearLayout.LayoutParams titleWidth = new LinearLayout.LayoutParams(0, WRAP, 1);
-        titleWidth.setMarginStart(dp(12));
-        bar.addView(text("Membership", 19, ink, MEDIUM), titleWidth);
-        return bar;
     }
 
     private FrameLayout planHero() {
-        FrameLayout hero = new PlanCard(plus || night);
-        int[] palette = plus ? (night ? new int[]{0xff272044, 0xff48427f} : new int[]{0xff302351, 0xff59519d})
-            : night ? new int[]{0xff2c284d, 0xff304264} : new int[]{0xfff1ebff, 0xffe4edff};
-        GradientDrawable backdrop = new GradientDrawable(GradientDrawable.Orientation.TL_BR, palette);
-        backdrop.setCornerRadius(dp(27));
-        backdrop.setStroke(dp(1), border);
-        hero.setBackground(backdrop);
+        FrameLayout hero = new FrameLayout(this);
+        boolean dark = plus || page.night;
+        int paper = plus ? 0xff27254f : dark ? 0xff1f2d4a : 0xffe8ecfc;
+        hero.setBackground(MistDialog.rounded(this, paper, 26));
         hero.setClipToOutline(true);
+        DayLandscape sky = new DayLandscape(this,
+            plus ? DailyReviewData.Period.EVENING : DailyReviewData.Period.AFTERNOON, dark, motion, paper);
+        hero.addView(sky, new FrameLayout.LayoutParams(MATCH, MATCH));
 
         LinearLayout labels = column();
+        labels.setMinimumHeight(dp(146));
         labels.setGravity(Gravity.CENTER_VERTICAL);
-        labels.setMinimumHeight(dp(124));
-        labels.setPaddingRelative(dp(19), dp(14), dp(19), dp(14));
-        TextView name = text(plus ? "Aretē+" : "Aretē", plus ? 36 : 21,
-            plus ? 0xfffaf6ff : accent, DISPLAY);
-        name.setLetterSpacing(plus ? .047f : .12f);
-        add(labels, name, 0);
-        TextView status = text(plus ? "Coming soon" : "Free", plus ? 15 : 39,
-            plus ? 0xffeee5ff : ink, plus ? MEDIUM : DISPLAY);
-        add(labels, status, plus ? 7 : 1);
+        labels.setPaddingRelative(dp(22), dp(18), dp(22), dp(18));
+        boolean rtl = getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        int shade = dark ? 0xff242243 : 0xffeff1ff;
+        labels.setBackground(new GradientDrawable(rtl ? GradientDrawable.Orientation.RIGHT_LEFT
+            : GradientDrawable.Orientation.LEFT_RIGHT, new int[]{shade, shade & 0xe6ffffff, shade & 0x00ffffff}));
+        int contrast = dark ? 0xfffbf9ff : 0xff1d1b39;
+        TextView name = text(plus ? "Aretē+" : "Aretē", plus ? 39 : 21, contrast, 750);
+        TextView status = text(plus ? "Coming soon" : "Free", plus ? 15 : 39, contrast, plus ? 600 : 750);
         if (Build.VERSION.SDK_INT >= 28) (plus ? name : status).setAccessibilityHeading(true);
+        add(labels, name, 0);
+        add(labels, status, plus ? 4 : 0);
         hero.addView(labels, new FrameLayout.LayoutParams(MATCH, WRAP));
         return hero;
     }
 
-    private LinearLayout features(Feature[] values) {
+    private void group(LinearLayout body, String title, Feature[] values) {
+        TextView heading = text(title, 14, palette.muted, 700);
+        if (Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
+        heading.setPaddingRelative(dp(11), 0, dp(10), 0);
+        add(body, heading, 19);
         LinearLayout card = column();
-        card.setBackground(shape(panel, border, 22));
+        card.setBackground(MistDialog.rounded(this, palette.surface, 22));
         for (int index = 0; index < values.length; index++) {
             if (index != 0) {
                 View rule = new View(this);
-                rule.setBackgroundColor(border);
+                rule.setBackgroundColor(palette.edge);
                 rule.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-                LinearLayout.LayoutParams line = new LinearLayout.LayoutParams(MATCH, dp(1));
-                line.setMarginStart(dp(59));
-                line.setMarginEnd(dp(13));
+                LinearLayout.LayoutParams line = new LinearLayout.LayoutParams(MATCH, 1);
+                line.setMarginStart(dp(49));
+                line.setMarginEnd(dp(16));
                 card.addView(rule, line);
             }
             add(card, featureRow(values[index]), 0);
         }
-        return card;
+        add(body, card, 7);
     }
 
     private LinearLayout featureRow(Feature feature) {
-        LinearLayout item = row();
-        item.setMinimumHeight(dp(49));
-        item.setPaddingRelative(dp(11), dp(8), dp(13), dp(8));
-        ImageView symbol = icon(feature.icon(), 18);
-        symbol.setBackground(shape(soft, Color.TRANSPARENT, 11));
-        item.addView(symbol, new LinearLayout.LayoutParams(dp(34), dp(34)));
+        LinearLayout item = new LinearLayout(this);
+        item.setGravity(Gravity.CENTER_VERTICAL);
+        item.setMinimumHeight(dp(52));
+        item.setPaddingRelative(dp(15), dp(11), dp(15), dp(11));
+        int tint = switch (feature.icon()) {
+            case "bell", "timer" -> page.night ? 0xffffc28b : 0xffa45627;
+            case "health", "chart" -> page.night ? 0xff66ced1 : 0xff167873;
+            default -> palette.accent;
+        };
+        ImageView symbol = new ImageView(this);
+        symbol.setScaleType(ImageView.ScaleType.CENTER);
+        symbol.setImageDrawable(new Visuals.Icon(this, feature.icon(), tint, 19));
+        symbol.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        item.addView(symbol, new LinearLayout.LayoutParams(dp(22), dp(22)));
         LinearLayout words = column();
-        add(words, text(feature.title(), 15, ink, MEDIUM), 0);
-        if (feature.detail() != null) add(words, text(feature.detail(), 13, muted, NORMAL), 3);
+        add(words, text(feature.title(), 15, palette.ink, 600), 0);
+        if (feature.detail() != null) add(words, text(feature.detail(), 13, palette.muted, 500), 3);
         LinearLayout.LayoutParams remaining = new LinearLayout.LayoutParams(0, WRAP, 1);
-        remaining.setMarginStart(dp(10));
+        remaining.setMarginStart(dp(12));
         item.addView(words, remaining);
         return item;
     }
@@ -234,29 +186,34 @@ public final class MembershipActivity extends Activity {
         Button button = new Button(this);
         button.setAllCaps(false);
         button.setGravity(Gravity.CENTER);
-        button.setTypeface(MEDIUM);
+        button.setTypeface(WelcomeArt.font(this, 650));
         button.setText(label);
         button.setTextSize(16);
-        button.setTextColor(night ? 0xff251d40 : Color.WHITE);
-        button.setMinHeight(dp(53));
+        button.setTextColor(palette.surface);
+        button.setMinHeight(dp(54));
         button.setPaddingRelative(dp(15), dp(12), dp(15), dp(12));
         button.setBackgroundTintList(null);
-        button.setBackground(ripple(night ? 0xffd9caff : 0xff4c367f, Color.TRANSPARENT, 22, 0x32ffffff));
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(page.night ? 0x33211e49 : 0x36ffffff),
+            MistDialog.rounded(this, palette.ink, 28), null));
         button.setStateListAnimator(null);
         button.setOnClickListener(view -> open.run());
         return button;
     }
 
     private void billingNotice() {
-        int theme = night ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert;
-        new AlertDialog.Builder(this, theme)
-            .setTitle("Aretē+ is coming")
-            .setMessage("Aretē+ will be available when Google Play Billing launches.")
-            .setPositiveButton("OK", null)
-            .show();
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        LinearLayout panel = column();
+        panel.setBackground(MistDialog.rounded(this, palette.surface, 26));
+        panel.setPadding(dp(21), dp(22), dp(21), dp(18));
+        add(panel, text("Aretē+ is coming", 21, palette.ink, 700), 0);
+        add(panel, text("Aretē+ isn’t available to buy yet. You can keep using Aura and daily reviews on Free.",
+            15, palette.muted, 500), 9);
+        add(panel, action("OK", dialog::dismiss), 18);
+        MistDialog.show(dialog, panel, 390, motion);
     }
 
-    private int dp(float value) {
+    private int dp(int value) {
         return Visuals.dp(this, value);
     }
 
@@ -266,79 +223,19 @@ public final class MembershipActivity extends Activity {
         return view;
     }
 
-    private LinearLayout row() {
-        LinearLayout view = new LinearLayout(this);
-        view.setGravity(Gravity.CENTER_VERTICAL);
-        return view;
-    }
-
     private void add(LinearLayout parent, View child, int marginTop) {
         LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(MATCH, WRAP);
         size.topMargin = dp(marginTop);
         parent.addView(child, size);
     }
 
-    private TextView heading(String words, int size) {
-        TextView heading = text(words, size, ink, DISPLAY);
-        if (Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
-        return heading;
-    }
-
-    private TextView text(String words, int size, int color, Typeface font) {
+    private TextView text(String words, int size, int color, int weight) {
         TextView view = new TextView(this);
         view.setText(words);
         view.setTextSize(size);
         view.setTextColor(color);
-        view.setTypeface(font);
+        view.setTypeface(WelcomeArt.font(this, weight));
+        view.setLetterSpacing(size >= 20 ? -.045f : -.012f);
         return view;
-    }
-
-    private ImageView icon(String name, int size) {
-        ImageView image = new ImageView(this);
-        image.setScaleType(ImageView.ScaleType.CENTER);
-        image.setImageDrawable(new Visuals.Icon(this, name, accent, size));
-        image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        return image;
-    }
-
-    private GradientDrawable shape(int fill, int stroke, int radius) {
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(fill);
-        shape.setCornerRadius(dp(radius));
-        if (stroke != Color.TRANSPARENT) shape.setStroke(dp(1), stroke);
-        return shape;
-    }
-
-    private RippleDrawable ripple(int fill, int stroke, int radius, int color) {
-        return new RippleDrawable(ColorStateList.valueOf(color), shape(fill, stroke, radius), null);
-    }
-
-    private final class PlanCard extends FrameLayout {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final boolean light;
-
-        PlanCard(boolean light) {
-            super(MembershipActivity.this);
-            this.light = light;
-            setWillNotDraw(false);
-        }
-
-        @Override protected void onDraw(Canvas canvas) {
-            boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
-            float radius = Math.min(getWidth() * .34f, dp(116));
-            canvas.save();
-            canvas.translate(getWidth() * (rtl ? .17f : .83f), getHeight() * .54f);
-            canvas.rotate(rtl ? 27 : -27);
-            paint.setColor(light ? 0x61ded1ff : 0x534d418d);
-            paint.setStrokeWidth(dp(1));
-            paint.setStyle(Paint.Style.STROKE);
-            canvas.drawOval(-radius, -radius * .40f, radius, radius * .40f, paint);
-            paint.setColor(light ? 0x38ded1ff : 0x2e4d418d);
-            canvas.drawOval(-radius * .9f, -radius * .29f, radius * .9f, radius * .29f, paint);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(light ? 0xffcabaff : 0xff8672c4);
-            canvas.drawCircle(radius * .66f, -radius * .30f, dp(3.5f), paint);
-            canvas.restore();
-        }
     }
 }

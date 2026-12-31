@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.16.0
+
+- Open the morning, afternoon or evening review from an animated landscape on Today. Reduced motion and battery saver keep it still.
+- Finish or reschedule tasks in the evening, see overdue dates and protect the priority you already chose for tomorrow.
+- Preview Plan sections and swipe right on a local task or meeting to change its importance.
+- Tap a day in You to revisit completed work. Settings now groups related controls, with appearance and daily reminder shortcuts at the top.
+- Updated Profile, Membership, Aretē+ and About. This GitHub build keeps reviews available without payment.
+- Set a daily time directly in the habit editor. Fixed late reminders around midnight, duplicate alerts, repeat timing, completion undo and stale reminder edits.
+- Open the right task, event or habit from its reminder and check notification access under Settings → Alerts and alarms.
+
 ## 0.15.0
 
 - Introduced the folded A, the Aretē wordmark and “A day well lived.”

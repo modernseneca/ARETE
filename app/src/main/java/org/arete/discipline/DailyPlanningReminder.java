@@ -114,14 +114,23 @@ public final class DailyPlanningReminder extends BroadcastReceiver {
         context.getSystemService(NotificationManager.class).cancel(CHANNEL, 1);
     }
 
+    // Android's inexact delivery window can span midnight. Validate the queued
+    // alarm on its own local day, using the same DST rules as scheduling.
+    static ZonedDateTime pending(ZonedDateTime now, int minute, String lastDay, long queued) {
+        long age = now.toInstant().toEpochMilli() - queued;
+        if (queued <= 0 || age < 0 || age >= LIFETIME) return null;
+        ZonedDateTime planned = java.time.Instant.ofEpochMilli(queued).atZone(now.getZone());
+        if (planned.toLocalDate().toString().equals(lastDay)) return null;
+        LocalTime time = LocalTime.ofSecondOfDay(minute * 60L);
+        return planned.toLocalDate().atTime(time).atZone(now.getZone()).equals(planned) ? planned : null;
+    }
+
     static ZonedDateTime next(ZonedDateTime now, int minute, String lastDay, long queued) {
+        ZonedDateTime due = pending(now, minute, lastDay, queued);
+        if (due != null) return due;
         LocalTime time = LocalTime.ofSecondOfDay(minute * 60L);
         ZonedDateTime today = now.toLocalDate().atTime(time).atZone(now.getZone());
-        // Routine store sync may run during Android's inexact delivery window.
-        // Preserve that prompt, without backfilling a time newly chosen in the past.
-        boolean pending = queued == today.toInstant().toEpochMilli()
-            && now.toInstant().toEpochMilli() - queued < LIFETIME;
-        if ((today.isAfter(now) || pending) && !lastDay.equals(now.toLocalDate().toString())) return today;
+        if (today.isAfter(now) && !lastDay.equals(now.toLocalDate().toString())) return today;
         return now.toLocalDate().plusDays(1).atTime(time).atZone(now.getZone());
     }
 
@@ -148,13 +157,10 @@ public final class DailyPlanningReminder extends BroadcastReceiver {
         int minute = prefs.getInt(MINUTE, -1);
         if (minute < 0) return;
         ZonedDateTime now = ZonedDateTime.now();
-        long due = now.toLocalDate().atTime(LocalTime.ofSecondOfDay(minute * 60L))
-            .atZone(now.getZone()).toInstant().toEpochMilli();
-        long age = now.toInstant().toEpochMilli() - due;
-        String day = now.toLocalDate().toString();
-        if (intent.getLongExtra(TRIGGER, 0) == due && age >= 0 && age < LIFETIME
-                && !day.equals(prefs.getString(LAST, "")) && allowed(context)) {
-            prefs.edit().putString(LAST, day).apply();
+        long queued = prefs.getLong(TRIGGER, 0);
+        ZonedDateTime planned = pending(now, minute, prefs.getString(LAST, ""), queued);
+        if (planned != null && intent.getLongExtra(TRIGGER, 0) == queued && allowed(context)) {
+            prefs.edit().putString(LAST, planned.toLocalDate().toString()).apply();
             post(context, now);
         }
         refresh(context);

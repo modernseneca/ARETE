@@ -214,14 +214,20 @@ final class Store {
                 "kind",event?"Event reminder":"Task reminder"));
             String date=item.optString("due");
             long start=reminderMillis(date+"T"+item.optString("calendarStart"),zone);
-            if(starts&&start>0&&start!=reminder)schedule.put(obj("id","s"+id,"title",title,"at",start,"alarm",true,
+            // Dictated relative reminders retain seconds while the editor shows minutes.
+            // The automatically generated start must not ring before the requested delay.
+            if(starts&&start>0&&!sameReminderMinute(start,reminder))schedule.put(obj("id","s"+id,"title",title,"at",start,"alarm",true,
                 "kind",event?"Event starts now":"Task starts now"));
             if(event&&AlarmOptions.enabled(context,AlarmOptions.ENDS)) {
                 long end=reminderMillis(date+"T"+item.optString("calendarEnd"),zone);
-                if(end>start&&start>0&&end!=reminder)schedule.put(obj("id","z"+id,"title",title,"at",end,"alarm",true,
+                if(end>start&&start>0&&!sameReminderMinute(end,reminder))schedule.put(obj("id","z"+id,"title",title,"at",end,"alarm",true,
                     "kind","Event ends now"));
             }
         }
+    }
+
+    private static boolean sameReminderMinute(long automatic,long explicit) {
+        return explicit>0&&automatic/60_000L==explicit/60_000L;
     }
 
     private static long reminderMillis(String localDateTime,ZoneId zone) {

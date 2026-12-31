@@ -28,6 +28,11 @@ def dismiss_launcher_dialog(snapshot):
     return True
 
 def find_node(name, snapshot):
+    # The profile name and a recap can have the same label as a dock tab.
+    if name in ('Today', 'Plan', 'You'):
+        tab=next((n for n in snapshot.iter('node') if n.get('content-desc')==name and n.get('clickable')=='true'),None)
+        if tab is not None:
+            return tab
     return next((n for n in snapshot.iter('node')
                  if n.get('text')==name or n.get('content-desc')==name), None)
 

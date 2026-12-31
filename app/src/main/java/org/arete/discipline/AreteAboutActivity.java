@@ -12,7 +12,6 @@ import android.content.pm.Signature;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Build;
@@ -22,17 +21,10 @@ import android.text.Spanned;
 import android.text.style.StyleSpan;
 import android.view.Gravity;
 import android.view.View;
-import android.view.Window;
-import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
-
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowCompat;
-import androidx.core.view.WindowInsetsCompat;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -50,7 +42,6 @@ public final class AreteAboutActivity extends Activity {
     private static final String DOCUMENT = "document";
     private static final int MATCH = -1;
     private static final int WRAP = -2;
-    private static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
 
     private AuraIntroduction introduction;
     private boolean night;
@@ -80,9 +71,12 @@ public final class AreteAboutActivity extends Activity {
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        int mode = getSharedPreferences("arete_appearance", MODE_PRIVATE).getInt("mode", 0);
-        night = mode == 2 || mode == 0 && DayTheme.current().dark;
-        MistDialog palette = MistDialog.of(night);
+        int requested = getIntent().getIntExtra(DOCUMENT, -1);
+        Document[] documents = Document.values();
+        Document document = requested >= 0 && requested < documents.length ? documents[requested] : null;
+        MistDetailPage page = new MistDetailPage(this, document == null ? "About Aretē" : document.title, this::finish);
+        night = page.night;
+        MistDialog palette = page.colors;
         ink = palette.ink;
         muted = palette.muted;
         accent = palette.accent;
@@ -90,70 +84,8 @@ public final class AreteAboutActivity extends Activity {
         soft = palette.soft;
         border = palette.edge;
 
-        FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(night ? 0xff13141c : 0xfffcfcfd);
-        root.addView(new MistHeader(this, night, false), new FrameLayout.LayoutParams(MATCH, dp(280)));
-        ScrollView scrolling = new ScrollView(this);
-        scrolling.setFillViewport(true);
-        scrolling.setClipToPadding(false);
-        root.addView(scrolling, new FrameLayout.LayoutParams(MATCH, MATCH));
-        FrameLayout content = new FrameLayout(this);
-        scrolling.addView(content, new ScrollView.LayoutParams(MATCH, WRAP));
-        LinearLayout body = column();
-        body.setPadding(dp(22), dp(13), dp(22), dp(32));
-        int safeWidth = Math.min(getResources().getDisplayMetrics().widthPixels, dp(568));
-        FrameLayout.LayoutParams contentWidth = new FrameLayout.LayoutParams(safeWidth, WRAP, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        content.addView(body, contentWidth);
-
-        int requested = getIntent().getIntExtra(DOCUMENT, -1);
-        Document[] documents = Document.values();
-        Document document = requested >= 0 && requested < documents.length ? documents[requested] : null;
-        header(body, document == null ? "About Aretē" : document.title);
-        if (document == null) about(body);
-        else legal(body, document);
-
-        Window window = getWindow();
-        WindowCompat.setDecorFitsSystemWindows(window, false);
-        window.setStatusBarColor(Color.TRANSPARENT);
-        window.setNavigationBarColor(Color.TRANSPARENT);
-        if (Build.VERSION.SDK_INT >= 29) {
-            window.setStatusBarContrastEnforced(false);
-            window.setNavigationBarContrastEnforced(false);
-        }
-        ViewCompat.setOnApplyWindowInsetsListener(scrolling, (view, insets) -> {
-            androidx.core.graphics.Insets safe = insets.getInsets(WindowInsetsCompat.Type.systemBars()
-                | WindowInsetsCompat.Type.displayCutout());
-            scrolling.setPadding(safe.left, safe.top, safe.right, safe.bottom);
-            int available = Math.min(getResources().getDisplayMetrics().widthPixels - safe.left - safe.right, dp(568));
-            if (contentWidth.width != available) {
-                contentWidth.width = available;
-                body.setLayoutParams(contentWidth);
-            }
-            return insets;
-        });
-        setContentView(root);
-        WindowCompat.getInsetsController(window, window.getDecorView()).setAppearanceLightStatusBars(!night);
-        WindowCompat.getInsetsController(window, window.getDecorView()).setAppearanceLightNavigationBars(!night);
-        ViewCompat.requestApplyInsets(scrolling);
-    }
-
-    private void header(LinearLayout body, String title) {
-        LinearLayout row = row();
-        ImageView back = icon("back", accent, 22);
-        back.setContentDescription("Back");
-        back.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        back.setFocusable(true);
-        back.setBackground(ripple(night ? 0x55262639 : 0x99ffffff, Color.TRANSPARENT, 24));
-        back.setOnClickListener(view -> finish());
-        row.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
-
-        TextView heading = text(title, 22, ink, WelcomeArt.font(this, 650));
-        heading.setLetterSpacing(-.035f);
-        heading(heading);
-        LinearLayout.LayoutParams width = new LinearLayout.LayoutParams(0, WRAP, 1);
-        width.setMarginStart(dp(12));
-        row.addView(heading, width);
-        add(body, row, 0);
+        if (document == null) about(page.body);
+        else legal(page.body, document);
     }
 
     @Override protected void onPause() {
@@ -179,7 +111,7 @@ public final class AreteAboutActivity extends Activity {
         TextView motto = text("A day well lived.", 17, ink, WelcomeArt.font(this, 500));
         motto.setGravity(Gravity.CENTER);
         add(identity, motto, 0);
-        TextView version = text("Version " + BuildConfig.VERSION_NAME, 13, muted, MEDIUM);
+        TextView version = text("Version " + BuildConfig.VERSION_NAME, 13, muted, WelcomeArt.font(this, 600));
         version.setGravity(Gravity.CENTER);
         add(identity, version, 7);
         add(body, identity, 6);
@@ -190,11 +122,11 @@ public final class AreteAboutActivity extends Activity {
         meaning.setLetterSpacing(-.03f);
         heading(meaning);
         add(story, meaning, 0);
-        TextView pronunciation = text("ah-reh-TEE   ·   Modern Greek", 14, accent, MEDIUM);
+        TextView pronunciation = text("ah-reh-TEE   ·   Modern Greek", 14, accent, WelcomeArt.font(this, 600));
         pronunciation.setContentDescription("In modern Greek, pronounce it ah-reh-TEE.");
         add(story, pronunciation, 5);
         TextView origin = text("Aretē comes from the ancient Greek word ἀρετή, meaning excellence or virtue.",
-            16, ink, Typeface.DEFAULT);
+            15, ink, WelcomeArt.font(this, 500));
         origin.setLineSpacing(dp(4), 1f);
         add(story, origin, 12);
         TextView philosophy = text("The Art of Living", 18, ink, WelcomeArt.font(this, 650));
@@ -203,13 +135,13 @@ public final class AreteAboutActivity extends Activity {
         add(story, philosophy, 18);
         TextView practice = text("Living well begins with the little things you do every day. "
             + "Aretē helps you make time for them, from a morning walk to a call you promised a friend.",
-            16, ink, Typeface.DEFAULT);
+            15, ink, WelcomeArt.font(this, 500));
         practice.setLineSpacing(dp(4), 1f);
         add(story, practice, 6);
         TextView listen = text("Hear from Aura", 15, accent, WelcomeArt.font(this, 650));
         listen.setGravity(Gravity.CENTER);
         listen.setMinHeight(dp(48));
-        listen.setBackground(ripple(soft, border, 24));
+        listen.setBackground(ripple(soft, 24));
         listen.setOnClickListener(view -> {
             if (introduction == null) {
                 org.json.JSONObject prefs = new Store(this).data;
@@ -255,9 +187,9 @@ public final class AreteAboutActivity extends Activity {
     }
 
     private void section(LinearLayout body, String title) {
-        TextView section = text(title, 14, accent, MEDIUM);
+        TextView section = text(title, 14, muted, WelcomeArt.font(this, 600));
         heading(section);
-        section.setPaddingRelative(dp(3), 0, 0, 0);
+        section.setPaddingRelative(dp(11), 0, 0, 0);
         add(body, section, 22);
     }
 
@@ -275,12 +207,14 @@ public final class AreteAboutActivity extends Activity {
         fullText.setLineSpacing(dp(4), 1f);
         fullText.setTextIsSelectable(true);
         add(content, fullText, 0);
-        add(body, content, 16);
+        add(body, content, 0);
+        LinearLayout online = card();
         if (document == Document.PRIVACY) {
-            add(body, link("View privacy policy online", "Public copy", "arrow", () -> openUrl(PRIVACY_POLICY)), 14);
+            online.addView(link("View privacy policy online", "Public copy", "arrow", () -> openUrl(PRIVACY_POLICY)));
         } else {
-            add(body, link("View on GitHub", document.repositoryFile, "arrow", () -> openUrl(MAIN_FILES + document.repositoryFile)), 14);
+            online.addView(link("View on GitHub", document.repositoryFile, "arrow", () -> openUrl(MAIN_FILES + document.repositoryFile)));
         }
+        add(body, online, 14);
     }
 
     private CharSequence markHeadings(String legalText) {
@@ -357,31 +291,37 @@ public final class AreteAboutActivity extends Activity {
 
     private LinearLayout link(String title, String detail, String iconName, Runnable open) {
         LinearLayout link = row();
-        link.setPaddingRelative(dp(12), dp(10), dp(12), dp(10));
-        link.setMinimumHeight(dp(63));
-        link.setBackground(ripple(Color.TRANSPARENT, Color.TRANSPARENT, 19));
+        link.setPaddingRelative(dp(16), dp(11), dp(14), dp(11));
+        link.setMinimumHeight(dp(61));
+        link.setBackground(ripple(Color.TRANSPARENT, 19));
         link.setFocusable(true);
         link.setOnClickListener(view -> open.run());
         link.setContentDescription(title + ", " + detail);
 
-        ImageView symbol = icon(iconName, accent, 20);
-        symbol.setBackground(shape(soft, Color.TRANSPARENT, 12));
-        link.addView(symbol, new LinearLayout.LayoutParams(dp(38), dp(38)));
+        int tint = switch (iconName) {
+            case "activity" -> night ? 0xffffc28b : 0xffa45627;
+            case "check", "practice" -> night ? 0xff66ced1 : 0xff167873;
+            default -> accent;
+        };
+        link.addView(icon(iconName, tint, 19), new LinearLayout.LayoutParams(dp(22), dp(22)));
         LinearLayout words = column();
         words.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        add(words, text(title, 16, ink, MEDIUM), 0);
-        add(words, text(detail, 13, muted, Typeface.DEFAULT), 2);
+        add(words, text(title, 15, ink, WelcomeArt.font(this, 650)), 0);
+        add(words, text(detail, 13, muted, WelcomeArt.font(this, 500)), 2);
         LinearLayout.LayoutParams width = new LinearLayout.LayoutParams(0, WRAP, 1);
         width.setMarginStart(dp(10));
         width.setMarginEnd(dp(9));
         link.addView(words, width);
-        link.addView(icon("arrow", accent, 16), new LinearLayout.LayoutParams(dp(24), dp(24)));
+        ImageView arrow = icon("next", muted, 15);
+        if (getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL)
+            arrow.setScaleX(-1f);
+        link.addView(arrow, new LinearLayout.LayoutParams(dp(18), dp(22)));
         return link;
     }
 
     private LinearLayout card() {
         LinearLayout card = column();
-        card.setBackground(shape(panel, border, 21));
+        card.setBackground(MistDialog.rounded(this, panel, 22));
         card.setClipToOutline(true);
         return card;
     }
@@ -390,9 +330,9 @@ public final class AreteAboutActivity extends Activity {
         View rule = new View(this);
         rule.setBackgroundColor(border);
         rule.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams ruleSize = new LinearLayout.LayoutParams(MATCH, dp(1));
-        ruleSize.setMarginStart(dp(60));
-        ruleSize.setMarginEnd(dp(13));
+        LinearLayout.LayoutParams ruleSize = new LinearLayout.LayoutParams(MATCH, 1);
+        ruleSize.setMarginStart(dp(48));
+        ruleSize.setMarginEnd(dp(16));
         group.addView(rule, ruleSize);
     }
 
@@ -435,17 +375,9 @@ public final class AreteAboutActivity extends Activity {
         return image;
     }
 
-    private GradientDrawable shape(int fill, int stroke, int radius) {
-        GradientDrawable result = new GradientDrawable();
-        result.setColor(fill);
-        result.setCornerRadius(dp(radius));
-        if (stroke != Color.TRANSPARENT) result.setStroke(dp(1), stroke);
-        return result;
-    }
-
-    private RippleDrawable ripple(int fill, int stroke, int radius) {
+    private RippleDrawable ripple(int fill, int radius) {
         return new RippleDrawable(ColorStateList.valueOf(night ? 0x33cbbdff : 0x264e408d),
-            shape(fill, stroke, radius), shape(Color.WHITE, Color.TRANSPARENT, radius));
+            MistDialog.rounded(this, fill, radius), MistDialog.rounded(this, Color.WHITE, radius));
     }
 
     private int dp(int value) {

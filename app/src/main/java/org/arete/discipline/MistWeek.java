@@ -3,64 +3,84 @@ package org.arete.discipline;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.Color;
+import android.view.Gravity;
 import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
+import java.time.format.TextStyle;
 import java.util.Locale;
+import java.util.function.IntConsumer;
 
-/** Seven days ending today. Each arc compares completions with the busiest day in this same window. */
-final class MistWeek extends View {
-    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+/** Each day is a separate, keyboard and TalkBack accessible target. */
+final class MistWeek extends LinearLayout {
+    private final CalendarActivity host;
+    private final int tint;
     private final WeeklyReview.Summary week;
-    private final String[] days = new String[7], numbers = new String[7];
-    private final int peak, ink, muted, track, tint;
-    private final float unit, font;
+    private final int peak;
 
-    MistWeek(CalendarActivity host, WeeklyReview.Summary week) {
+    MistWeek(CalendarActivity host,WeeklyReview.Summary week,int selected,IntConsumer change) {
         super(host);
-        this.week = week;
-        peak = Math.max(1, week.total(week.peak()));
-        ink = host.ink();
-        muted = host.muted();
-        track = host.dark() ? 0xff393a49 : 0xffe6e6ef;
-        tint = MistDialog.of(host.dark()).accent;
-        unit = getResources().getDisplayMetrics().density;
-        font = Math.min(1.25f, getResources().getConfiguration().fontScale);
-        paint.setTextAlign(Paint.Align.CENTER);
-        paint.setStrokeCap(Paint.Cap.ROUND);
-        paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        DateTimeFormatter weekday = DateTimeFormatter.ofPattern("EEEEE", Locale.getDefault());
-        StringBuilder description = new StringBuilder("Last seven days.");
-        for (int i=0; i<7; i++) {
-            LocalDate day = week.start.plusDays(i);
-            days[i] = weekday.format(day);
-            numbers[i] = Integer.toString(day.getDayOfMonth());
-            description.append(' ').append(day.format(DateTimeFormatter.ofPattern("EEE d MMM"))).append(", ")
-                .append(week.total(i)).append(" done.");
+        this.host=host;
+        this.week=week;
+        tint=host.dark()?0xffc7baff:0xff5b4fb3;
+        peak=Math.max(1,week.total(week.peak()));
+        for(int index=0;index<7;index++) {
+            int i=index;
+            LocalDate date=week.start.plusDays(i);
+            LinearLayout day=host.column();
+            day.setGravity(Gravity.CENTER);
+            host.pad(day,0,7,0,7);
+            day.addView(new Ring(i,date.getDayOfMonth()),new LayoutParams(-1,host.d(37)));
+            TextView label=host.text(date.getDayOfWeek().getDisplayName(TextStyle.NARROW,Locale.getDefault()),
+                12,host.muted(),Typeface.DEFAULT);
+            label.setGravity(Gravity.CENTER);
+            day.addView(label);
+            day.setContentDescription(date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMM"))+
+                ", "+week.total(i)+" done");
+            host.click(day,()->{select(i);change.accept(i);});
+            addView(day,new LayoutParams(0,-2,1));
         }
-        setContentDescription(description);
-        setMinimumHeight(host.d(62));
+        select(selected);
     }
 
-    @Override protected void onDraw(Canvas canvas) {
-        float cell = getWidth()/7f, radius = Math.min(15.5f*unit,cell*.39f), cy = 18*unit;
-        for (int i=0; i<7; i++) {
-            float cx = cell*(i+.5f);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(2.7f*unit);
-            paint.setColor(track);
-            canvas.drawCircle(cx,cy,radius,paint);
-            if (week.total(i)>0) {
-                paint.setColor(tint);
-                canvas.drawArc(cx-radius,cy-radius,cx+radius,cy+radius,-90,360f*week.total(i)/peak,false,paint);
-            }
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(i==6?tint:ink);
-            paint.setTextSize(Math.min(12*unit*font,radius*.95f));
-            canvas.drawText(numbers[i],cx,cy-(paint.ascent()+paint.descent())/2,paint);
-            paint.setColor(i==6?tint:muted);
-            paint.setTextSize(12*unit*font);
-            canvas.drawText(days[i],cx,55*unit,paint);
+    private void select(int selected) {
+        for(int i=0;i<7;i++) {
+            View day=getChildAt(i);
+            day.setSelected(selected==i);
+            day.setBackground(host.touch(host.d(24),selected==i?
+                (host.dark()?0xff36324a:0xffeeebfa):Color.TRANSPARENT,Color.TRANSPARENT));
+        }
+    }
+
+    private final class Ring extends View {
+        private final int index;
+        private final String number;
+        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        Ring(int index,int day) {
+            super(MistWeek.this.host);
+            this.index=index;
+            number=Integer.toString(day);
+            p.setTextAlign(Paint.Align.CENTER);
+            p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+            p.setStrokeCap(Paint.Cap.ROUND);
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            float x=getWidth()/2f, y=getHeight()/2f, r=Math.min(host.d(15),x*.39f);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(host.d(2.4f));
+            p.setColor(host.dark()?0xff505064:0xffdbdbe6);
+            c.drawCircle(x,y,r,p);
+            p.setColor(tint);
+            if(week.total(index)>0)c.drawArc(x-r,y-r,x+r,y+r,-90,360f*week.total(index)/peak,false,p);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(isSelected()?tint:host.ink());
+            p.setTextSize(Math.min(r*.96f,host.d(13)));
+            c.drawText(number,x,y-(p.ascent()+p.descent())/2,p);
         }
     }
 }

@@ -8,6 +8,10 @@ Plan opens as a left-aligned vertical index. Each section has a distinct icon, l
 
 The centered dialog frame adapts to the keyboard and lets longer forms scroll. Both Call Aura controls open the same conversation. The separate microphone in the dock starts quick dictation.
 
+Each day opens a different review scene. The play control and horizon share a single touch target. Reduced motion and battery saver keep a static horizon, and moving off screen stops the animation. A selected date in You reveals that day's recap. In Plan, a rightward swipe on a local list entry toggles its importance. The same control stays available in the item details.
+
+Settings is a full page. Appearance and the daily reminder sit above grouped rows. Profile, membership and About use the same spacing, surface colors and back navigation.
+
 ## Previous experience
 
 The five supplied Pinterest screens are references, not assets to redistribute. Their names, original UI, photography, logos, and commercial content are not included in this repository. The first supplied screenshot documents the V3 Today-card stretching defect. This design deliberately changes the information architecture and interaction model, rather than re-skinning V4.

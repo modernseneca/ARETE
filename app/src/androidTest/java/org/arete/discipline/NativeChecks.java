@@ -42,6 +42,22 @@ public final class NativeChecks extends Instrumentation {
         check(DailyPlanningReminder.next(now,minute,"",due).equals(day),"pending window survives a sync");
         check(DailyPlanningReminder.next(now,minute,day.toLocalDate().toString(),due).equals(day.plusDays(1)),
             "daily prompt not repeated after delivery");
+        java.time.ZonedDateTime late=java.time.ZonedDateTime.parse("2026-12-31T23:59+03:00[Africa/Dar_es_Salaam]");
+        java.time.ZonedDateTime after=late.plusMinutes(2);
+        long queued=late.toInstant().toEpochMilli();
+        check(late.equals(DailyPlanningReminder.pending(after,1439,"",queued)),
+            "a delayed 23:59 prompt belongs to the previous date");
+        check(late.equals(DailyPlanningReminder.next(after,1439,"",queued)),
+            "midnight sync preserves an undelivered prompt");
+        check(DailyPlanningReminder.pending(after,1439,"2026-12-31",queued)==null
+            && DailyPlanningReminder.next(after,1439,"2026-12-31",queued).equals(late.plusDays(1)),
+            "a delayed prompt is not duplicated and does not consume the new day");
+        check(DailyPlanningReminder.pending(after,1438,"",queued)==null
+            && DailyPlanningReminder.pending(after.withZoneSameInstant(ZoneId.of("UTC")),1439,"",queued)==null,
+            "changing time or time zone invalidates the previous trigger");
+        check(DailyPlanningReminder.pending(late.minusSeconds(1),1439,"",queued)==null
+            && DailyPlanningReminder.pending(late.plusMinutes(90),1439,"",queued)==null,
+            "early and expired prompts are rejected");
         java.time.ZonedDateTime spring=java.time.ZonedDateTime.parse("2026-03-08T00:00-05:00[America/New_York]");
         check(DailyPlanningReminder.next(spring,150,"",0).getHour()==3,"nonexistent spring hour adjusted");
         if(!AlarmOptions.notifications(context)||!prefs.getAll().isEmpty())return;
@@ -55,6 +71,9 @@ public final class NativeChecks extends Instrumentation {
             DailyPlanningReminder receiver=new DailyPlanningReminder();
             receiver.onReceive(context,new android.content.Intent().putExtra("plannedAt",due-60000));
             check(!prefs.contains("lastLocalDay"),"stale alarm ignored");
+            receiver.onReceive(context,new android.content.Intent().putExtra("plannedAt",due));
+            check(!prefs.contains("lastLocalDay"),"superseded same-minute alarm ignored");
+            prefs.edit().putLong("plannedAt",due).apply();
             receiver.onReceive(context,new android.content.Intent().putExtra("plannedAt",due));
             check(prefs.contains("lastLocalDay")&&prefs.getLong("plannedAt",0)>due,"next alert scheduled after delivery");
             Notification shown=null;
@@ -146,6 +165,195 @@ public final class NativeChecks extends Instrumentation {
         habit.remove("end");
         store.save();
     }
+    private void checkReminderBoundaries() {
+        ZoneId zone=ZoneId.of("Africa/Dar_es_Salaam");
+        LocalDate day=LocalDate.of(2026,12,31);
+        long due=day.atTime(23,59).atZone(zone).toInstant().toEpochMilli();
+        long tomorrow=day.plusDays(1).atTime(23,59).atZone(zone).toInstant().toEpochMilli();
+        JSONObject item=Store.obj("id","h-midnight","daily",true,"time","23:59","next",due);
+        check(!ReminderScheduler.due(item,due-1,zone),"another alarm must not deliver this one early");
+        check(ReminderScheduler.nextDaily(item,due,due+120_000,zone)==due,
+            "an undelivered habit survives foreground sync across midnight");
+        check(ReminderScheduler.nextDaily(item,due,due+ReminderScheduler.DELIVERY_GRACE_MS,zone)==tomorrow,
+            "stale missed habits are not replayed");
+        check(ReminderScheduler.nextDaily(item,due,due+1,ZoneId.of("UTC"))!=due,
+            "a zone change cannot recover yesterday's obsolete local time");
+        Store.put(item,"skipDate",day.toString());
+        check(ReminderScheduler.nextDaily(item,due,due+1,zone)==tomorrow,"a completed habit stays silent");
+        item.remove("skipDate");
+        Store.put(item,"last",day.toString());
+        check(ReminderScheduler.nextDaily(item,due,due+120_000,zone)==tomorrow,
+            "a late delivery does not suppress the following local day");
+        check(ReminderScheduler.next(item,due-86_400_000+1,zone)==tomorrow,
+            "a clock rollback cannot deliver the same local date twice");
+        ZoneId ny=ZoneId.of("America/New_York");
+        long fallback=Instant.parse("2026-11-01T05:30:00Z").toEpochMilli();
+        JSONObject dst=Store.obj("daily",true,"time","01:30");
+        check(ReminderScheduler.next(dst,fallback,ny)==fallback+25*3_600_000L,
+            "autumn clock change keeps one daily reminder, not two");
+        for(int minutes:new int[]{1,10,20}) {
+            JSONObject repeat=Store.obj("id","t-call-leo","at",due,RepeatReminder.MINUTES,minutes);
+            long step=minutes*60_000L;
+            check(ReminderScheduler.next(repeat,due-1,zone)==due,"first reminder uses its chosen time");
+            check(ReminderScheduler.next(repeat,due+step*3-1,zone)==due+step*3,
+                "missed repeats do not drift or skip the next boundary");
+            Store.put(repeat,"lastRepeatAt",due+step*3);
+            check(ReminderScheduler.next(repeat,due,zone)==due+step*4,"rollback preserves repeat progress");
+        }
+        for(String prefix:new String[]{"t-","st-","e-","se-","ze-"}) {
+            android.content.Intent intent=ReminderScheduler.openIntent(getTargetContext(),prefix+"id-1");
+            check("id-1".equals(intent.getStringExtra(LauncherWidgets.EXTRA_EVENT_ID))
+                &&"reminder".equals(intent.getStringExtra(LauncherWidgets.EXTRA_DESTINATION)),
+                "notification deep link "+prefix);
+        }
+        LocalDate dayAfterTomorrow=LocalDate.now().plusDays(2);
+        java.time.LocalDateTime spokenAt=dayAfterTomorrow.atTime(23,59,59,842_000_000);
+        SpokenPlan draft=SpokenPlan.parse("Remind me in one minute to call Leo",dayAfterTomorrow,
+            spokenAt,RepeatReminder.MAX_MINUTES);
+        java.time.LocalDateTime reminder=draft.reminderAt(draft.date,draft.start);
+        check(reminder.equals(spokenAt.plusMinutes(1))&&draft.start.equals(java.time.LocalTime.MIDNIGHT),
+            "a one-minute voice alert at :59 keeps the full minute across midnight");
+        check(draft.reminderAt(draft.date,java.time.LocalTime.NOON).equals(draft.date.atTime(12,0)),
+            "edited voice draft respects the user's replacement time");
+        CalendarStore calendar=new CalendarStore(getTargetContext());
+        CalendarStore.Entry task=calendar.save(new CalendarStore.Entry(null,draft.title,draft.date,
+            draft.start,null,"",false,false),0,reminder);
+        long exact=reminder.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+        check(queued("t-"+task.id).optLong("next")==exact&&queued("st-"+task.id)==null,
+            "calendar save keeps the exact reminder without an earlier automatic start");
+        check(calendar.remove(task.id)&&queued("t-"+task.id)==null,"removing a task cancels its queue entry");
+
+        JSONArray many=new JSONArray();
+        long first=System.currentTimeMillis()+3_600_000L;
+        for(int i=0;i<301;i++)many.put(Store.obj("id","t-batch-"+i,"at",first+i*60_000L,"alarm",true));
+        ReminderScheduler.sync(getTargetContext(),many.toString());
+        check(ReminderScheduler.read(getTargetContext()).length()==301,"later alerts survive large schedules");
+        ReminderScheduler.sync(getTargetContext(),"[]");
+    }
+
+    private JSONObject queued(String id) {
+        for(JSONObject item:Store.items(ReminderScheduler.read(getTargetContext())))
+            if(id.equals(item.optString("id")))return item;
+        return null;
+    }
+
+    private Notification posted(NotificationManager manager,String key) {
+        for(android.service.notification.StatusBarNotification n:manager.getActiveNotifications())
+            if(key.equals(n.getTag()))return n.getNotification();
+        return null;
+    }
+
+    /** Wait for Android's actual broadcast, rather than calling the receiver in the test. */
+    private String checkTimedDelivery() throws Exception {
+        android.content.Context context=getTargetContext();
+        String channel=ReminderScheduler.alertChannelId(context);
+        if(!AlarmOptions.notifications(context)||!AlarmOptions.channelEnabled(context,channel))
+            return "SKIPPED (notifications blocked)";
+        if(!AlarmOptions.exact(context))return "SKIPPED (no exact alarm access)";
+        NotificationManager manager=context.getSystemService(NotificationManager.class);
+        android.content.SharedPreferences choices=context.getSharedPreferences("arete_alert_choices",0);
+        boolean hadOption=choices.contains(AlarmOptions.FULL_SCREEN);
+        boolean previous=AlarmOptions.enabled(context,AlarmOptions.FULL_SCREEN);
+        String id="native-probe",key="t-"+id;
+        Store fixture=new Store(context);
+        try {
+            AlarmOptions.set(context,AlarmOptions.FULL_SCREEN,false);
+            manager.cancel(key,1);
+            fixture.data=Store.fresh();
+            long target=System.currentTimeMillis()+4_000L;
+            fixture.get("tasks").put(Store.obj("id",id,"name","Delivery probe","due",Store.today(),
+                RepeatReminder.ANCHOR,target,RepeatReminder.MINUTES,20));
+            fixture.save();
+            new Store(context).sync();
+            check(queued(key)!=null&&queued(key).optLong("next")==target,"sync preserves first alarm");
+            Notification shown=null;
+            for(int pass=0;pass<320&&shown==null;pass++) {
+                android.os.SystemClock.sleep(50);
+                shown=posted(manager,key);
+            }
+            check(shown!=null&&shown.when>=target&&channel.equals(shown.getChannelId()),
+                "Android delivered a timed task at or after the requested instant");
+            check(shown.actions!=null&&shown.actions.length==3,"snooze, complete and stop are available");
+            // NotificationManager may expose the post just before the receiver stores the next alarm.
+            for(int pass=0;pass<50&&queued(key).optLong("next")==target;pass++)android.os.SystemClock.sleep(40);
+            check(queued(key).optLong("next")==target+20*60_000L,"repeat stays anchored after real delivery");
+            check(!ReminderScheduler.snooze(context,key,target-1),"stale snooze cannot affect this alert");
+            long before=System.currentTimeMillis();
+            shown.actions[0].actionIntent.send();
+            for(int pass=0;pass<80&&queued(key).optLong("snoozeAt")==0;pass++)android.os.SystemClock.sleep(50);
+            new Store(context).sync();
+            long snoozed=queued(key).optLong("next");
+            check(snoozed>=before+600_000L&&snoozed<=System.currentTimeMillis()+600_000L,
+                "real snooze button queues ten minutes and survives sync");
+            check(!ReminderScheduler.canCompleteTask(context,key,target),"snoozed action cannot be replayed");
+            new CalendarStore(context).setDone(id,true);
+            check(queued(key)==null,"completing the task cancels the pending snooze and repeat");
+            return "PASS (posted "+(shown.when-target)+" ms after target, repeat and snooze checked)";
+        } finally {
+            manager.cancel(key,1);
+            fixture.data=Store.fresh();
+            fixture.save();
+            if(hadOption)AlarmOptions.set(context,AlarmOptions.FULL_SCREEN,previous);
+            else choices.edit().remove(AlarmOptions.FULL_SCREEN).apply();
+        }
+    }
+
+    private void checkTaskUndo() {
+        CalendarStore editor=new CalendarStore(getTargetContext());
+        CalendarStore other=new CalendarStore(getTargetContext());
+        CalendarStore.Entry task=editor.save(new CalendarStore.Entry(null,"Repeat fixture",LocalDate.now(),
+            null,null,"",false,false),20);
+        String key="t-"+task.id;
+        try {
+            long anchor=editor.nextRepeatReminder(task.id);
+            CalendarStore.CompletionUndo completion=editor.completeForUndo(task.id);
+            check(completion!=null&&other.find(task.id).done&&queued(key)==null,
+                "completion cancels active reminders immediately");
+            check(editor.undoCompletion(completion)&&!other.find(task.id).done
+                &&other.repeatReminder(task.id)==20&&other.nextRepeatReminder(task.id)==anchor,
+                "undo reinstates the original interval and exact anchor");
+            check(!editor.undoCompletion(completion),"undo cannot be replayed");
+
+            CalendarStore.Entry original=editor.find(task.id);
+            CalendarStore.Entry stale=new CalendarStore.Entry(task.id,"Stale edit",task.date,null,null,"",false,false);
+            other.setDone(task.id,true);
+            boolean blocked=false;
+            try {editor.saveEdited(original,stale,20,20);}
+            catch(IllegalArgumentException expected) {blocked=true;}
+            check(blocked&&editor.find(task.id).done&&editor.find(task.id).title.equals(task.title)
+                &&queued(key)==null,"an editor cannot silently reopen a task completed elsewhere");
+
+            other.setDone(task.id,false);
+            check(other.repeatReminder(task.id)==0,"ordinary reopen keeps old reminders stopped");
+            other.setRepeatReminder(task.id,20);
+            original=editor.find(task.id);
+            other.setRepeatReminder(task.id,0);
+            blocked=false;
+            try {editor.saveEdited(original,stale,20,10);}
+            catch(IllegalArgumentException expected) {blocked=true;}
+            check(blocked&&other.repeatReminder(task.id)==0&&queued(key)==null,
+                "a stale editor cannot re-enable a stopped interval");
+
+            CalendarStore.Entry latest=editor.find(task.id);
+            editor.saveEdited(latest,stale,0,10);
+            check(other.repeatReminder(task.id)==10&&other.find(task.id).title.equals(stale.title),
+                "a current editor can change both title and interval");
+            CalendarStore.CompletionUndo obsolete=editor.completeForUndo(task.id);
+            other.setImportant(task.id,true);
+            check(!editor.undoCompletion(obsolete)&&other.find(task.id).done&&other.find(task.id).important
+                &&queued(key)==null,"undo cannot override a later task edit");
+
+            other.setDone(task.id,false);
+            CalendarStore.CompletionUndo prior=editor.completeForUndo(task.id);
+            other.setDone(task.id,false);
+            other.setDone(task.id,true);
+            check(!editor.undoCompletion(prior)&&editor.find(task.id).done,
+                "a later completion invalidates the old undo even if the task looks identical");
+        } finally {
+            editor.remove(task.id);
+        }
+    }
+
     private void checkLargeBackup(Store store,Set<String> guides)throws JSONException {
         JSONObject backup=Store.fresh();
         JSONArray journals=Store.array(backup,"journal"),tasks=Store.array(backup,"tasks");
@@ -268,9 +476,12 @@ public final class NativeChecks extends Instrumentation {
             check(calendar.find(event.id)!=null,"legacy backup preserves new events");
             check(calendar.remove(event.id)&&calendar.find(event.id)==null,"calendar event removed");
             checkDailyPlanning();
+            checkReminderBoundaries();
+            checkTaskUndo();
+            String delivery=checkTimedDelivery();
             again.data=Store.fresh();
             again.save();
-            results.putString("stream","\nARETE_NATIVE_CHECKS: PASS\n");
+            results.putString("stream","\nARETE_TIMED_DELIVERY: "+delivery+"\nARETE_NATIVE_CHECKS: PASS\n");
             finish(Activity.RESULT_OK,results);
         }
         catch(Throwable error) {

@@ -37,12 +37,14 @@ final class SpokenPlan {
     final String title;
     final LocalDate date;
     final LocalTime start;
+    private final LocalDateTime delayedReminder;
     final boolean event, explicitDate, explicitStart, explicitKind, reminder;
     /** 0 means none. -1 means the user requested a repeat but should pick a supported interval. */
     final int repeat;
 
     private SpokenPlan(String title, LocalDate date, LocalTime start, boolean event,
-                       boolean explicitDate, boolean explicitStart, boolean explicitKind, boolean reminder, int repeat) {
+                       boolean explicitDate, boolean explicitStart, boolean explicitKind, boolean reminder, int repeat,
+                       LocalDateTime delayedReminder) {
         this.title = title;
         this.date = date;
         this.start = start;
@@ -52,6 +54,17 @@ final class SpokenPlan {
         this.explicitKind = explicitKind;
         this.reminder = reminder;
         this.repeat = repeat;
+        this.delayedReminder = delayedReminder;
+    }
+
+    // The editor displays minutes. Preserve the precise relative interval unless
+    // the user replaces the suggested date or time.
+    LocalDateTime reminderAt(LocalDate selectedDate, LocalTime selectedTime) {
+        if (selectedTime == null) return null;
+        if (delayedReminder != null && date.equals(selectedDate) && start.equals(selectedTime)) {
+            return delayedReminder;
+        }
+        return selectedDate.atTime(selectedTime);
     }
 
     static SpokenPlan parse(String transcript, LocalDate selected, LocalDateTime now, int maximum) {
@@ -101,13 +114,14 @@ final class SpokenPlan {
             }
         }
         LocalTime start = null;
+        LocalDateTime delayedReminder = null;
         Matcher delay = DELAY.matcher(words);
         if (askedReminder && repeat == 0 && delay.find()) {
             long minutes = minutes(delay, -1);
             if (minutes >= 1 && minutes <= maximum) {
-                LocalDateTime occurs = now.plusMinutes(minutes).withSecond(0).withNano(0);
-                day = occurs.toLocalDate();
-                start = occurs.toLocalTime();
+                delayedReminder = now.plusMinutes(minutes).truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+                day = delayedReminder.toLocalDate();
+                start = delayedReminder.toLocalTime().withSecond(0).withNano(0);
                 explicitDate = true;
                 words = remove(words, delay);
             }
@@ -130,7 +144,7 @@ final class SpokenPlan {
             title = new String(Character.toChars(Character.toUpperCase(first))) + title.substring(Character.charCount(first));
         }
         return new SpokenPlan(title, day, start, event, explicitDate, start != null, kind != null || event || askedReminder || repeat != 0,
-            askedReminder, repeat);
+            askedReminder, repeat, delayedReminder);
     }
 
     private static String remove(String value, Matcher segment) {

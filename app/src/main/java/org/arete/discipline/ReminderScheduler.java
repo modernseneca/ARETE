@@ -179,10 +179,16 @@ final class ReminderScheduler {
         try {
             LocalDate today=Instant.ofEpochMilli(now).atZone(zone).toLocalDate();
             LocalTime time=LocalTime.parse(o.optString("time"));
-            LocalDate day=today;
-            long at=day.atTime(time).atZone(zone).toInstant().toEpochMilli();
-            if(at<=now || today.toString().equals(o.optString("skipDate")) || today.toString().equals(o.optString("last"))) day=day.plusDays(1);
-            return ended(o,day)?0:day.atTime(time).atZone(zone).toInstant().toEpochMilli();
+            // Check each candidate, even after the clock moves back across midnight.
+            // Only today's elapsed time, one completed date and one delivery can be excluded.
+            for(int offset=0;offset<=3;offset++) {
+                LocalDate day=today.plusDays(offset);
+                if(ended(o,day))return 0;
+                if(day.toString().equals(o.optString("skipDate"))||day.toString().equals(o.optString("last")))continue;
+                long at=day.atTime(time).atZone(zone).toInstant().toEpochMilli();
+                if(at>now)return at;
+            }
+            return 0;
         }
         catch(Exception e) {
             return 0;
@@ -200,7 +206,16 @@ final class ReminderScheduler {
     }
     static boolean due(JSONObject o,long now,ZoneId zone) {
         long target=o.optLong("next");
-        return target>0&&target<=now+1000&&!ended(o,Instant.ofEpochMilli(Math.max(now,target)).atZone(zone).toLocalDate());
+        return target>0&&target<=now&&!ended(o,Instant.ofEpochMilli(now).atZone(zone).toLocalDate());
+    }
+
+    // A foreground sync or reboot can beat the broadcast by milliseconds. Keep a pending
+    // local-time occurrence only if it still matches this zone, date and check-in state.
+    static long nextDaily(JSONObject item,long queued,long now,ZoneId zone) {
+        if(queued>0&&queued<=now&&now-queued<DELIVERY_GRACE_MS
+            &&!ended(item,Instant.ofEpochMilli(now).atZone(zone).toLocalDate())
+            &&next(item,queued-1,zone)==queued)return queued;
+        return next(item,now,zone);
     }
 
     private static long grace(JSONObject item) {
@@ -208,6 +223,8 @@ final class ReminderScheduler {
     }
 
     private static long recoverQueued(JSONObject item,long now,long fresh) {
+        // Turning the clock back must not replay a previously delivered one-time alert.
+        if(!repeats(item)&&item.optLong(ACTION_AT)>0)return 0;
         long queued=item.optLong("next");
         if(queued>0&&queued<=now&&now-queued<grace(item)&&queued>item.optLong(LAST_REPEAT_AT))return queued;
         return fresh;
@@ -248,7 +265,8 @@ final class ReminderScheduler {
             }
             long now=System.currentTimeMillis();
             Set<String> seen=new HashSet<>();
-            Set<String> keepRepeatNotifications=new HashSet<>();
+            Set<String> keepNotifications=new HashSet<>();
+            ZoneId zone=ZoneId.systemDefault();
             for(int i=0;i<input.length();i++) {
                 JSONObject item=input.optJSONObject(i);
                 if(item==null)continue;
@@ -272,13 +290,16 @@ final class ReminderScheduler {
                 o.put("kind",item.optString("kind"));
                 if(item.has("endDate"))o.put("endDate",item.optString("endDate"));
                 JSONObject previous=map.get(id);
-                if(previous!=null && previous.optString("time").equals(o.optString("time"))) o.put("last",previous.optString("last"));
+                boolean sameDaily=o.optBoolean("daily")&&previous!=null&&previous.optBoolean("daily")
+                    &&previous.optString("time").equals(o.optString("time"));
                 boolean sameRule=!o.optBoolean("daily")&&previous!=null&&sameOccurrenceRule(previous,o);
-                if(sameRule&&repeats(o)) {
-                    o.put(LAST_REPEAT_AT,previous.optLong(LAST_REPEAT_AT));
-                    keepRepeatNotifications.add(id);
+                if(sameDaily) {
+                    o.put("last",previous.optString("last"));
+                    if(o.optString("skipDate").isEmpty())keepNotifications.add(id);
                 }
-                long time=next(o,now);
+                if(sameRule)keepNotifications.add(id);
+                if(sameRule&&repeats(o))o.put(LAST_REPEAT_AT,previous.optLong(LAST_REPEAT_AT));
+                long time=sameDaily?nextDaily(o,previous.optLong("next"),now,zone):next(o,now,zone);
                 if(sameRule) {
                     time=recoverQueued(previous,now,time);
                     if(hasLiveAction(previous,now))o.put(ACTION_AT,previous.optLong(ACTION_AT));
@@ -291,21 +312,32 @@ final class ReminderScheduler {
                 o.put("next",time);
                 schedule.add(o);
             }
+            // The foreground focus ticker records a finished session and removes its timer.
+            // If the alarm broadcast is still pending, keep it exactly once. A timer ended
+            // manually before its deadline remains cancelled.
+            JSONObject focus=map.get("focus");
+            if(focus!=null&&!seen.contains("focus")&&recoverQueued(focus,now,0)>0)schedule.add(focus);
             // The linked-calendar cache keeps recent occurrences for a shorter time than alert actions.
             for(JSONObject previous:map.values()) {
                 if(!seen.contains(previous.optString("id"))&&previous.optBoolean("linked")
                     &&previous.optLong("at")<now-DELIVERY_GRACE_MS
                     &&(hasLiveAction(previous,now)||hasPendingSnooze(previous,now))
-                    &&LinkedAlarmJob.shouldDeliver(c,previous))schedule.add(previous);
+                    &&LinkedAlarmJob.shouldDeliver(c,previous)) {
+                    schedule.add(previous);
+                    keepNotifications.add(previous.optString("id"));
+                }
             }
             schedule.sort(Comparator.comparingLong(o->o.optLong("next")>0?o.optLong("next"):Long.MAX_VALUE));
-            for(int i=0;i<Math.min(schedule.size(),300);i++)out.put(schedule.get(i));
+            // Only two PendingIntents are registered, independent of the queue length.
+            // Discarding later items would lose their reminders until the next app launch.
+            for(JSONObject item:schedule)out.put(item);
             JSONObject test=map.get(TEST);
             if(test!=null&&test.optLong("next")>0)out.put(test);
             schedule(c,out);
             for(JSONObject previous:map.values()) {
                 String key=previous.optString("id");
-                if(repeats(previous)&&!keepRepeatNotifications.contains(key)) {
+                if(!keepNotifications.contains(key)&&(repeats(previous)||previous.has(ACTION_AT)
+                    ||previous.optBoolean("daily")&&!previous.optString("last").isEmpty())) {
                     c.getSystemService(NotificationManager.class).cancel(key,1);
                 }
             }
@@ -320,7 +352,8 @@ final class ReminderScheduler {
         for(int i=0;i<a.length();i++) {
             JSONObject o=a.optJSONObject(i);
             if(o!=null)try {
-                o.put("next",hasPendingSnooze(o,now)?o.optLong(SNOOZE_AT):recoverQueued(o,now,next(o,now)));
+                if(o.optBoolean("daily"))o.put("next",nextDaily(o,o.optLong("next"),now,ZoneId.systemDefault()));
+                else o.put("next",hasPendingSnooze(o,now)?o.optLong(SNOOZE_AT):recoverQueued(o,now,next(o,now)));
             }
             catch(JSONException ignored) {
             }
@@ -331,7 +364,6 @@ final class ReminderScheduler {
         JSONArray a=readWithHabitEndDates(c);
         long now=System.currentTimeMillis();
         ZoneId zone=ZoneId.systemDefault();
-        String today=Instant.ofEpochMilli(now).atZone(zone).toLocalDate().toString();
         String alerts=alertChannelId(c),daily=dailyChannelId(c);
         NotificationManager nm=c.getSystemService(NotificationManager.class);
         for(int i=0;i<a.length();i++) {
@@ -362,9 +394,10 @@ final class ReminderScheduler {
             }
             try {
                 o.remove(SNOOZE_AT);
-                if(o.optBoolean("daily"))o.put("last",today);
+                // A 23:59 alarm delivered at 00:01 belongs to yesterday.
+                if(o.optBoolean("daily"))o.put("last",Instant.ofEpochMilli(delivery).atZone(zone).toLocalDate().toString());
                 if(repeats(o))o.put(LAST_REPEAT_AT,Math.max(delivery,o.optLong(LAST_REPEAT_AT)));
-                o.put("next",next(o,now+2000,zone));
+                o.put("next",next(o,now,zone));
             }
             catch(JSONException ignored) {
             }
@@ -483,15 +516,25 @@ final class ReminderScheduler {
         return item.optBoolean("alarm")||"focus".equals(key)||key.startsWith("e-")||key.startsWith("t-");
     }
 
-    private static PendingIntent open(Context c,JSONObject item) {
-        String key=item.optString("id");
+    static Intent openIntent(Context c,String key) {
+        if(key==null)key="";
         Class<?> destination=key.equals("focus")?MainActivity.class:
             key.equals("review")?EveningReviewActivity.class:CalendarActivity.class;
         Intent intent=new Intent(c,destination).setData(Uri.parse("arete://reminder/open/"+key))
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
         if(key.startsWith("h-"))intent.putExtra(LauncherWidgets.EXTRA_DESTINATION,"habits")
             .putExtra(LauncherWidgets.EXTRA_EVENT_ID,key.substring(2));
-        return PendingIntent.getActivity(c,0,intent,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+        else if(key.startsWith("d-")||key.startsWith("zd-"))
+            intent.putExtra(LauncherWidgets.EXTRA_DESTINATION,"agenda");
+        else if(taskId(key)!=null||key.startsWith("e-")||key.startsWith("se-")||key.startsWith("ze-"))
+            intent.putExtra(LauncherWidgets.EXTRA_DESTINATION,"reminder")
+                .putExtra(LauncherWidgets.EXTRA_EVENT_ID,key.substring(key.indexOf('-')+1));
+        return intent;
+    }
+
+    private static PendingIntent open(Context c,JSONObject item) {
+        return PendingIntent.getActivity(c,0,openIntent(c,item.optString("id")),
+            PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
     private static boolean post(Context c,NotificationManager manager,JSONObject item,String channel,
