@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.20.1
+
+- Today shares the Mist theme with Plan and You. The greeting, seven dates and current priority sit above the timeline. Short fades replace the launch wave and spring effects.
+- Daily brief opens silently. Listen to Aura starts optional narration. Pause, resume or replay it at any time.
+- Each brief connects activity, sleep and progress with the day’s schedule. A short summary and Aura’s advice lead into a breakdown of the previous seven full days. Averages show how many readings contributed.
+- Earlier dates use their own history. Monday adds a weekly recap.
+
+## 0.20.0
+
+- Today has a time-sensitive landscape, a floating Aura, a seven-day progress strip and a timeline with a live marker. Check in on habits, complete or move the current task and review available time.
+- Daily brief starts speaking on the phone, with Pause, Resume and Replay. It reads permitted Health Connect totals again each time and offers one practical next step. Mondays include a recap of last week.
+- The Aura brief and Day ahead shortcuts open Daily brief. The separate Daily review and Call Aura actions stay available.
+- The first launch has a logo drop and ripple. Later launches have a short reveal. Switching between Today, Plan and You moves the selection and springs the next page into place. The motion preferences apply to these transitions.
+
 ## 0.19.0
 
 - Added Aura brief as a ninth home-screen widget. Use it as a small shortcut or expand it for a summary. Daily review now changes its artwork across the day.

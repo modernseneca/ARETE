@@ -21,8 +21,15 @@ final class MistHeader extends AmbientArtView {
     private final RectF bounds = new RectF();
     private Bitmap wash;
 
+    private final DayTheme phase;
+
     MistHeader(Context context, boolean dark, boolean mirror) {
+        this(context,dark,mirror,null);
+    }
+
+    MistHeader(Context context, boolean dark, boolean mirror, DayTheme phase) {
         super(context, allowsMotion(context));
+        this.phase = phase;
         this.dark = dark;
         this.mirror = mirror;
     }
@@ -44,10 +51,15 @@ final class MistHeader extends AmbientArtView {
         Paint p = new Paint(Paint.DITHER_FLAG);
         int state = c.save();
         c.scale(w, h);
-        mist(c, p, .03f, 0f, .62f, .63f, dark ? 0xff884449 : 0xffffe5bf);
+        // Keep the same Mist palette across tabs, gently shift its balance over the day.
+        boolean warm = phase == DayTheme.MORNING || phase == DayTheme.EVENING;
+        mist(c, p, .03f, 0f, warm ? .75f : .62f, .63f, dark ? 0xff884449 :
+                phase == DayTheme.EVENING ? 0xffffd2c9 : 0xffffe5bf);
         mist(c, p, .39f, .05f, .57f, .59f, dark ? 0xff663d75 : 0xffecc9ef);
         mist(c, p, .78f, .33f, .488f, .423f, dark ? 0xff483e9d : 0xff9f9bf6);
-        mist(c, p, .98f, .16f, .552f, .506f, dark ? 0xff286275 : 0xffb9f1ff);
+        mist(c, p, .98f, .16f, phase == DayTheme.DAY ? .64f : .552f, .506f,
+                dark ? (phase == DayTheme.NIGHT ? 0xff36478c : 0xff286275) :
+                phase == DayTheme.EVENING ? 0xffd3d4ff : 0xffb9f1ff);
         c.restoreToCount(state);
 
         // A feathered, tilted crescent where the mist catches the light.

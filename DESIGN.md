@@ -8,7 +8,7 @@ Plan opens as a left-aligned vertical index. Each section has a distinct icon, l
 
 The centered dialog frame adapts to the keyboard and lets longer forms scroll. Both Call Aura controls open the same conversation. The separate microphone in the dock starts quick dictation.
 
-Each day opens a different review scene. The play control and horizon share a single touch target. Reduced motion and battery saver keep a static horizon, and moving off screen stops the animation. A selected date in You reveals that day's recap. In Plan, a rightward swipe on a local list entry toggles its importance. The same control stays available in the item details.
+Today shares the other tabs’ Mist header. Call Aura sits beside the date. A greeting, tappable counts and a seven-day strip lead into the Daily brief shortcut. Each ring shows completed tasks and habits as a share of planned items on that date. The timeline highlights the current time alongside nearby events. The welcome mark settles into place and a short crossfade accompanies tab changes. The reading panel fades in without scaling. It stays silent until the reader selects Listen to Aura. A selected date in You reveals that day's recap. In Plan, a rightward swipe on a local list entry toggles its importance. The same control stays available in the item details.
 
 Settings is a full page. Appearance and the daily reminder sit above grouped rows. Profile, membership and About use the same spacing, surface colors and back navigation.
 
@@ -56,7 +56,7 @@ The compact dock has a translucent tint, edge and directional sheen. Mint and ir
 
 Horizontal swipes move one main destination at a time. The page follows the swipe and settles into place. Vertical scrolling, the horizontally scrollable tab rows and the 3D studio retain their own gestures. The Create panel opens in the center and can close from the close button, outside the panel, or with Android Back.
 
-On Today the ambient animation pauses when the orbit leaves the scroll viewport or when the app goes to the background. Reduced motion and battery saver also pause orbit and navigation animation. The OpenGL sculpture viewport is fixed at 260 dp and renders only when needed. The packaged Marcus scan uses its source Y-up orientation. User-imported scans retain the Z-up default and a manual axis control.
+The current time marker stops pulsing when Today loses focus. Reduced motion keeps the marker and page transitions still. The OpenGL sculpture viewport is fixed at 260 dp and renders only when needed. The packaged Marcus scan uses its source Y-up orientation. User-imported scans retain the Z-up default and a manual axis control.
 
 ## Guide profiles
 

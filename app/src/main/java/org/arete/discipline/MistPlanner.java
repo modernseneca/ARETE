@@ -168,7 +168,7 @@ final class MistPlanner {
         view.setViewVisibility(R.id.mist_action_brief,View.VISIBLE);
         view.setImageViewBitmap(R.id.mist_action_brief, briefIcon(period, dark));
         view.setContentDescription(R.id.mist_action_brief, period.title.replace("review","brief"));
-        if (!preview) view.setOnClickPendingIntent(R.id.mist_action_brief, MistWidgets.open(c,id,"review",""));
+        if (!preview) view.setOnClickPendingIntent(R.id.mist_action_brief, MistWidgets.open(c,id,"dailyBrief",""));
         // Keep the wording legible when the launcher only allows a narrow slot.
         int icons = width >= 272 ? View.VISIBLE : View.GONE;
         view.setViewVisibility(R.id.mist_action_add_icon, icons);

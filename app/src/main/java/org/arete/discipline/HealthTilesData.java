@@ -73,8 +73,15 @@ final class HealthTilesData {
         }
     }
 
-    private static boolean granted(Context context, String permission) {
+    static boolean granted(Context context, String permission) {
         return context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** One optional history bucket. A missing sample is distinct from a failed read. */
+    static CompletableFuture<Long> historyTotal(Context context, boolean sleep, Instant start, Instant end) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || !start.isBefore(end))
+            return CompletableFuture.completedFuture(null);
+        return Api34.historyTotal(context, sleep, start, end);
     }
 
     private static Long minutes(Long milliseconds) {
@@ -116,6 +123,14 @@ final class HealthTilesData {
             }, main);
         }
 
+        static CompletableFuture<Long> historyTotal(Context context, boolean sleep, Instant start, Instant end) {
+            HealthConnectManager manager = manager(context);
+            if (manager == null) throw new IllegalStateException("Health Connect unavailable");
+            if (sleep) return aggregate(manager, context.getMainExecutor(), SleepSessionRecord.SLEEP_DURATION_TOTAL,
+                    start, end).thenApply(HealthTilesData::minutes);
+            return aggregate(manager, context.getMainExecutor(), StepsRecord.STEPS_COUNT_TOTAL, start, end);
+        }
+
         private static CompletableFuture<Long> total(
                 Context context, HealthConnectManager manager, Executor main, String permission,
                 AggregationType<Long> metric, Instant start, Instant end) {
@@ -123,6 +138,11 @@ final class HealthTilesData {
                 return CompletableFuture.completedFuture(null);
             }
 
+            return aggregate(manager, main, metric, start, end).exceptionally(error -> null);
+        }
+
+        private static CompletableFuture<Long> aggregate(HealthConnectManager manager, Executor main,
+                AggregationType<Long> metric, Instant start, Instant end) {
             TimeInstantRangeFilter range = new TimeInstantRangeFilter.Builder()
                     .setStartTime(start)
                     .setEndTime(end)
@@ -141,12 +161,12 @@ final class HealthTilesData {
 
                             @Override
                             public void onError(HealthConnectException error) {
-                                result.complete(null);
+                                result.completeExceptionally(error);
                             }
                         });
             } catch (IllegalStateException | SecurityException error) {
                 // The provider or the permission can change between the check and the read.
-                result.complete(null);
+                result.completeExceptionally(error);
             }
             return result;
         }

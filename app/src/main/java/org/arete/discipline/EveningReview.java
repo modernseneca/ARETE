@@ -90,6 +90,11 @@ final class EveningReview {
         else preparePhone(ticket);
     }
 
+    /** Private briefings use the installed voice and the same sentence bookmarks as reviews. */
+    void listenLocal(String text, ReviewVoice.Option choice, boolean resume) {
+        listen(null, choice, false, text, resume);
+    }
+
     /** Names and free-form replies are always spoken locally. */
     void reply(String text, ReviewVoice.Option choice) {
         if (closed || active()) return;

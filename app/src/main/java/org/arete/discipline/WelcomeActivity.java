@@ -10,10 +10,8 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
-import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Insets;
-import android.graphics.Paint;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
@@ -22,7 +20,6 @@ import android.text.InputFilter;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewAnimationUtils;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -58,7 +55,7 @@ public final class WelcomeActivity extends Activity {
     private String draftName = "";
     private boolean nameStep, accountOpen, leaving, motion;
     private int insetLeft, insetTop, insetRight, insetBottom;
-    private Animator portal;
+    private Animator stepFade;
 
     static boolean isNeeded(Context context) {
         SharedPreferences connections = LifeConnections.preferences(context);
@@ -80,10 +77,12 @@ public final class WelcomeActivity extends Activity {
             openDay();
             return;
         }
+        boolean firstOpen = state == null && !progress().getBoolean(OPENED,false);
         progress().edit().putBoolean(OPENED,true).apply();
         JSONObject preferences = new Store(this).data;
         motion = ValueAnimator.areAnimatorsEnabled() && !preferences.optBoolean("reducedMotion")
-            && !preferences.optBoolean("batterySaver");
+            && !preferences.optBoolean("batterySaver")
+            && !getSystemService(android.os.PowerManager.class).isPowerSaveMode();
         draftName = progress().getString(DRAFT_NAME, "");
         nameStep = !draftName.isEmpty();
         if (state != null) {
@@ -114,7 +113,7 @@ public final class WelcomeActivity extends Activity {
             if (current != null) current.applyInsets();
             return insets;
         });
-        display(nameStep ? nameScene() : welcomeScene());
+        display(nameStep ? nameScene() : welcomeScene(firstOpen));
         root.requestApplyInsets();
     }
 
@@ -147,7 +146,7 @@ public final class WelcomeActivity extends Activity {
                 (dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR));
     }
 
-    private Scene welcomeScene() {
+    private Scene welcomeScene(boolean firstOpen) {
         firstName = null;
         Scene scene = new Scene(false);
         scene.body.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -156,19 +155,16 @@ public final class WelcomeActivity extends Activity {
         int size = d(compact ? 84 : 108);
         ImageView logo = brandIcon();
         scene.body.addView(logo,new LinearLayout.LayoutParams(size,size));
-        fadeIn(logo,0,.86f);
         TextView title = label("Aretē",compact ? 48 : 57,mist.ink,680);
         title.setLetterSpacing(-.055f);
         title.setGravity(Gravity.CENTER);
         title.setIncludeFontPadding(true);
         heading(title);
         add(scene.body,title,compact ? 8 : 15);
-        fadeIn(title,85,.975f);
         TextView tagline = label("A day well lived.",compact ? 22 : 25,mist.ink,500);
         tagline.setLetterSpacing(-.035f);
         tagline.setGravity(Gravity.CENTER);
         add(scene.body,tagline,0);
-        fadeIn(tagline,140,.985f);
         TextView meaning = label("An ancient Greek word for excellence. Living well begins with the little things you do every day.",
                 15,dark ? 0xffc4c3d6 : 0xff565667,480);
         meaning.setGravity(Gravity.CENTER);
@@ -180,7 +176,6 @@ public final class WelcomeActivity extends Activity {
         copy.topMargin = d(compact ? 15 : 22);
         meaning.setMaxWidth(d(316));
         scene.body.addView(meaning,copy);
-        fadeIn(meaning,205,1f);
         scene.body.addView(new View(this),new LinearLayout.LayoutParams(MATCH,d(28),1.1f));
         Button hear = button("Hear from Aura",false);
         hear.setTextColor(mist.accent);
@@ -192,21 +187,17 @@ public final class WelcomeActivity extends Activity {
             introduction.show();
         });
         scene.body.addView(hear,new LinearLayout.LayoutParams(WRAP,WRAP));
-        fadeIn(hear,265,.98f);
 
         StartSlider slider = new StartSlider(this,motion,() -> {
-            if (nameStep || leaving || scene.slider == null) return;
+            if (nameStep || leaving || current != scene) return;
             closeIntroduction();
             nameStep = true;
-            int[] center = new int[2];
-            scene.slider.getRevealCenter(center);
-            reveal(nameScene(),center);
+            reveal(nameScene());
         });
-        scene.slider = slider;
         LinearLayout.LayoutParams track = new LinearLayout.LayoutParams(MATCH,d(64));
         track.topMargin = d(14);
         scene.body.addView(slider,track);
-        fadeIn(slider,315,.965f);
+        LaunchWave.welcome(scene.body,logo,dark,motion && firstOpen,title,tagline,meaning);
         return scene;
     }
 
@@ -218,22 +209,12 @@ public final class WelcomeActivity extends Activity {
         return icon;
     }
 
-    private void fadeIn(View view, int delay, float scale) {
-        if (!motion) return;
-        view.setAlpha(0f);
-        view.setScaleX(scale);
-        view.setScaleY(scale);
-        view.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(delay)
-            .setDuration(500).setInterpolator(EASE).start();
-    }
-
     private Scene nameScene() {
         Scene scene = new Scene(true);
         addBrand(scene.body, () -> onBackPressed());
         scene.body.addView(new View(this),new LinearLayout.LayoutParams(MATCH,d(45),1));
         LinearLayout form = new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
-        scene.form = form;
         TextView title = label("Let’s make it yours",37,mist.ink,700);
         title.setLetterSpacing(-.042f);
         heading(title);
@@ -305,7 +286,7 @@ public final class WelcomeActivity extends Activity {
     }
 
     private void display(Scene next) {
-        if (portal != null) portal.cancel();
+        if (stepFade != null) stepFade.cancel();
         root.removeAllViews();
         current = next;
         root.addView(next,new FrameLayout.LayoutParams(MATCH,MATCH));
@@ -313,7 +294,7 @@ public final class WelcomeActivity extends Activity {
         next.body.requestFocus();
     }
 
-    private void reveal(Scene next,int[] windowCenter) {
+    private void reveal(Scene next) {
         if (!motion || !root.isLaidOut()) {
             display(next);
             return;
@@ -321,44 +302,22 @@ public final class WelcomeActivity extends Activity {
         Scene previous = current;
         previous.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         current = next;
-        next.setVisibility(View.INVISIBLE);
-        next.form.setAlpha(0f);
-        next.form.setTranslationY(d(27));
+        next.setAlpha(0f);
         root.addView(next,new FrameLayout.LayoutParams(MATCH,MATCH));
         next.applyInsets();
-        next.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
-            @Override public void onLayoutChange(View view,int l,int t,int r,int b,int ol,int ot,int or,int ob) {
-                next.removeOnLayoutChangeListener(this);
-                if (current != next || !next.isAttachedToWindow()) return;
-                int[] location = new int[2];
-                next.getLocationInWindow(location);
-                int x = Math.max(0,Math.min(next.getWidth(),windowCenter[0]-location[0]));
-                int y = Math.max(0,Math.min(next.getHeight(),windowCenter[1]-location[1]));
-                float radius = (float)Math.hypot(Math.max(x,next.getWidth()-x),Math.max(y,next.getHeight()-y));
-                next.setVisibility(View.VISIBLE);
-                Pulse pulse = new Pulse(WelcomeActivity.this,x,y,radius);
-                root.addView(pulse,new FrameLayout.LayoutParams(MATCH,MATCH));
-                ValueAnimator rings = ValueAnimator.ofFloat(0f,1f);
-                rings.addUpdateListener(frame -> pulse.update((float)frame.getAnimatedValue()));
-                Animator aperture = ViewAnimationUtils.createCircularReveal(next,x,y,d(22),radius);
-                android.animation.AnimatorSet sequence = new android.animation.AnimatorSet();
-                sequence.playTogether(aperture,rings);
-                sequence.setInterpolator(EASE);
-                sequence.setDuration(650);
-                sequence.addListener(new AnimatorListenerAdapter() {
-                    @Override public void onAnimationEnd(Animator animation) {
-                        root.removeView(previous);
-                        root.removeView(pulse);
-                        if (portal == animation) portal = null;
-                    }
-                });
-                portal = sequence;
-                sequence.start();
-                next.form.animate().alpha(1f).translationY(0f).setStartDelay(148)
-                    .setDuration(425).setInterpolator(EASE).start();
-                next.body.requestFocus();
+        next.body.requestFocus();
+        ValueAnimator fade = ValueAnimator.ofFloat(0f,1f);
+        fade.setInterpolator(EASE);
+        fade.setDuration(190);
+        fade.addUpdateListener(frame -> next.setAlpha((float)frame.getAnimatedValue()));
+        fade.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator animation) {
+                root.removeView(previous);
+                if (stepFade == animation) stepFade = null;
             }
         });
+        stepFade = fade;
+        fade.start();
     }
 
     private void next() {
@@ -403,7 +362,7 @@ public final class WelcomeActivity extends Activity {
         if (firstName != null) draftName = firstName.getText().toString();
         hideKeyboard();
         nameStep = false;
-        display(welcomeScene());
+        display(welcomeScene(false));
     }
 
     private void closeIntroduction() {
@@ -418,7 +377,7 @@ public final class WelcomeActivity extends Activity {
 
     @Override protected void onDestroy() {
         closeIntroduction();
-        if (portal != null) portal.cancel();
+        if (stepFade != null) stepFade.cancel();
         super.onDestroy();
     }
 
@@ -494,8 +453,6 @@ public final class WelcomeActivity extends Activity {
 
     private final class Scene extends FrameLayout {
         final LinearLayout body;
-        LinearLayout form;
-        StartSlider slider;
 
         Scene(boolean name) {
             super(WelcomeActivity.this);
@@ -513,37 +470,6 @@ public final class WelcomeActivity extends Activity {
         void applyInsets() {
             int side = d(Math.max(26,(getResources().getConfiguration().screenWidthDp-430)/2));
             body.setPadding(side+insetLeft,insetTop+d(22),side+insetRight,insetBottom+d(20));
-        }
-    }
-
-    private static final class Pulse extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final float x,y,reach;
-        private float progress;
-
-        Pulse(Context context,float x,float y,float reach) {
-            super(context);
-            this.x=x;
-            this.y=y;
-            this.reach=reach;
-            setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(2*getResources().getDisplayMetrics().density);
-        }
-
-        void update(float value) {
-            progress = value;
-            invalidate();
-        }
-
-        @Override protected void onDraw(Canvas canvas) {
-            float remaining = 1f-progress;
-            paint.setColor(0xffcedaff);
-            paint.setAlpha(Math.round(128*remaining*remaining));
-            canvas.drawCircle(x,y,reach*progress,paint);
-            paint.setColor(0xff83d7e0);
-            paint.setAlpha(Math.round(80*remaining));
-            canvas.drawCircle(x,y,reach*progress*.86f,paint);
         }
     }
 }

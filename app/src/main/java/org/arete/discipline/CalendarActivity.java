@@ -92,7 +92,7 @@ public final class CalendarActivity extends Activity {
     private static final Typeface MEDIUM=Typeface.create("sans-serif-medium",Typeface.NORMAL);
     private static final Typeface TITLE=Typeface.create("sans-serif",Typeface.BOLD);
     private static final PathInterpolator EASE=new PathInterpolator(.22f,.78f,.16f,1f);
-    private static final PathInterpolator SPRING=new PathInterpolator(.24f,1.12f,.33f,1f);
+    private static final PathInterpolator SETTLE=new PathInterpolator(.2f,0f,.15f,1f);
     private static final Pattern QUICK_TIME=Pattern.compile("(?i)\\s+at\\s+([01]?\\d|2[0-3]):([0-5]\\d)\\b");
     private static final Pattern QUICK_DAY=Pattern.compile("(?i)\\b(today|tomorrow)\\b");
     private static final Pattern VOICE_MOVE=Pattern.compile("(?i)^(?:please\\s+)?(?:move|reschedule)\\s+(?:(?:the|my)\\s+)?(.+)$");
@@ -234,6 +234,14 @@ public final class CalendarActivity extends Activity {
                 case "callAura" -> { callAura(new LivingPlan(this,store,java.time.ZonedDateTime.now()).focus);return; }
                 case "dictate" -> {root.post(()->{if(!isFinishing()&&!isDestroyed())voice();});return;}
                 case "review" -> {showDailyReview();return;}
+                case "dailyBrief" -> {
+                    selectTab(HOME);
+                    root.post(()-> {
+                        if(isFinishing()||isDestroyed()||tab!=HOME)return;
+                        dailyBrief(LocalDate.now());
+                    });
+                    return;
+                }
                 case "todo" -> {setDate(selected);openHomeSection(SECTION_TODO);return;}
                 case "addTask","addEvent" -> {
                     boolean event="addEvent".equals(destination);
@@ -310,6 +318,8 @@ public final class CalendarActivity extends Activity {
             connections.background();
             unregisterReceiver(clockChanges);
         }
+        if(openBrief!=null)openBrief.dismiss();
+        tabMotion.finish();
         super.onStop();
     }
 
@@ -398,10 +408,6 @@ public final class CalendarActivity extends Activity {
     int d(float dp) {return Visuals.dp(this,dp);}
 
     private void render(boolean animated,boolean preserve) {
-        render(animated,preserve,0);
-    }
-
-    private void render(boolean animated,boolean preserve,int direction) {
         root.removeCallbacks(connectedUpdate);
         settlingUntil=animated&&motion()?SystemClock.uptimeMillis()+470:0;
         localPhase=DayTheme.current();
@@ -411,6 +417,7 @@ public final class CalendarActivity extends Activity {
         root.setBackgroundColor(background());
         updateLandscape();
         int before=preserve?scroll.getScrollY():0;
+        boolean switching=tabMotion.prepare(scroll,tab,animated&&motion());
         scroll.removeAllViews();
         homeAgenda=null;
         java.util.Arrays.fill(sectionRows,null);
@@ -436,17 +443,7 @@ public final class CalendarActivity extends Activity {
         navigation();
         LinearLayout renderedPage=page;
         scroll.post(()-> {if(page==renderedPage)scroll.scrollTo(0,before);});
-        if(animated&&motion()) {
-            page.setAlpha(direction==0?.84f:.62f);
-            if(direction==0)page.setTranslationY(d(12));
-            else page.setTranslationX(d(64)*direction);
-            page.animate().translationX(0).translationY(0).alpha(1)
-                .setDuration(315).setInterpolator(EASE).start();
-            if(tab==HOME) {
-                View focus=page.findViewWithTag("priority");
-                if(focus!=null)reveal(focus,65);
-            }
-        }
+        if(switching)tabMotion.enter(wrapper);
     }
 
     private int sceneHeight() {
@@ -455,11 +452,11 @@ public final class CalendarActivity extends Activity {
     }
 
     private void updateLandscape() {
-        String key=tab+"/"+night+"/"+motion()+"/"+sceneHeight();
+        String key=tab+"/"+night+"/"+motion()+"/"+sceneHeight()+"/"+localPhase;
         if(landscapeKey.equals(key))return;
         landscapeKey=key;
         backdrop.removeAllViews();
-        backdrop.addView(new MistHeader(this,night,tab==YOU),new FrameLayout.LayoutParams(MATCH,d(sceneHeight())));
+        backdrop.addView(new MistHeader(this,night,tab==YOU,tab==HOME?localPhase:null),new FrameLayout.LayoutParams(MATCH,d(sceneHeight())));
         moveLandscape(scroll.getScrollY());
     }
 
@@ -479,7 +476,7 @@ public final class CalendarActivity extends Activity {
         }
         dock.setBackground(fill(d(32),dark()?0xff20212d:0xffffffff,line()));
         dock.setElevation(d(5));
-        LinearLayout bar=row();
+        LinearLayout bar=tabMotion.bar(this,dark(),motion());
         pad(bar,6,5,6,5);
         String[] labels={"Today","Plan","You"};
         String[] symbols={"home","practice","person"};
@@ -490,7 +487,7 @@ public final class CalendarActivity extends Activity {
             cell.setGravity(Gravity.CENTER);
             cell.setSelected(active);
             cell.setContentDescription(labels[i]);
-            cell.setBackground(touch(d(27),active?(dark()?0xff36324a:0xffefecfa):Color.TRANSPARENT,Color.TRANSPARENT));
+            cell.setBackground(touch(d(27),Color.TRANSPARENT,Color.TRANSPARENT));
             cell.addView(icon(symbols[i],active?accent():muted(),20),new LinearLayout.LayoutParams(d(24),d(24)));
             TextView title=text(labels[i],12,active?accent():muted(),MEDIUM);
             title.setSingleLine();
@@ -521,14 +518,13 @@ public final class CalendarActivity extends Activity {
             return;
         }
         if(plannerInputFocused())finishPlannerInput(getCurrentFocus());
-        int direction=(selected>tab?1:-1)*readingDirection();
         if(selected==PLAN&&tab!=TASKS)dayFilter=COLLAPSED;
         tab=selected;
         if((tab==HOME||tab==YOU)&&!date.equals(LocalDate.now())) {
             date=LocalDate.now();
             connections.loadCalendar(date);
         }
-        render(true,false,direction);
+        render(true,false);
     }
 
     private int readingDirection() {
@@ -549,123 +545,109 @@ public final class CalendarActivity extends Activity {
         return v;
     }
 
+    private final TabMotion tabMotion=new TabMotion();
+    private AuraDailyBrief openBrief;
+
+    private void dailyBrief(LocalDate selected) {
+        if(openBrief!=null&&openBrief.visible())return;
+        LocalDate today=LocalDate.now();
+        if(selected.isAfter(today)||selected.isBefore(today.minusDays(6))) {
+            render(false,true);
+            return;
+        }
+        openBrief=new AuraDailyBrief(this,connections,selected,aiExecutor);
+        openBrief.show();
+    }
+
+    void briefClosed(AuraDailyBrief panel) {
+        if(openBrief==panel)openBrief=null;
+    }
+
     private void today() {
         java.time.ZonedDateTime now=java.time.ZonedDateTime.now();
         LivingPlan day=new LivingPlan(this,store,connections,now);
         LinearLayout top=row();
-        LinearLayout stamp=row();
-        TextView number=headline(now.format(DateTimeFormatter.ofPattern("dd")),43);
-        number.setSingleLine();
-        stamp.addView(number);
-        View dot=new View(this);
-        dot.setBackground(fill(d(6),dark()?0xffff8796:0xffee694d,Color.TRANSPARENT));
-        LinearLayout.LayoutParams dotSize=new LinearLayout.LayoutParams(d(8),d(8));
-        dotSize.setMarginStart(d(5));
-        dotSize.setMarginEnd(d(9));
-        stamp.addView(dot,dotSize);
-        TextView month=text(now.format(DateTimeFormatter.ofPattern("EEE\nMMM ’yy",Locale.getDefault())),13,ink(),MEDIUM);
-        if(getResources().getConfiguration().fontScale>1.35f&&getResources().getConfiguration().screenWidthDp<400)
-            month.setText(now.format(DateTimeFormatter.ofPattern("MMM")));
-        stamp.addView(month);
-        stamp.setMinimumHeight(d(52));
+        TextView stamp=text(now.format(DateTimeFormatter.ofPattern("EEEE, d MMM",Locale.getDefault())),16,ink(),MEDIUM);
+        stamp.setSingleLine();
+        stamp.setAutoSizeTextTypeUniformWithConfiguration(13,17,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        stamp.setGravity(Gravity.CENTER_VERTICAL);
+        stamp.setMinimumHeight(d(49));
         stamp.setContentDescription(longDate(date)+". Open calendar");
         click(stamp,()->selectFilter(SECTION_CALENDAR));
-        top.addView(stamp,new LinearLayout.LayoutParams(0,WRAP,1));
-
+        LinearLayout.LayoutParams left=new LinearLayout.LayoutParams(0,WRAP,1);
+        left.setMarginEnd(d(6));
+        top.addView(stamp,left);
         top.addView(callButton(day.focus));
-        add(page,top,5);
+        add(page,top,0);
+
+        AuraInsights.Report history=AuraInsights.local(this,date);
+        AuraInsights.Day current=history.day(date);
+        String name=connections.name().trim();
+        String firstName=name.isEmpty()?"":name.split("\\s+")[0];
+        TodayDashboard dashboard=new TodayDashboard(this,history,firstName,period.greeting,
+            day.open.size(),this::dailyBrief,()->selectFilter(SECTION_TODO),
+            ()->selectFilter(SECTION_HABITS));
+        add(page,dashboard,14);
 
         LinearLayout main=column();
         main.setTag("priority");
-        add(page,main,Math.max(40,sceneHeight()-166));
-        String name=connections.name().trim();
-        String greet=period.greeting+(name.isEmpty()?"":", "+name.split("\\s+")[0]);
-        TextView salutation=text(greet,15,muted(),MEDIUM);
-        salutation.setMaxLines(2);
-        salutation.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        add(main,salutation,0);
+        add(page,main,22);
+        pad(main,1,0,1,day.open.size()>1&&!dusk()?0:8);
+        LinearLayout heading=row();
+        String chapter=dusk()?"This evening":day.missed?"A fresh start":dawn()?"Morning focus":"Right now";
+        heading.addView(text(chapter,14,accent(),MEDIUM),new LinearLayout.LayoutParams(0,WRAP,1));
+        if(day.completed>0&&!dusk()) {
+            TextView wins=text(day.completed+" done",14,muted(),MEDIUM);
+            click(wins,()->selectTab(YOU));
+            heading.addView(wins);
+        }
+        add(main,heading,0);
         if(dusk())closeDay(main,day);
-        else if(!dawn()&&day.focus!=null)momentum(main,day,now);
         else focusNow(main,day,now);
-        if(!dusk())add(page,reviewCard(),20);
-        List<LivingPlan.Item> upcoming=new ArrayList<>(day.upcoming);
-        if(dusk()) {
-            List<Entry> shown=day.open.subList(0,Math.min(3,day.open.size()));
-            upcoming.removeIf(item->item.local!=null&&shown.contains(item.local));
-        }
-        if(!upcoming.isEmpty()) {
-            LinearLayout head=row();
-            head.addView(text("Later today",15,muted(),MEDIUM),new LinearLayout.LayoutParams(0,WRAP,1));
-            head.addView(plainAction("Calendar",()->selectFilter(SECTION_CALENDAR)));
-            add(page,head,6);
-            for(int i=0;i<Math.min(3,upcoming.size());i++) {
-                LivingPlan.Item item=upcoming.get(i);
-                if(i>0)separator(page);
-                add(page,timelineRow(item.local!=null&&!item.local.event?"target":"person",item.title,
-                    clock(item.start),()-> {
-                        if(item.local!=null)showEntry(item.local);else showDeviceEvent(item.linked);
-                    }),0);
-            }
-        }
+        todayTimeline(day,now);
+        todayHabits(current);
+        if(now.getDayOfWeek()==DayOfWeek.SUNDAY||now.getDayOfWeek()==DayOfWeek.MONDAY)
+            add(page,timelineRow("chart","Your week","Review",()->WeeklyReview.show(this,dark())),6);
+        add(page,timelineRow("play",period.title,"Listen",this::showDailyReview),9);
+    }
 
+    private void todayHabits(AuraInsights.Day current) {
+        if(current.habitsDone+current.habitsOpen==0)return;
         Store tracker=new Store(this);
         List<JSONObject> habits=tracker.active(date);
-        int checked=0;
-        for(JSONObject h:habits)if(tracker.done(h.optString("id"),date.toString()))checked++;
-        if(!habits.isEmpty())add(page,timelineRow("activity","Habits",checked+" of "+habits.size(),()->selectFilter(SECTION_HABITS)),8);
-        if(now.getDayOfWeek()==DayOfWeek.SUNDAY)
-            add(page,timelineRow("chart","Your week","Review",()->WeeklyReview.show(this,dark())),6);
-        if(!dusk()&&day.completed>0)
-            add(page,timelineRow("check",quantity(day.completed,"task")+" done today","Progress",()->selectTab(YOU)),6);
+        habits=new ArrayList<>(habits);
+        habits.sort(java.util.Comparator.comparing(h->tracker.done(h.optString("id"),date.toString())));
+        LinearLayout head=row();
+        head.addView(headline("Habits",22),new LinearLayout.LayoutParams(0,WRAP,1));
+        head.addView(plainAction(current.habitsDone+" of "+habits.size()+"  →",()->selectFilter(SECTION_HABITS)));
+        add(page,head,8);
+        for(int i=0;i<Math.min(3,habits.size());i++) {
+            JSONObject item=habits.get(i);
+            boolean done=tracker.done(item.optString("id"),date.toString());
+            add(page,habitRow(item,done),0);
+        }
+        if(habits.size()>3)add(page,plainAction("See all habits",()->selectFilter(SECTION_HABITS)),0);
     }
 
-    private FrameLayout reviewCard() {
-        FrameLayout card=new FrameLayout(this);
-        int radius=d(26);
-        card.setBackground(fill(radius,0xff282545,Color.TRANSPARENT));
-        card.setClipToOutline(true);
-        card.setForeground(touch(radius,Color.TRANSPARENT,Color.TRANSPARENT));
-        card.setMinimumHeight(d(dusk()?114:98));
-        card.addView(new ReviewSky(this,period),new FrameLayout.LayoutParams(MATCH,MATCH));
-        LinearLayout title=column();
-        title.setPaddingRelative(d(20),d(17),d(87),d(17));
-        TextView name=text(period.title,21,Color.WHITE,TITLE);
-        name.setLetterSpacing(-.035f);
-        add(title,name,0);
-        add(title,text("With Aura  ·  About 1 min",13,0xfff2efff,MEDIUM),5);
-        card.addView(title,new FrameLayout.LayoutParams(MATCH,WRAP,Gravity.CENTER_VERTICAL));
-        card.setContentDescription(period.title);
-        card.setTooltipText("Listen to your review with Aura");
-        click(card,()-> {
-            if(!motion()) {showDailyReview();return;}
-            int cx=card.getLayoutDirection()==View.LAYOUT_DIRECTION_RTL?d(49):card.getWidth()-d(49);
-            android.app.ActivityOptions expand=android.app.ActivityOptions.makeClipRevealAnimation(
-                card,cx-d(24),card.getHeight()/2-d(24),d(48),d(48));
-            startActivity(new Intent(this,EveningReviewActivity.class),expand.toBundle());
+    private void todayTimeline(LivingPlan day,java.time.ZonedDateTime now) {
+        LinearLayout head=row();
+        head.addView(headline("Your day",23),new LinearLayout.LayoutParams(0,WRAP,1));
+        head.addView(plainAction("Calendar  →",()->selectFilter(SECTION_CALENDAR)));
+        add(page,head,12);
+        List<Entry> entries=store.on(date);
+        TodayRail rail=new TodayRail(this,now);
+        for(Entry e:entries) {
+            if(e.start==null&&(!e.event||e.done))continue;
+            rail.local(e,()->showEntry(e));
+        }
+        for(DeviceCalendar.Occurrence e:connections.events())rail.linked(e,()->showDeviceEvent(e));
+        TimePlanning.Slot free=homePlanningWindow(entries);
+        if(free!=null&&!dusk())rail.free(free,()-> {
+            if(taskForFreeTime(free.day)==null)edit(new Entry(null,"",free.day,free.start,free.end,"",false,false),false);
+            else reviewPlan(null,free.day,free.start,false);
         });
-        return card;
-    }
-
-    private void momentum(LinearLayout main,LivingPlan day,java.time.ZonedDateTime now) {
-        LinearLayout rail=row();
-        rail.addView(text(clock(now.toLocalTime()),13,accent(),MEDIUM));
-        View marker=new View(this);
-        marker.setBackground(fill(d(6),accent(),Color.TRANSPARENT));
-        LinearLayout.LayoutParams pin=new LinearLayout.LayoutParams(d(9),d(9));
-        pin.setMarginStart(d(10));
-        rail.addView(marker,pin);
-        View stroke=new View(this);
-        stroke.setBackgroundColor(accent());
-        rail.addView(stroke,new LinearLayout.LayoutParams(0,d(1),1));
-        TextView label=text("Now",13,accent(),MEDIUM);
-        pad(label,8,0,0,0);
-        rail.addView(label);
-        add(main,rail,14);
-        LinearLayout panel=column();
-        panel.setBackground(panelGradient(25,surface(),soft(),soft(),line()));
-        pad(panel,17,9,17,day.open.size()>1?3:16);
-        add(main,panel,12);
-        focusNow(panel,day,now);
+        rail.finish(()->selectFilter(SECTION_CALENDAR),()->edit(null,true));
+        add(page,rail,1);
     }
 
     private LinearLayout callButton(Entry focus) {
@@ -695,7 +677,7 @@ public final class CalendarActivity extends Activity {
     private void focusNow(LinearLayout main,LivingPlan day,java.time.ZonedDateTime now) {
         Entry task=day.focus;
         String title=task!=null?task.title:day.completed>0?"All caught up.":"What matters today?";
-        TextView heading=headline(title,title.length()>32?30:dawn()?42:34);
+        TextView heading=headline(title,title.length()>32?23:27);
         heading.setMaxLines(3);
         heading.setEllipsize(android.text.TextUtils.TruncateAt.END);
         if(task!=null)click(heading,()->showEntry(task));
@@ -708,7 +690,7 @@ public final class CalendarActivity extends Activity {
         add(main,hint,10);
         LinearLayout actions=row();
         if(task==null) {
-            pair(actions,capsule("Add a task",true,()->edit(null,false)),callButton(day.focus));
+            actions.addView(capsule("Add a task",true,()->edit(null,false)),new LinearLayout.LayoutParams(MATCH,WRAP));
         } else {
             TimePlanning.Slot slot=null;
             if((day.missed||task.start==null)&&connections.availabilityReady(date)) {
@@ -728,7 +710,7 @@ public final class CalendarActivity extends Activity {
             });
             if(day.missed)pair(actions,move,finish);else pair(actions,finish,move);
         }
-        add(main,actions,19);
+        add(main,actions,14);
         if(day.open.size()>1) {
             TextView change=plainAction("Choose another task",()->chooseFocus(day.open));
             add(main,change,2);
@@ -778,7 +760,7 @@ public final class CalendarActivity extends Activity {
         if(allDone&&motion()) {
             undo.setTranslationY(d(20));
             undo.setAlpha(0);
-            undo.animate().alpha(1).translationY(0).setDuration(425).setInterpolator(SPRING).start();
+            undo.animate().alpha(1).translationY(0).setDuration(210).setInterpolator(SETTLE).start();
         }
         undo.postDelayed(()->content.removeView(undo),6000);
         pendingUndo=undo;
@@ -786,14 +768,13 @@ public final class CalendarActivity extends Activity {
 
     private void closeDay(LinearLayout main,LivingPlan day) {
         LocalDate tomorrow=date.plusDays(1);
-        String title=day.completed>0?quantity(day.completed,"task")+" done.":"A moment to reset.";
-        add(main,headline(title,34),9);
+        String title=day.completed>0?quantity(day.completed,"task")+" done.":"Time to wind down";
+        add(main,headline(title,27),9);
         String status=day.open.isEmpty()?(day.completed>0?"All caught up for today.":"What will you take into tomorrow?")
             :quantity(day.open.size(),"task")+" left to decide on.";
         long overdue=day.open.stream().filter(task->task.date.isBefore(date)).count();
         if(overdue>0)status=quantity(day.open.size(),"task")+" left, including "+overdue+" overdue.";
         add(main,text(status,16,muted(),NORMAL),8);
-        add(main,reviewCard(),21);
         if(!day.open.isEmpty()) {
             add(main,text("Still on your list",14,muted(),MEDIUM),22);
             for(int i=0;i<Math.min(3,day.open.size());i++) {
@@ -808,6 +789,7 @@ public final class CalendarActivity extends Activity {
                 label.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 label.setMinHeight(d(48));
                 label.setGravity(Gravity.CENTER_VERTICAL);
+                pad(label,9,0,6,0);
                 click(label,()->showEntry(task));
                 item.addView(label,new LinearLayout.LayoutParams(0,WRAP,1));
                 item.addView(plainAction("Tomorrow  →",()->reviewPlan(task,tomorrow,null,false,day.tomorrowFirst==null)));
@@ -819,11 +801,11 @@ public final class CalendarActivity extends Activity {
         if(selected!=null) {
             add(main,text("First tomorrow"+(selected.start==null?"":" at "+clock(selected.start)),15,muted(),MEDIUM),15);
             add(main,timelineRow("check",selected.title,"Edit",()->showEntry(selected)),1);
-        } else if(!day.open.isEmpty()||!store.on(tomorrow).isEmpty())
-            add(main,text("First tomorrow",14,muted(),MEDIUM),19);
+        }
         List<Entry> candidates=new ArrayList<>();
         for(Entry e:store.on(tomorrow))if(!e.done&&!e.event&&(selected==null||!e.id.equals(selected.id)))candidates.add(e);
         if(selected==null) {
+            if(!candidates.isEmpty())add(main,text("First tomorrow",14,muted(),MEDIUM),19);
             for(int i=0;i<Math.min(2,candidates.size());i++) {
                 Entry item=candidates.get(i);
                 LinearLayout action=timelineRow("target",item.title,item.date.equals(tomorrow)?"Pick":"Move",()->setFirst(item,tomorrow));
@@ -1692,7 +1674,7 @@ public final class CalendarActivity extends Activity {
                 dateGestures.setTranslationX(direction*d(13));
                 dateGestures.animate().alpha(1).translationX(0).setDuration(200).setInterpolator(EASE).start();
             }
-        } else render(true,false,direction);
+        } else render(true,false);
     }
 
     private LinearLayout brief(List<Entry> entries) {
@@ -1716,7 +1698,7 @@ public final class CalendarActivity extends Activity {
         local.addAll(store.on(date.minusDays(1)));
         ZoneId zone=ZoneId.systemDefault();
         return TimePlanning.find(date,planningHour("start",PLANNING_OPEN),planningHour("end",PLANNING_CLOSE),zone,
-            Instant.now(),TimePlanning.DEFAULT_MINUTES,60,busyTimes(local,connections.events(),null,zone));
+            nextFiveMinutes(java.time.ZonedDateTime.now(zone)),TimePlanning.DEFAULT_MINUTES,60,busyTimes(local,connections.events(),null,zone));
     }
 
     private String freeWindowLabel(TimePlanning.Slot free) {
@@ -3354,7 +3336,7 @@ public final class CalendarActivity extends Activity {
             briefingPreferences().edit().putBoolean("automatic",!automatic).apply();
             dialog.dismiss();render(false,true);
         }),9);
-        add(body,text("Aura sends the date, time zone, and counts of meetings, tasks and habits to choose the wording.",13,muted(),NORMAL),6);
+        add(body,text("Aura can use the date, time zone and counts of meetings, open tasks and remaining habits for online planning suggestions. Daily brief reads health data and speaks on your phone.",13,muted(),NORMAL),6);
         add(body,text("Custom Cloudflare Worker",17,ink(),MEDIUM),15);
         EditText endpoint=field(body,"Worker URL",CalendarAi.endpoint(this),false);
         endpoint.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
@@ -3546,8 +3528,8 @@ public final class CalendarActivity extends Activity {
         view.setOnClickListener(v->action.run());
         if(motion()) {
             StateListAnimator animator=new StateListAnimator();
-            animator.addState(new int[]{android.R.attr.state_pressed,android.R.attr.state_enabled},press(view,.965f,105));
-            animator.addState(new int[0],press(view,1,210));
+            animator.addState(new int[]{android.R.attr.state_pressed,android.R.attr.state_enabled},press(view,.984f,85));
+            animator.addState(new int[0],press(view,1,155));
             view.setStateListAnimator(animator);
         }
     }
@@ -3557,7 +3539,7 @@ public final class CalendarActivity extends Activity {
         set.playTogether(ObjectAnimator.ofFloat(view,View.SCALE_X,scale),
             ObjectAnimator.ofFloat(view,View.SCALE_Y,scale));
         set.setDuration(duration);
-        set.setInterpolator(scale==1?SPRING:EASE);
+        set.setInterpolator(scale==1?SETTLE:EASE);
         return set;
     }
 

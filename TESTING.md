@@ -1,6 +1,24 @@
 
 # Verification
 
+## Aretē 0.20.1
+
+- The Android 16 emulator accepted an update from 0.20.0. The final package also opened Welcome after a clean installation. The installed checksum matched the local test APK. Both installers used the same test certificate.
+- TodayChecks passed with animations enabled at 822 × 1840 and density 328. It covered silent open, explicit Listen to Aura, Pause and Resume, a previous day, light and dark appearance, rapid tab switches, Done, Undo and habit check-in. A preview also passed at 320 dp with font scale 1.25.
+- Synthetic Health Connect records covered eight dates. The first two test attempts returned no readings. A normal open and repeat runs, including the final APK, showed 7h 42m and 6,432 steps, a difference of 1,112 steps over the previous day at the same time, and previous-week averages of 7h and 5,600 steps. Habits showed 8 of 12 check-ins. The cause of the initial missing readings was not isolated. Unavailable readings do not contribute zeros to the average.
+- All 35 AuraInsights checks passed, including past dates, partial histories and time changes. The core, Aura command, planning and Worker tests passed. Android lint reported 0 errors and 130 warnings.
+- NativeChecks with the widget host passed, including the Daily brief shortcuts. The timed notification appeared 1,031 ms after its target. Repeat and snooze passed.
+- The temporary voice service emitted silence and word positions. These tests do not verify the sound of a device voice, a physical Samsung phone, Samsung Health sync or live hosted suggestions. Neither test service ships in the APK.
+
+## Aretē 0.20.0
+
+- The Android 16 emulator at 822 × 1840, density 328, accepted an update from 0.19.0. Fresh installation of the final test APK opened Welcome. The installed checksum matched the local file, and both versions used the same test certificate.
+- The Today checks used sample tasks and habits. Opening a brief, selecting a previous day, navigating quickly, completing a task, undoing it and checking off a habit passed. Earlier preview builds were also inspected at 320 dp and 125% font scale and across morning, afternoon, evening and night.
+- A separate test app seeded eight days of synthetic activity in the emulator’s Android Health Connect service. The first automated attempt saw no totals. A normal launch and repeat runs including the final candidate showed 7h 42m of sleep, the seven-night average of 7h, 6,432 steps and an increase of 1,112 over the same time yesterday. The previous date showed 5,320 steps. The test speech service supplied silence and word markers to exercise autoplay, Pause and Resume. Neither test service ships in Aretē.
+- All 21 host checks in tests/AuraInsightsChecks.java passed, including Monday boundaries, missing records, time changes and the local coaching rules. The local planner, Aura command and Worker checks also passed. Android lint reported 0 errors and 130 warnings, including programmatic view constructors and existing compatibility and localization findings.
+- NativeChecks with widgetHost enabled passed, including the two new Daily brief shortcuts, the dedicated review and call controls. The reminder posted 1,019 ms after its target on this emulator. Repeat and snooze passed.
+- Live account coaching, real speech quality, actual Samsung Health records and Galaxy launcher behaviour were not tested. Monday analysis was checked with test dates.
+
 ## Aretē 0.19.0
 
 - A disposable Android 16 emulator at 822 × 1840 and density 328 accepted an in-place update from 0.18.0. Both APKs use the same test certificate. The installed file matched the local APK by SHA-256.

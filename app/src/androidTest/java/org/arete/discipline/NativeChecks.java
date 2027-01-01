@@ -20,10 +20,12 @@ import java.util.zip.*;
 public final class NativeChecks extends Instrumentation {
     @Override public void onCreate(Bundle args) {
         super.onCreate(args);
+        healthFixture=args!=null&&"true".equals(args.getString("healthFixture"));
+        dashboard=args!=null&&"true".equals(args.getString("dashboard"));
         host=args!=null&&"true".equals(args.getString("widgetHost"));
         start();
     }
-    private boolean host;
+    private boolean host,dashboard,healthFixture;
     void check(boolean v,String message) {
         if(!v)throw new AssertionError(message);
     }
@@ -381,6 +383,12 @@ public final class NativeChecks extends Instrumentation {
     @Override public void onStart() {
         Bundle results=new Bundle();
         try {
+            if(dashboard) {
+                new TodayChecks(this).run(healthFixture);
+                results.putString("stream","\nARETE_TODAY_CHECKS: PASS\n");
+                finish(Activity.RESULT_OK,results);
+                return;
+            }
             checkReminderChannels();
             Instant sameInstant=Instant.parse("2026-12-03T02:00:00Z");
             check(DayTheme.at(sameInstant.atZone(ZoneId.of("Africa/Dar_es_Salaam")))==DayTheme.MORNING,"morning from local zone");

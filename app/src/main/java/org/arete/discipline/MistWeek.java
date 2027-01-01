@@ -17,23 +17,19 @@ import java.util.function.IntConsumer;
 /** Each day is a separate, keyboard and TalkBack accessible target. */
 final class MistWeek extends LinearLayout {
     private final CalendarActivity host;
-    private final int tint;
-    private final WeeklyReview.Summary week;
-    private final int peak;
+    private static int tint(CalendarActivity host) {return host.dark()?0xffc7baff:0xff5b4fb3;}
 
     MistWeek(CalendarActivity host,WeeklyReview.Summary week,int selected,IntConsumer change) {
         super(host);
         this.host=host;
-        this.week=week;
-        tint=host.dark()?0xffc7baff:0xff5b4fb3;
-        peak=Math.max(1,week.total(week.peak()));
+        int peak=Math.max(1,week.total(week.peak()));
         for(int index=0;index<7;index++) {
             int i=index;
             LocalDate date=week.start.plusDays(i);
             LinearLayout day=host.column();
             day.setGravity(Gravity.CENTER);
             host.pad(day,0,7,0,7);
-            day.addView(new Ring(i,date.getDayOfMonth()),new LayoutParams(-1,host.d(37)));
+            day.addView(new Ring(host,date.getDayOfMonth(),week.total(i)/(float)peak),new LayoutParams(-1,host.d(37)));
             TextView label=host.text(date.getDayOfWeek().getDisplayName(TextStyle.NARROW,Locale.getDefault()),
                 12,host.muted(),Typeface.DEFAULT);
             label.setGravity(Gravity.CENTER);
@@ -55,14 +51,16 @@ final class MistWeek extends LinearLayout {
         }
     }
 
-    private final class Ring extends View {
-        private final int index;
+    static final class Ring extends View {
+        private final float portion;
+        private final CalendarActivity host;
         private final String number;
         private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
 
-        Ring(int index,int day) {
-            super(MistWeek.this.host);
-            this.index=index;
+        Ring(CalendarActivity host,int day,float portion) {
+            super(host);
+            this.host=host;
+            this.portion=Math.min(1f,Math.max(0f,portion));
             number=Integer.toString(day);
             p.setTextAlign(Paint.Align.CENTER);
             p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
@@ -70,13 +68,14 @@ final class MistWeek extends LinearLayout {
         }
 
         @Override protected void onDraw(Canvas c) {
-            float x=getWidth()/2f, y=getHeight()/2f, r=Math.min(host.d(15),x*.39f);
+            float x=getWidth()/2f, y=getHeight()/2f, r=Math.min(host.d(15),x*.56f);
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(host.d(2.4f));
             p.setColor(host.dark()?0xff505064:0xffdbdbe6);
             c.drawCircle(x,y,r,p);
+            int tint=tint(host);
             p.setColor(tint);
-            if(week.total(index)>0)c.drawArc(x-r,y-r,x+r,y+r,-90,360f*week.total(index)/peak,false,p);
+            if(portion>0)c.drawArc(x-r,y-r,x+r,y+r,-90,360f*portion,false,p);
             p.setStyle(Paint.Style.FILL);
             p.setColor(isSelected()?tint:host.ink());
             p.setTextSize(Math.min(r*.96f,host.d(13)));

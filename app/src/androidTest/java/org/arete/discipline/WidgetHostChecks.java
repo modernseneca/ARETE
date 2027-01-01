@@ -262,8 +262,8 @@ final class WidgetHostChecks {
         launch(Kind.AURA, R.id.mist_primary, EveningReviewActivity.class, true);
         launch(Kind.REVIEW, R.id.mist_play, EveningReviewActivity.class, false);
         launch(Kind.AURA, R.id.mist_mic, EveningReviewActivity.class, true);
-        launch(Kind.BRIEF, R.id.mist_brief_open, EveningReviewActivity.class, false);
-        launch(Kind.WEEK, R.id.mist_action_brief, EveningReviewActivity.class, false);
+        destination(Kind.BRIEF, R.id.mist_brief_open, "Listen to Aura");
+        destination(Kind.WEEK, R.id.mist_action_brief, "Listen to Aura");
     }
 
     private View control(View root,String label) {
