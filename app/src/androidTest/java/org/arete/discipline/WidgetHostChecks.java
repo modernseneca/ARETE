@@ -16,9 +16,9 @@ import android.widget.TextView;
 import org.arete.discipline.MistWidgets.Kind;
 import org.json.JSONArray;
 
-import java.time.DayOfWeek;
+
 import java.time.LocalDate;
-import java.time.temporal.TemporalAdjusters;
+
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -50,8 +50,7 @@ final class WidgetHostChecks {
         LocalDate today = LocalDate.now();
         SharedPreferences sky = c.getSharedPreferences("arete_widget_outdoors", Context.MODE_PRIVATE);
         Map<String, ?> originalSky = sky.getAll();
-        LocalDate monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-        LocalDate selected = monday.equals(today) ? monday.plusDays(1) : monday;
+        LocalDate selected = today.plusDays(1);
         try {
             Store fixture = new Store(c);
             fixture.data = Store.fresh();
@@ -70,7 +69,19 @@ final class WidgetHostChecks {
                 check(views.get(kind).getAppWidgetId() == ids.get(kind), kind.key + " host ID");
             }
 
-            click(Kind.WEEK, monday.equals(selected) ? R.id.mist_day_0 : R.id.mist_day_1);
+            main(()->{
+                View list=views.get(Kind.TASKS).findViewById(R.id.mist_tasks_rows);
+                View firstRow=views.get(Kind.TASKS).findViewById(R.id.mist_task_0);
+                float dp=c.getResources().getDisplayMetrics().density;
+                int w=Math.round(dp*350),h=Math.round(dp*222);
+                View placed=views.get(Kind.TASKS);
+                placed.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.EXACTLY));
+                placed.layout(0,0,w,h);
+                check(firstRow.getTop()<=dp*2 && firstRow.getHeight()>0 && list.getHeight()>firstRow.getHeight(),"single task starts at top");
+                return null;
+            });
+            click(Kind.WEEK, R.id.mist_day_3);
             await("calendar date and appointment", () ->
                 selected.toString().equals(prefs(Kind.WEEK).getString("selected", "")) &&
                 text(Kind.WEEK, R.id.mist_week_title).equals("Check-in") &&
@@ -104,6 +115,11 @@ final class WidgetHostChecks {
                 null,null,"",false,false));
             LauncherWidgets.refresh(c);
             await("next task prepared", () -> text(Kind.TASKS,R.id.mist_task_count).equals("0 of 2 done"));
+            await("tasks stacked in entry order",()->{
+                android.view.ViewGroup list=views.get(Kind.TASKS).findViewById(R.id.mist_tasks_rows);
+                return list.getChildCount()==2 && "Call Leo".equals(text(Kind.TASKS,R.id.mist_task_name_0))
+                    && "Next action".contentEquals(((TextView)list.getChildAt(1).findViewById(R.id.mist_task_name_0)).getText());
+            });
             String before = textOnMain(Kind.TASKS,R.id.mist_task_name_0);
             click(Kind.TASKS, R.id.mist_task_0);
             await("advance to next task", () -> !before.equals(text(Kind.TASKS,R.id.mist_task_name_0))
@@ -128,14 +144,13 @@ final class WidgetHostChecks {
             calendar.remove(second.id);
             LauncherWidgets.refresh(c);
 
-            click(Kind.HABIT, R.id.mist_habit_switch);
-            await("cycle habit", () -> text(Kind.HABIT, R.id.mist_habit_name).startsWith("Read"));
+            check(textOnMain(Kind.HABIT,R.id.mist_habit_name).equals("Walk"), "first habit is visible");
             click(Kind.HABIT, R.id.mist_habit_log);
-            await("log habit", () -> text(Kind.HABIT, R.id.mist_habit_log).contains("Undo"));
-            check(new Store(c).done("read", today.toString()), "persist habit");
+            await("log habit", () -> text(Kind.HABIT, R.id.mist_habit_count).equals("1 of 2 done"));
+            check(new Store(c).done("walk", today.toString()), "persist habit");
             click(Kind.HABIT, R.id.mist_habit_log);
-            await("undo habit", () -> text(Kind.HABIT, R.id.mist_habit_log).contains("Log today"));
-            check(!new Store(c).done("read", today.toString()), "undo persisted habit");
+            await("undo habit", () -> text(Kind.HABIT, R.id.mist_habit_count).equals("0 of 2 done"));
+            check(!new Store(c).done("walk", today.toString()), "undo persisted habit");
 
             click(Kind.SUNSET, R.id.mist_sky_toggle);
             await("show hourly", () -> prefs(Kind.SUNSET).getBoolean("hours", false)
@@ -157,13 +172,18 @@ final class WidgetHostChecks {
                     && text(Kind.REST, value).equals("Tap to show"));
             }
 
-            for (int page : new int[]{1, 2, 0}) {
-                click(Kind.GLANCE, R.id.mist_cycle);
-                await("summary page " + page, () -> prefs(Kind.GLANCE).getInt("cycle", -1) == page);
-            }
-            check(!prefs(Kind.REST).contains("cycle") && !prefs(Kind.WEEK).contains("steps"),
+            await("agenda shows appointment", () -> text(Kind.GLANCE,R.id.mist_agenda_title).equals("Check-in"));
+            for (int i=0; i<9; i++) more.add(calendar.save(new CalendarStore.Entry(null,"Later "+i,
+                today.plusDays(i+2),null,null,"",true,false)).id);
+            LauncherWidgets.refresh(c);
+            await("more dates", () -> views.get(Kind.GLANCE).findViewById(R.id.mist_agenda_next).getVisibility()==View.VISIBLE);
+            click(Kind.GLANCE,R.id.mist_agenda_next);
+            await("next events", () -> text(Kind.GLANCE,R.id.mist_agenda_title).startsWith("Later"));
+            click(Kind.GLANCE,R.id.mist_agenda_prev);
+            await("earlier events", () -> text(Kind.GLANCE,R.id.mist_agenda_title).equals("Check-in"));
+            check(!prefs(Kind.REST).contains("agendaPage") && !prefs(Kind.WEEK).contains("steps"),
                 "actions remain scoped to the bound provider");
-            launchChecks(today,selected,monday);
+            launchChecks(today,selected);
         } finally {
             try {
                 main(() -> { host.stopListening(); return null; });
@@ -204,8 +224,8 @@ final class WidgetHostChecks {
     }
 
     // Exercise the actual PendingIntents installed by AppWidgetService, including the private alias.
-    private void launchChecks(LocalDate today, LocalDate selected, LocalDate monday) throws Exception {
-        click(Kind.WEEK, monday.equals(selected) ? R.id.mist_day_0 : R.id.mist_day_1);
+    private void launchChecks(LocalDate today, LocalDate selected) throws Exception {
+        click(Kind.WEEK, R.id.mist_day_3);
         await("appointment day", () -> text(Kind.WEEK,R.id.mist_week_title).equals("Check-in"));
         destination(Kind.WEEK, R.id.mist_week_month, "Show month");
         editor(Kind.WEEK,selected);
@@ -214,18 +234,22 @@ final class WidgetHostChecks {
         destination(Kind.TASKS, R.id.mist_task_body, "Mark important");
         destination(Kind.TASKS, R.id.mist_task_header, "New task");
         destination(Kind.HABIT, R.id.mist_habit_progress, "New habit");
-        destination(Kind.GLANCE, R.id.mist_primary, "Mark important");
+        destination(Kind.GLANCE, R.id.mist_agenda_event, "Mark important");
+        destination(Kind.GLANCE, R.id.mist_agenda_day, "Show month");
+        destination(Kind.GLANCE, R.id.mist_agenda_add, "New item");
+        visible("Event",true);
+        checkSettings();
         int[] days = {R.id.mist_day_0,R.id.mist_day_1,R.id.mist_day_2,R.id.mist_day_3,
             R.id.mist_day_4,R.id.mist_day_5,R.id.mist_day_6};
         for (int i=0; i<days.length; i++) {
-            LocalDate date = monday.plusDays(i);
+            LocalDate date = today.plusDays(i-3);
             click(Kind.WEEK,days[i]);
             await("weekday " + i, () -> date.toString().equals(prefs(Kind.WEEK).getString("selected",""))
                 && text(Kind.WEEK,R.id.mist_week_title).equals(date.equals(today) ? "Call Leo" :
-                    date.equals(selected) ? "Check-in" : "Nothing planned"));
+                    date.equals(selected) ? "Check-in" : date.isAfter(selected) ? "Later "+(java.time.temporal.ChronoUnit.DAYS.between(today, date)-2) : "Nothing planned"));
         }
-        LocalDate empty = monday.plusDays(today.equals(monday.plusDays(3)) ? 4 : 3);
-        click(Kind.WEEK,days[empty.getDayOfWeek().getValue()-1]);
+        LocalDate empty = today.minusDays(2);
+        click(Kind.WEEK,days[1]);
         await("empty date", () -> empty.toString().equals(prefs(Kind.WEEK).getString("selected",""))
             && text(Kind.WEEK,R.id.mist_week_title).equals("Nothing planned"));
         destination(Kind.WEEK,R.id.mist_week_appointment,"New item");
@@ -237,7 +261,75 @@ final class WidgetHostChecks {
         launch(Kind.TASKS, R.id.mist_action_call, EveningReviewActivity.class, true);
         launch(Kind.AURA, R.id.mist_primary, EveningReviewActivity.class, true);
         launch(Kind.REVIEW, R.id.mist_play, EveningReviewActivity.class, false);
-        destination(Kind.AURA, R.id.mist_mic, "Voice planner");
+        launch(Kind.AURA, R.id.mist_mic, EveningReviewActivity.class, true);
+        launch(Kind.BRIEF, R.id.mist_brief_open, EveningReviewActivity.class, false);
+        launch(Kind.WEEK, R.id.mist_action_brief, EveningReviewActivity.class, false);
+    }
+
+    private View control(View root,String label) {
+        if(label.contentEquals(String.valueOf(root.getContentDescription())) ||
+           root instanceof TextView t && label.contentEquals(t.getText())) return root;
+        if(root instanceof android.view.ViewGroup group) for(int i=0;i<group.getChildCount();i++) {
+            View found=control(group.getChildAt(i),label);
+            if(found!=null)return found;
+        }
+        return null;
+    }
+
+    private void capture(String name) throws Exception {
+        tests.waitForIdleSync();
+        SystemClock.sleep(300);
+        android.graphics.Bitmap image=tests.getUiAutomation().takeScreenshot();
+        if(image!=null) {
+            try(java.io.FileOutputStream out=c.openFileOutput("sample_"+name+".png",Context.MODE_PRIVATE)){
+                image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out);
+            }
+            image.recycle();
+        }
+    }
+
+    private void checkSettings() throws Exception {
+        for (Kind kind : Kind.values()) {
+            WidgetSettingsActivity page=(WidgetSettingsActivity)tests.startActivitySync(
+                new android.content.Intent(c,WidgetSettingsActivity.class)
+                    .setAction(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,ids.get(kind))
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK|android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            await("configure "+kind.key,page::hasWindowFocus);
+            View root=page.getWindow().getDecorView();
+            check(main(()->control(root,"Dark").performClick() && control(root,"Sage tint").performClick()),"colors");
+            main(()->{
+                android.widget.SeekBar bar=(android.widget.SeekBar)control(root,"Background opacity");
+                bar.onKeyDown(android.view.KeyEvent.KEYCODE_DPAD_LEFT,new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN,android.view.KeyEvent.KEYCODE_DPAD_LEFT));
+                return null;
+            });
+            if(kind==Kind.WEEK) {
+                check(main(()->control(root,"7 days").performClick()),"week choice");
+                check(main(()->control(root,"Save").performClick()),"save");
+                await("save seven dates", () -> views.get(Kind.WEEK).findViewById(R.id.mist_day_6).getVisibility()==View.VISIBLE
+                    && prefs(Kind.WEEK).getInt("days",0)==7);
+                check(prefs(kind).getInt(WidgetLook.ALPHA,100)<100,"opacity saved");
+                check(prefs(kind).getInt(WidgetLook.TINT,0)==2,"tint saved");
+                int expected=Math.round(prefs(kind).getInt(WidgetLook.ALPHA,100)*2.55f);
+                await("opacity in actual widget",()->((android.widget.ImageView)views.get(kind)
+                    .findViewById(R.id.mist_surface)).getImageAlpha()==expected);
+            } else if(kind==Kind.GLANCE) {
+                capture("settings");
+                check(main(()->control(root,"Linked").performClick() && control(root,"30 days").performClick()),
+                    "select linked calendars");
+                check(main(()->((View)control(root,"Background").getParent()).performClick()),"switch panel off");
+                check(main(()->!control(root,"Background opacity").isEnabled()),"disable opacity");
+                check(main(()->control(root,"Save").performClick()),"save calendar");
+                await("transparent linked agenda",()->prefs(kind).getInt("range",0)==30
+                    && "linked".equals(prefs(kind).getString("calendars",""))
+                    && ((android.widget.ImageView)views.get(kind).findViewById(R.id.mist_surface)).getImageAlpha()==0
+                    && text(kind,R.id.mist_agenda_title).equals("Connect a calendar"));
+                check(prefs(Kind.WEEK).getInt("days",0)==7,"separate preferences");
+            } else {
+                check(main(()->control(root,"Cancel").performClick()),"cancel");
+                check(!prefs(kind).contains(WidgetLook.MODE),"cancel leaves "+kind.key+" unchanged");
+            }
+        }
     }
 
     private void foreground() throws Exception {
@@ -280,6 +372,26 @@ final class WidgetHostChecks {
             android.app.Activity page = tests.waitForMonitorWithTimeout(monitor,6000);
             check(page!=null, kind.key + " opens " + target.getSimpleName());
             check(page.getIntent().getBooleanExtra("arete.call",false)==call,kind.key + " call mode");
+            if(kind==Kind.AURA && button==R.id.mist_mic) {
+                capture("aura");
+                View root=page.getWindow().getDecorView();
+                check(main(()->control(root,"Type a message").performClick()),"open call keyboard");
+                visible("Send to Aura",false);
+                android.view.accessibility.AccessibilityNodeInfo dialog=tests.getUiAutomation().getRootInActiveWindow();
+                check(dialog.findAccessibilityNodeInfosByText("Cancel").get(0).performAction(
+                    android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK),"close message");
+                await("return to call",page::hasWindowFocus);
+                check(main(()->control(root,"End call with Aura").performClick()),"hang up");
+                await("leave call",page::isFinishing);
+                return;
+            }
+            if(kind==Kind.SUNSET) {
+                await("widget list",page::hasWindowFocus);
+                View root=page.getWindow().getDecorView();
+                for(Kind k:Kind.values()) {
+                    check(main(()->control(root,"Customize "+c.getString(k.name))!=null),"settings shortcut "+k.key);
+                }
+            }
             tests.runOnMainSync(page::finish);
         } finally {
             tests.removeMonitor(monitor);
@@ -299,6 +411,8 @@ final class WidgetHostChecks {
         check(manager.bindAppWidgetIdIfAllowed(id, provider, options), "grant widget binding for " + kind.key);
         AppWidgetProviderInfo info = manager.getAppWidgetInfo(id);
         check(info != null && provider.equals(info.provider), "bound provider " + kind.key);
+        check(new ComponentName(c,WidgetSettingsActivity.class).equals(info.configure),kind.key+" settings exposed");
+        if (android.os.Build.VERSION.SDK_INT>=31)check((info.widgetFeatures & AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE)!=0,kind.key+" editable");
         views.put(kind, main(() -> host.createView(c, id, info)));
     }
 
@@ -312,7 +426,8 @@ final class WidgetHostChecks {
             case REVIEW -> R.id.mist_play;
             case REST -> R.id.mist_sleep_toggle;
             case SUNSET -> R.id.mist_sky_toggle;
-            case GLANCE -> R.id.mist_cycle;
+            case GLANCE -> R.id.mist_agenda_add;
+            case BRIEF -> R.id.mist_brief_open;
         };
         View control = views.get(kind).findViewById(entry);
         return control != null && control.hasOnClickListeners();

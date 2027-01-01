@@ -40,6 +40,8 @@ public final class WidgetWeatherActivity extends Activity {
     private TextView current, message;
     private Button search, clear;
     private LinearLayout results;
+    private final java.util.EnumMap<MistWidgets.Kind,LinearLayout> copies =
+        new java.util.EnumMap<>(MistWidgets.Kind.class);
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -129,7 +131,7 @@ public final class WidgetWeatherActivity extends Activity {
         add(setup, clear, 10);
         add(body, label("Weather data by Open-Meteo", 12, muted, false), 12);
         add(body,label("Add to your home screen",21,ink,true),24);
-        add(body,label("Anyone who sees your home screen may see your plans. Sleep and steps start hidden. Showing steps also lets Just enough show the count.",14,muted,false),8);
+        add(body,label("Anyone who sees your home screen may see your plans. Sleep and steps start hidden. Hold a placed widget and choose Settings, or customize its saved copy below.",14,muted,false),8);
         android.appwidget.AppWidgetManager manager=android.appwidget.AppWidgetManager.getInstance(this);
         for(MistWidgets.Kind kind:MistWidgets.Kind.values()) {
             LinearLayout card=column();
@@ -146,12 +148,36 @@ public final class WidgetWeatherActivity extends Activity {
                 }),0);
             } else add(card,label(name,17,ink,true),0);
             add(card,label(getString(kind.description),14,muted,false),6);
+            LinearLayout rows=column();
+            add(card,rows,0);
+            copies.put(kind,rows);
         }
         body.setFocusableInTouchMode(true);
         body.requestFocus();
         updateCity();
         setContentView(root);
         ViewCompat.requestApplyInsets(scroll);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        // A launcher can add or remove a copy while its settings page is in the background.
+        android.appwidget.AppWidgetManager manager=android.appwidget.AppWidgetManager.getInstance(this);
+        if(manager==null)return;
+        for(MistWidgets.Kind kind:copies.keySet()) {
+                LinearLayout card=copies.get(kind);
+                card.removeAllViews();
+                String name=getString(kind.name);
+                int[] ids=manager.getAppWidgetIds(new android.content.ComponentName(this,kind.type));
+                for(int i=0;i<ids.length;i++){
+                    int id=ids[i];
+                    Button edit=action(ids.length==1?"Widget settings":"Customize copy "+(i+1),false,
+                        ()->startActivity(new android.content.Intent(this,WidgetSettingsActivity.class)
+                            .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID,id)));
+                    edit.setContentDescription("Customize "+name+(ids.length>1?" "+(i+1):""));
+                    add(card,edit,9);
+                }
+        }
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {

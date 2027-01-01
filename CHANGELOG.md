@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.19.0
+
+- Added Aura brief as a ninth home-screen widget. Use it as a small shortcut or expand it for a summary. Daily review now changes its artwork across the day.
+- Day ahead centers five larger dates on today, with a seven-day option and a round briefing button. One thing at a time stacks tasks from the top in creation order.
+- Habit tracker shows several checkable habits together, with optional history. Calendar agenda replaces Just enough and groups events by date with colored markers and a shortcut to create an event.
+- Each placed widget has a preview, appearance and transparency settings. The in-app widget list also lets you edit existing copies.
+- Call Aura opens directly from the widget microphone. The call screen keeps the animated ring and uses compact controls. Before sunset follows the selected city's daylight with a glowing sun and a crescent at night.
+
 ## 0.18.0
 
 - Select a day in the new week strip. Day ahead combines unfinished tasks and calendar events and shows up to one, three or five items depending on its height.

@@ -29,4 +29,7 @@
             android:letterSpacing="-0.015" android:textSize="14sp" android:maxLines="1"
             android:autoSizeTextType="uniform" android:autoSizeMinTextSize="10dp" android:autoSizeMaxTextSize="15dp" android:autoSizeStepGranularity="1dp"/>
     </LinearLayout>
+    <ImageView android:id="@+id/mist_action_brief" android:contentDescription="@string/mist_name_brief"
+        android:layout_width="38dp" android:layout_height="38dp" android:layout_gravity="center_vertical"
+        android:layout_marginStart="4dp" android:visibility="gone" android:scaleType="fitCenter"/>
 </LinearLayout>

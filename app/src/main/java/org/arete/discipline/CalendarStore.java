@@ -85,6 +85,16 @@ final class CalendarStore {
         }
     }
 
+    /** The launcher checklist follows the order in which tasks were added. */
+    List<Entry> widgetTasks(LocalDate date) {
+        synchronized (LOCK) {
+            List<Entry> items = new ArrayList<>();
+            addEntries(items, new Store(context).get(TASKS), false);
+            items.removeIf(item -> !item.date.equals(date));
+            return items;
+        }
+    }
+
     List<Entry> on(LocalDate date) {
         return between(date, date);
     }

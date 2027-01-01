@@ -44,7 +44,7 @@ final class MistWellness {
     private static RemoteViews sunset(Context c, int id, ZonedDateTime now, boolean dark,
                                      int width, int height, boolean preview) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.mist_sunset);
-        v.setInt(R.id.mist_well_root, "setBackgroundResource",
+        v.setImageViewResource(R.id.mist_surface,
             dark ? R.drawable.mist_well_sun_night : R.drawable.mist_well_sun_day);
         int ink = dark ? 0xfffff5ed : 0xff3a2631;
         int muted = dark ? 0xffffd9c9 : 0xff725043;
@@ -59,8 +59,9 @@ final class MistWellness {
         if (preview) {
             title = "26° · Clear";
             place = "Dar es Salaam";
-            fraction = .79f;
-            caption = "Sunset in 1 h 42 min";
+            moon = dark;
+            fraction = moon ? .38f : .29f;
+            caption = moon ? "Sunrise at 06:12" : "Sunset at 18:41";
         } else if (setup) {
             title = "Before sunset";
             place = "Set up ↗";
@@ -103,7 +104,7 @@ final class MistWellness {
         v.setViewVisibility(R.id.mist_sky_hours, forecast == null ? View.GONE : View.VISIBLE);
         v.setViewVisibility(R.id.mist_sky_missing, hourly && forecast == null ? View.VISIBLE : View.GONE);
         if (!hourly) {
-            v.setImageViewBitmap(R.id.mist_sky_art, sky(width - 32, height - 84, dark, moon, fraction));
+            v.setImageViewBitmap(R.id.mist_sky_art, sky(width - 32, height - 78, dark, moon, fraction));
         } else if (forecast == null) {
             String status = "Hourly forecast unavailable";
             text(c, v, R.id.mist_sky_missing, status, muted, 13, span);
@@ -134,7 +135,7 @@ final class MistWellness {
         return Math.max(0, Math.min(1, Duration.between(start, now).getSeconds() / (float) length));
     }
 
-    /** The summary provider separately checks the user's Rest visibility choice. */
+    /** Respect the user's Rest visibility choice when requesting steps. */
     static String visibleSteps(Context c, ZonedDateTime now) {
         long steps = LauncherWidgetHealth.rest(c, now, false, true).steps;
         return steps < 0 ? null : NumberFormat.getIntegerInstance().format(steps);
@@ -143,7 +144,7 @@ final class MistWellness {
     private static RemoteViews rest(Context c, int id, ZonedDateTime now, boolean dark,
                                    int width, int height, boolean preview) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.mist_rest);
-        v.setInt(R.id.mist_well_root, "setBackgroundResource",
+        v.setImageViewResource(R.id.mist_surface,
             dark ? R.drawable.mist_well_rest_night : R.drawable.mist_well_rest_day);
         v.setInt(R.id.mist_rest_divider, "setBackgroundColor", dark ? 0x26ffffff : 0x21444681);
         int muted = dark ? 0xffd0d2e7 : 0xff4e4c68;
@@ -238,48 +239,110 @@ final class MistWellness {
         return b;
     }
 
-    private static Bitmap artwork(int width, int height) {
-        // Cap bitmap allocations for resized widgets and launchers with a tight binder budget.
-        return Bitmap.createBitmap(Math.max(160, Math.min(820, width * 2)),
-            Math.max(56, Math.min(288, height * 2)), Bitmap.Config.ARGB_8888);
-    }
-
+    /** Draw at the launcher's aspect ratio. A refresh moves the light along the selected city's sky. */
     private static Bitmap sky(int width, int height, boolean dark, boolean moon, float fraction) {
-        // Keep the horizon low and wide, including on particularly tall One UI cells.
-        Bitmap b = artwork(width, Math.min(height, Math.round(width * .30f)));
-        Canvas c = new Canvas(b);
-        float w = b.getWidth(), h = b.getHeight();
-        float r = Math.min(21, h * .115f);
-        float left = r + 5, right = w - left, baseline = h - r - 4, peak = r + 5;
-        float control = 2 * peak - baseline;
-        Paint p = stroke(dark ? 0x45f1dbff : 0x54c28b91, Math.min(9, h * .083f));
-        Path track = new Path();
-        track.moveTo(left, baseline);
-        track.quadTo(w / 2, control, right, baseline);
-        c.drawPath(track, p);
-        if (fraction < 0) return b;
+        int w = Math.max(200, Math.min(800, width * 2));
+        int h = Math.max(64, Math.min(288, Math.round(w * Math.min(.45f, height / (float) Math.max(1, width)))));
+        Bitmap image = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(image);
+        float radius = Math.min(w * .051f, h * .177f);
+        float left = radius * 1.30f, right = w - left;
+        float horizon = h - radius * 1.18f, noon = radius * 1.26f;
+        float control = 2 * noon - horizon;
+        float progress = Math.max(0f, Math.min(1f, fraction));
+        float x = left + (right - left) * progress;
+        float y = horizon + 2 * progress * (1 - progress) * (control - horizon);
+        boolean visible = fraction >= 0;
+        boolean twilight = progress < .20f || progress > .80f;
+        int accent = moon ? (dark ? 0xffb8b9ff : 0xff7461bc) : twilight ? 0xffff7656 : 0xffffa12e;
+        int glow = moon ? (dark ? 0xff7b8bf9 : 0xff8e94ee) : twilight ? 0xffff7959 : 0xffffbb43;
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-        // A quadratic with a centered control point gives a linear horizontal time scale.
-        float x = left + (right - left) * fraction;
-        float y = baseline + 2 * fraction * (1 - fraction) * (control - baseline);
-        int soft = moon ? (dark ? 0xffa2a9ff : 0xff937bbc) : 0xffefb15b;
-        int edge = moon ? (dark ? 0xffe9dcff : 0xff646ca8) : (dark ? 0xffff9784 : 0xffd65e4c);
-        Path active = new Path();
-        active.moveTo(left, baseline);
-        active.quadTo(left + (w / 2 - left) * fraction, baseline + (control - baseline) * fraction, x, y);
-        p.setShader(new LinearGradient(0, 0, w, 0, soft, edge, Shader.TileMode.CLAMP));
-        c.drawPath(active, p);
-        p.setStyle(Paint.Style.FILL);
-        p.setShader(new RadialGradient(x, y, r * 3.9f, moon ? 0xefa8adff : 0xffffcb62, Color.TRANSPARENT, Shader.TileMode.CLAMP));
-        c.drawCircle(x, y, r * 3.9f, p);
-        p.setShader(null);
-        p.setColor(moon ? edge : 0xffe58b39);
-        c.drawCircle(x, y, r, p);
-        p.setColor(Color.WHITE);
-        if (moon) crescent(c, p, x, y, r * .9f);
-        else c.drawCircle(x, y, r * .72f, p);
-        return b;
+        if (visible) {
+            // Broad, soft halo behind the track. Keep the perimeter translucent over custom surfaces.
+            float halo = Math.min(w * .39f, h * 1.10f);
+            paint.setShader(new RadialGradient(x, y, halo, new int[]{
+                alpha(glow, dark ? 184 : 164), alpha(glow, dark ? 74 : 58), alpha(glow, 0)
+            }, new float[]{0f, .38f, 1f}, Shader.TileMode.CLAMP));
+            canvas.drawCircle(x, y, halo, paint);
+            // Fade just the glow at the image edges. A straight bitmap seam would show on glass.
+            int[] fade = {Color.TRANSPARENT, Color.BLACK, Color.BLACK, Color.TRANSPARENT};
+            paint.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
+            paint.setShader(new LinearGradient(0, 0, w, 0, fade, new float[]{0, .10f, .90f, 1}, Shader.TileMode.CLAMP));
+            canvas.drawRect(0, 0, w, h, paint);
+            paint.setShader(new LinearGradient(0, 0, 0, h, fade, new float[]{0, .22f, .78f, 1}, Shader.TileMode.CLAMP));
+            canvas.drawRect(0, 0, w, h, paint);
+            paint.setXfermode(null);
+            paint.setShader(null);
+            if (moon) {
+                paint.setColor(dark ? 0x92ebeaff : 0x876859a9);
+                for (int i = 0; i < 11; i++) {
+                    float starX = w * (.075f + i * .085f);
+                    float starY = h * (.09f + (i * 19 % 29) * .018f);
+                    if (Math.hypot(starX - x, starY - y) > 1.8 * radius)
+                        canvas.drawCircle(starX, starY, i % 3 == 0 ? 2.4f : 1.35f, paint);
+                }
+            }
+        }
+
+        // A shallow reflection below the horizon and a soft, tapering baseline.
+        int horizonInk = dark ? 0xfff4e2ff : 0xff9b627f;
+        paint.setShader(new LinearGradient(0, horizon, w, horizon,
+            new int[]{alpha(horizonInk, 0), alpha(horizonInk, 72), alpha(horizonInk, 0)},
+            null, Shader.TileMode.CLAMP));
+        paint.setStrokeWidth(1.8f);
+        canvas.drawLine(0, horizon, w, horizon, paint);
+        paint.setShader(null);
+        if (visible) {
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            for (int i = 0; i < 3; i++) {
+                float half = (1.10f - i * .33f) * radius;
+                float line = horizon + (.23f + i * .25f) * radius;
+                paint.setColor(alpha(accent, 152 - i * 36));
+                paint.setStrokeWidth(Math.max(1.4f, radius * .10f));
+                canvas.drawLine(x - half, line, x + half, line, paint);
+            }
+        }
+
+        Path track = new Path();
+        track.moveTo(left, horizon);
+        track.quadTo(w / 2f, control, right, horizon);
+        Paint route = stroke(alpha(horizonInk, dark ? 89 : 70), Math.min(5.8f, h * .045f));
+        canvas.drawPath(track, route);
+        if (!visible) return image;
+
+        // De Casteljau's first segment terminates exactly at the disk, even at dawn and dusk.
+        Path elapsed = new Path();
+        elapsed.moveTo(left, horizon);
+        elapsed.quadTo(left + (w / 2f - left) * progress, horizon + (control - horizon) * progress, x, y);
+        int trail = moon ? (dark ? 0xff748ddf : 0xff9080bf) : (dark ? 0xffee8283 : 0xffeaa0a0);
+        route.setShader(new LinearGradient(left, 0, Math.max(left + 1, x), 0,
+            alpha(trail, 130), accent, Shader.TileMode.CLAMP));
+        canvas.drawPath(elapsed, route);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setShader(new RadialGradient(x, y, radius * 1.8f, alpha(glow, 250),
+            alpha(glow, 0), Shader.TileMode.CLAMP));
+        canvas.drawCircle(x, y, radius * 1.8f, paint);
+        paint.setShader(null);
+        if (moon) {
+            paint.setColor(dark ? 0xff494986 : 0xff776ac1);
+            canvas.drawCircle(x, y, radius, paint);
+            paint.setColor(0xfff4f5ff);
+            crescent(canvas, paint, x, y, radius * .80f);
+        } else {
+            paint.setShader(new LinearGradient(x, y - radius, x, y + radius,
+                0xfffffdc7, twilight ? 0xffff8d42 : 0xffffb42b, Shader.TileMode.CLAMP));
+            canvas.drawCircle(x, y, radius, paint);
+            paint.setShader(null);
+        }
+        canvas.drawCircle(x, y, radius, stroke(moon ? 0x9de6ddff : 0xfafffff1, Math.max(1.6f, radius * .09f)));
+        return image;
     }
+
+    private static int alpha(int rgb, int opacity) {
+        return (rgb & 0x00ffffff) | (opacity << 24);
+    }
+
 
     private static void crescent(Canvas c, Paint p, float x, float y, float r) {
         Path outer = new Path();

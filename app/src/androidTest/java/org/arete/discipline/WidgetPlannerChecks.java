@@ -6,10 +6,8 @@ import android.os.Looper;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
-import java.time.temporal.TemporalAdjusters;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 
@@ -37,8 +35,15 @@ final class WidgetPlannerChecks {
             CalendarStore calendar = new CalendarStore(c);
             check("Add a task".equals(label(c, TASKS, "tasks", now, R.id.mist_task_name_0)), "empty task action");
 
-            LocalDate monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-            LocalDate chosen = today.equals(monday) ? monday.plusDays(1) : monday;
+            LocalDate chosen = today.plusDays(2);
+            check(String.valueOf(today.getDayOfMonth()).equals(label(c,WEEK,"week",now,R.id.mist_date_2)), "five-day strip centers today");
+            MistPlanner.act(c,WEEK,"selectDay",today.plusDays(3).toString());
+            check(!MistWidgets.prefs(c,WEEK).contains("selected"),"reject days outside strip");
+            MistWidgets.prefs(c,WEEK).edit().putInt("days",7).apply();
+            check(String.valueOf(today.getDayOfMonth()).equals(label(c,WEEK,"week",now,R.id.mist_date_3)), "seven-day strip centers today");
+            MistPlanner.act(c,WEEK,"selectDay",today.minusDays(3).toString());
+            check(today.minusDays(3).toString().equals(MistWidgets.prefs(c,WEEK).getString("selected","")), "accept third previous day");
+            MistWidgets.prefs(c,WEEK).edit().putInt("days",5).apply();
             CalendarStore.Entry event = calendar.save(new CalendarStore.Entry(null, "Widget appointment", chosen,
                 null, null, "", true, false));
             MistPlanner.act(c, WEEK, "selectDay", chosen.toString());
@@ -65,6 +70,11 @@ final class WidgetPlannerChecks {
 
             CalendarStore.Entry task = calendar.save(new CalendarStore.Entry(null, "Widget task", today,
                 null, null, "", false, false), 20);
+            CalendarStore.Entry added = calendar.save(new CalendarStore.Entry(null,"A new task",today,null,null,"",false,false));
+            check("Widget task".equals(label(c,TASKS,"tasks",now,R.id.mist_task_name_0)), "tasks stay in creation order");
+            MistPlanner.act(c,TASKS,"taskPage",today+"|1");
+            check("A new task".equals(label(c,TASKS,"tasks",now,R.id.mist_task_name_0)), "overflow task stays accessible");
+            check(calendar.remove(added.id), "remove second task");
             long anchor = calendar.nextRepeatReminder(task.id);
             String open = today + "|0|" + task.id;
             String closed = today + "|1|" + task.id;
@@ -95,19 +105,29 @@ final class WidgetPlannerChecks {
             tracker.get("habits").put(Store.obj("id", "walk", "name", "Walk", "start", today.toString()));
             tracker.get("habits").put(Store.obj("id", "read", "name", "Read", "start", today.toString()));
             tracker.save();
-            MistPlanner.act(c, HABIT, "habitNext", today + "|walk");
-            check(label(c, HABIT, "habit", now, R.id.mist_habit_name).startsWith("Read"), "cycle habit");
-            check(label(c, OTHER, "habit", now, R.id.mist_habit_name).startsWith("Walk"), "independent habit copies");
-            MistPlanner.act(c, HABIT, "checkin", today + "|0|walk");
+            check("0 of 2 done".equals(label(c, HABIT, "habit", now, R.id.mist_habit_count)), "all active habits");
+            check("Walk".equals(label(c, HABIT, "habit", now, R.id.mist_habit_name)), "show first habit");
+            MistPlanner.act(c, HABIT, "checkin", today + "|0|removed");
             MistPlanner.act(c, HABIT, "checkin", today.minusDays(1) + "|0|read");
             check(new Store(c).stats(today)[0] == 0, "obsolete habit button");
             MistPlanner.act(c, HABIT, "checkin", today + "|0|read");
             MistPlanner.act(c, HABIT, "checkin", today + "|0|read");
-            check(new Store(c).done("read", today.toString()), "check in once");
+            check(new Store(c).done("read", today.toString()), "check in second row once");
+            check("1 of 2 done".equals(label(c, HABIT, "habit", now, R.id.mist_habit_count)), "completed habit count");
+            MistPlanner.act(c, HABIT, "checkin", today + "|0|walk");
+            check(new Store(c).stats(today)[0] == 2,"check first row independently");
+            MistPlanner.act(c, HABIT, "checkin", today + "|1|walk");
             MistPlanner.act(c, HABIT, "checkin", today + "|1|read");
             check(new Store(c).stats(today)[0] == 0, "undo habit check-in");
-            MistPlanner.act(c, HABIT, "habitNext", today + "|read");
-            check(label(c, HABIT, "habit", now, R.id.mist_habit_name).startsWith("Walk"), "wrap around");
+            tracker = new Store(c);
+            for (int i=0; i<6; i++) tracker.get("habits").put(Store.obj("id","extra"+i,
+                "name","Extra "+i,"start",today.toString()));
+            tracker.save();
+            MistPlanner.act(c, HABIT, "habitPage", today+"|1");
+            check("Extra 4".equals(label(c,HABIT,"habit",now,R.id.mist_habit_name)), "second habit page");
+            check("Walk".equals(label(c,OTHER,"habit",now,R.id.mist_habit_name)), "independent habit pages");
+            MistPlanner.act(c,HABIT,"habitPage",today+"|0");
+            check("Walk".equals(label(c,HABIT,"habit",now,R.id.mist_habit_name)), "return to first habit page");
         } finally {
             clearSettings(c);
             previous.save();

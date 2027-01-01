@@ -2,12 +2,12 @@
     android:id="@+id/mist_week_appointment" android:layout_width="match_parent"
     android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical"
     android:baselineAligned="false" android:layoutDirection="ltr">
-    <ImageView android:id="@+id/mist_week_mark" android:layout_width="34dp" android:layout_height="match_parent"
+    <ImageView android:id="@+id/mist_week_mark" android:contentDescription="@null" android:layout_width="36dp" android:layout_height="match_parent"
         android:paddingHorizontal="6dp" android:scaleType="centerInside"/>
     <TextView android:id="@+id/mist_week_title" android:layout_width="0dp" android:layout_height="match_parent"
         android:layout_weight="1" android:fontFamily="sans-serif-medium" android:letterSpacing="-0.02"
         android:gravity="center_vertical" android:includeFontPadding="false"
-        android:ellipsize="end" android:maxLines="1" android:paddingEnd="6dp"/>
+        android:ellipsize="end" android:maxLines="1" android:paddingStart="0dp" android:paddingEnd="6dp"/>
     <TextView android:id="@+id/mist_week_detail" android:layout_width="wrap_content"
         android:layout_height="match_parent" android:gravity="center_vertical"
         android:includeFontPadding="false" android:ellipsize="end" android:maxLines="1"/>

@@ -2,6 +2,8 @@
     android:minWidth="250dp" android:minHeight="62dp"
     android:minResizeWidth="208dp" android:minResizeHeight="52dp" android:maxResizeHeight="122dp"
     android:targetCellWidth="4" android:targetCellHeight="1" android:resizeMode="horizontal|vertical"
+    android:configure="org.arete.discipline.WidgetSettingsActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional"
     android:widgetCategory="home_screen" android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/mist_review" android:description="@string/mist_desc_review"
     android:previewImage="@drawable/mist_preview_review"/>

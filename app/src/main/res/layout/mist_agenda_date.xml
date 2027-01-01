@@ -1,0 +1,10 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="40dp"
+    android:orientation="vertical" android:paddingTop="4dp">
+    <ImageView android:id="@+id/mist_agenda_divider" android:importantForAccessibility="no"
+        android:layout_width="match_parent" android:layout_height="1dp"/>
+    <TextView android:id="@+id/mist_agenda_date" android:layout_width="match_parent"
+        android:layout_height="match_parent" android:fontFamily="sans-serif" android:textStyle="bold"
+        android:letterSpacing="-0.025" android:gravity="start|center_vertical"
+        android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end"/>
+</LinearLayout>

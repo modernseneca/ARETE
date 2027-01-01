@@ -1,6 +1,16 @@
 
 # Verification
 
+## Aretē 0.19.0
+
+- A disposable Android 16 emulator at 822 × 1840 and density 328 accepted an in-place update from 0.18.0. Both APKs use the same test certificate. The installed file matched the local APK by SHA-256.
+- The widget host bound nine providers. Android rendered 90 samples across light, dark, compact, regular, tall and 350 × 222 dp sizes. The nine default light renders match the picker resources.
+- The host checked top alignment with one task, insertion order with two, completion and undo, repeat restoration, both strip lengths, all seven date buttons, resizing, habit checks, calendar paging, the event editor, health visibility controls and the weather switch.
+- A test opened all nine configuration screens and checked the in-app shortcuts. Saving a seven-day strip with adjusted opacity changed the visible widget. Hiding the calendar background, selecting linked calendars and setting 30 days left the strip unchanged. Cancel discarded unsaved changes on the other copies.
+- The microphone and orb entered the call screen. The message sheet opened and closed, and the handset ended the call. Day ahead, Aura brief and Daily review opened the review. The test image had no working speech service.
+- The reminder, repeat, snooze, planner, Aura command and local Worker suites passed. Lint reported 0 errors and 124 warnings, including version-specific widget attributes, localization and layout suggestions.
+- The tests used sample data. Samsung One UI long-press menus and sizing, microphone input, spoken playback, live weather and personal calendar or health data still need a device check.
+
 ## Aretē 0.18.0
 
 - The signed GitHub test APK was installed over 0.17.0 on a disposable Android 16 emulator. Both versions use the same package and signing certificate.

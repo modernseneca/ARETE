@@ -62,7 +62,8 @@ public final class EveningReviewActivity extends Activity {
     private LifeArtwork.Background backdrop;
     private EveningOrbView orb;
     private TextView title, dateLabel, playbackStatus;
-    private ImageButton close;
+    private ImageButton close, callOptions;
+    private boolean needsVoiceData;
     private Button voiceOptions, carry, read, install;
     private Dialog carrySheet, overlay;
     private Runnable styleCarry, styleOverlay;
@@ -130,6 +131,7 @@ public final class EveningReviewActivity extends Activity {
         carry=action("Carry forward",true,this::showCarry);
         carry.setContentDescription("Carry forward");
         layout.addView(carry,new LinearLayout.LayoutParams(WRAP,WRAP));
+        if(call!=null)call.addControls(layout);
         setContentView(root);
         applyAppearance(false);
         ViewCompat.requestApplyInsets(safe);
@@ -155,7 +157,12 @@ public final class EveningReviewActivity extends Activity {
         playbackStatus.setTextColor(palette.muted);
         close.setImageDrawable(new Visuals.Icon(this,"close",palette.ink,21));
         close.setBackground(pill(palette.glass,palette.edge));
-        for(Button button:new Button[]{voiceOptions,read,install})styleAction(button,false);
+        if(calling) {
+            callOptions.setImageDrawable(new Visuals.Icon(this,"settings",palette.ink,21));
+            callOptions.setBackground(pill(palette.glass,palette.edge));
+            read.setTextColor(palette.accent);
+            read.setBackground(pill(Color.TRANSPARENT,Color.TRANSPARENT));
+        } else for(Button button:new Button[]{voiceOptions,read,install})styleAction(button,false);
         styleAction(carry,true);
         if(call!=null)call.apply(palette);
         if(voices!=null)voices.setPalette(palette);
@@ -254,7 +261,7 @@ public final class EveningReviewActivity extends Activity {
         FrameLayout header=new FrameLayout(this);
         LinearLayout words=column();
         words.setPadding(dp(48),dp(12),dp(48),0);
-        title=label("",27,palette.ink,true);
+        title=label("",calling?22:27,palette.ink,true);
         if(Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
         words.addView(title,new LinearLayout.LayoutParams(MATCH,WRAP));
         dateLabel=label("",13,palette.muted,false);
@@ -265,6 +272,13 @@ public final class EveningReviewActivity extends Activity {
         close.setPadding(dp(10),dp(10),dp(10),dp(10));
         close.setOnClickListener(view->finish());
         header.addView(close,new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.START));
+        if(calling) {
+            callOptions=new ImageButton(this);
+            callOptions.setContentDescription("Call options");
+            callOptions.setTooltipText("Call options");
+            callOptions.setOnClickListener(view->showCallOptions());
+            header.addView(callOptions,new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.TOP|Gravity.END));
+        }
         return header;
     }
 
@@ -292,25 +306,70 @@ public final class EveningReviewActivity extends Activity {
         playbackStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         add(panel,playbackStatus,0);
         if(calling)call=new AuraCall(this,store,connections,review,orb,playbackStatus,panel);
-        voiceOptions=action("Voice options",false,this::chooseVoice);
         read=action("Read review",false,this::showTranscript);
-        install=action("Install voice data",false,this::installVoice);
         if(calling) {
-            LinearLayout options=new LinearLayout(this);
-            options.setGravity(Gravity.CENTER);
-            for(Button button:new Button[]{voiceOptions,read}) {
-                button.setPadding(dp(8),dp(5),dp(8),dp(5));
-                options.addView(button,new LinearLayout.LayoutParams(0,WRAP,1f));
+            // Only show the transcript shortcut when audio isn't available.
+            panel.addView(read,new LinearLayout.LayoutParams(WRAP,WRAP));
+        } else {
+            voiceOptions=action("Voice options",false,this::chooseVoice);
+            install=action("Install voice data",false,this::installVoice);
+            for(Button button:new Button[]{voiceOptions,read,install}) {
+                LinearLayout.LayoutParams sizeOfButton=new LinearLayout.LayoutParams(WRAP,WRAP);
+                sizeOfButton.gravity=Gravity.CENTER_HORIZONTAL;
+                sizeOfButton.topMargin=dp(7);
+                panel.addView(button,sizeOfButton);
             }
-            add(panel,options,4);
-            add(panel,install,4);
-        } else for(Button button:new Button[]{voiceOptions,read,install}) {
-            LinearLayout.LayoutParams sizeOfButton=new LinearLayout.LayoutParams(WRAP,WRAP);
-            sizeOfButton.gravity=Gravity.CENTER_HORIZONTAL;
-            sizeOfButton.topMargin=dp(7);
-            panel.addView(button,sizeOfButton);
         }
         return panel;
+    }
+
+    private void showCallOptions() {
+        if(call==null || overlay!=null)return;
+        boolean speaking=review.active();
+        call.interrupt();
+        if(speaking)playbackStatus.setText("Paused · Tap the ring to continue");
+        Dialog dialog=new Dialog(this);
+        overlay=dialog;
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setOnDismissListener(d->{
+            if(overlay==dialog){overlay=null;styleOverlay=null;}
+        });
+        LinearLayout body=column();
+        body.setPadding(dp(18),dp(22),dp(18),dp(16));
+        TextView heading=label("Call options",20,palette.ink,true);
+        add(body,heading,0);
+        Button voice=callOption(dialog,"Voice options · "+defaultVoice().label,this::chooseVoice);
+        add(body,voice,18);
+        if(call.supportsHandsFree()) {
+            Button mode=callOption(dialog,call.handsFree()?"Hands-free on":"Hands-free off",call::toggleHandsFree);
+            mode.setSelected(call.handsFree());
+            add(body,mode,7);
+        }
+        add(body,callOption(dialog,"Read review",this::showTranscript),7);
+        if(needsVoiceData)add(body,callOption(dialog,"Install voice data",this::installVoice),7);
+        Button done=action("Done",true,dialog::dismiss);
+        add(body,done,14);
+        styleOverlay=()->{
+            MistDialog mist=MistDialog.of(palette.dark());
+            body.setBackground(rounded(mist.surface,Color.TRANSPARENT,26));
+            heading.setTextColor(mist.ink);
+            for(int i=1;i<body.getChildCount();i++) {
+                Button item=(Button)body.getChildAt(i);
+                mist.style(item,item==done);
+            }
+        };
+        styleOverlay.run();
+        showDialog(dialog,body,356);
+    }
+
+    private Button callOption(Dialog dialog,String text,Runnable action) {
+        return action(text,false,()->{
+            // Dialog dismissal can arrive after the next overlay is already on screen.
+            overlay=null;
+            styleOverlay=null;
+            dialog.dismiss();
+            action.run();
+        });
     }
 
     private void loadReview() {
@@ -323,7 +382,7 @@ public final class EveningReviewActivity extends Activity {
         day=new DailyReviewData(this,store,now,connections.availabilityReady(now.toLocalDate())
             ?connections.events():Collections.emptyList(),connections.health());
         title.setText(calling?"Aura":day.period.title);
-        close.setContentDescription(calling?"End call":"Close "+day.period.title.toLowerCase(java.util.Locale.ROOT));
+        close.setContentDescription(calling?"Close Aura call":"Close "+day.period.title.toLowerCase(java.util.Locale.ROOT));
         dateLabel.setText(calling?switch(day.period) {
             case MORNING -> "Morning clarity";
             case AFTERNOON -> "Afternoon momentum";
@@ -398,8 +457,9 @@ public final class EveningReviewActivity extends Activity {
             ?"Replay review":"Listen to review");
         playbackStatus.setText(message);
         boolean issue=state==EveningReview.Playback.ERROR||state==EveningReview.Playback.UNAVAILABLE;
-        read.setVisibility(calling||issue?View.VISIBLE:View.GONE);
-        install.setVisibility(state==EveningReview.Playback.UNAVAILABLE?View.VISIBLE:View.GONE);
+        read.setVisibility(issue?View.VISIBLE:View.GONE);
+        needsVoiceData=state==EveningReview.Playback.UNAVAILABLE;
+        if(install!=null)install.setVisibility(needsVoiceData?View.VISIBLE:View.GONE);
         if(call!=null)call.playback(state);
     }
 

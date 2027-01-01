@@ -1,0 +1,9 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="110dp" android:minHeight="52dp"
+    android:minResizeWidth="110dp" android:minResizeHeight="52dp" android:maxResizeHeight="256dp"
+    android:targetCellWidth="2" android:targetCellHeight="1" android:resizeMode="horizontal|vertical"
+    android:configure="org.arete.discipline.WidgetSettingsActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional"
+    android:widgetCategory="home_screen" android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/mist_brief" android:description="@string/mist_desc_brief"
+    android:previewImage="@drawable/mist_preview_brief"/>

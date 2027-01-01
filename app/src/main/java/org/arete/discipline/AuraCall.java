@@ -17,6 +17,7 @@ import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -39,7 +40,8 @@ final class AuraCall implements AuraMicrophone.Listener, AuraReschedule.Listener
     private final EveningReview review;
     private final EveningOrbView orb;
     private final TextView status, caption;
-    private final Button talk, type, end, handsFree, primary, secondary;
+    private final Button talk, primary, secondary;
+    private final ImageButton type, end;
     private final LinearLayout choices;
     private final AuraMicrophone mic;
     private final AuraReschedule changes;
@@ -69,10 +71,10 @@ final class AuraCall implements AuraMicrophone.Listener, AuraReschedule.Listener
         caption = new TextView(owner);
         caption.setGravity(Gravity.CENTER);
         caption.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        caption.setTextSize(21);
+        caption.setTextSize(17);
         caption.setLetterSpacing(-.025f);
         caption.setLineSpacing(dp(2), 1f);
-        caption.setMaxLines(4);
+        caption.setMaxLines(3);
         caption.setEllipsize(TextUtils.TruncateAt.END);
         caption.setOnClickListener(v -> {
             String text = caption.getText().toString();
@@ -80,7 +82,7 @@ final class AuraCall implements AuraMicrophone.Listener, AuraReschedule.Listener
             interrupt();
             owner.showOverlay("Aura", text, "Close", null);
         });
-        owner.add(panel, caption, 10);
+        owner.add(panel, caption, 7);
         choices = new LinearLayout(owner);
         choices.setGravity(Gravity.CENTER);
         choices.setOrientation(LinearLayout.VERTICAL);
@@ -88,25 +90,13 @@ final class AuraCall implements AuraMicrophone.Listener, AuraReschedule.Listener
         secondary = owner.action("", false, () -> {});
         owner.add(choices, primary, 0);
         owner.add(choices, secondary, 5);
-        owner.add(panel, choices, 14);
+        owner.add(panel, choices, 12);
         choices.setVisibility(View.GONE);
-        LinearLayout controls = new LinearLayout(owner);
-        controls.setGravity(Gravity.CENTER);
         talk = owner.action("Talk", true, this::talk);
-        type = owner.action("Type", false, this::type);
-        end = owner.action("End", false, owner::finish);
-        end.setContentDescription("End call with Aura");
-        for (Button button : new Button[]{type, talk, end}) {
-            button.setMinWidth(0);
-            button.setPadding(dp(6), dp(8), dp(6), dp(8));
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, button == talk ? 1.5f : 1f);
-            if (button != type) params.setMarginStart(dp(7));
-            controls.addView(button, params);
-        }
-        owner.add(panel, controls, 22);
-        handsFree = owner.action("", false, this::toggleHandsFree);
-        handsFree.setVisibility(mic.onDevice() ? View.VISIBLE : View.GONE);
-        owner.add(panel, handsFree, 4);
+        talk.setMinWidth(dp(114));
+        talk.setPadding(dp(14), dp(7), dp(14), dp(7));
+        type = tool("Type a message", this::type);
+        end = tool("End call with Aura", owner::finish);
         orb.setOnClickListener(v -> {
             if (playing || review.active()) {
                 interrupt();
@@ -118,6 +108,32 @@ final class AuraCall implements AuraMicrophone.Listener, AuraReschedule.Listener
         });
     }
 
+    private ImageButton tool(String label, Runnable run) {
+        ImageButton button = new ImageButton(owner);
+        button.setContentDescription(label);
+        button.setTooltipText(label);
+        button.setPadding(dp(12),dp(12),dp(12),dp(12));
+        button.setOnClickListener(v -> run.run());
+        return button;
+    }
+
+    void addControls(LinearLayout parent) {
+        LinearLayout row = new LinearLayout(owner);
+        row.setGravity(Gravity.CENTER);
+        // Keep the keyboard and hang-up buttons circular. Only the central label grows.
+        row.addView(type, new LinearLayout.LayoutParams(dp(50), dp(50)));
+        LinearLayout.LayoutParams middle = new LinearLayout.LayoutParams(-2, -2);
+        middle.setMargins(dp(10), 0, dp(10), 0);
+        talk.setMinHeight(dp(50));
+        talk.setMaxWidth(dp(Math.max(96,owner.getResources().getConfiguration().screenWidthDp - 164)));
+        row.addView(talk, middle);
+        row.addView(end, new LinearLayout.LayoutParams(dp(50), dp(50)));
+        owner.add(parent, row, 6);
+    }
+
+    boolean supportsHandsFree() { return mic.onDevice(); }
+    boolean handsFree() { return handsFreeEnabled; }
+
     private int dp(int value) { return Visuals.dp(owner, value); }
 
     void apply(ReviewPalette palette) {
@@ -126,14 +142,13 @@ final class AuraCall implements AuraMicrophone.Listener, AuraReschedule.Listener
         owner.styleAction(primary, true);
         owner.styleAction(secondary, false);
         owner.styleAction(talk, true);
-        owner.styleAction(type, false);
-        talk.setCompoundDrawablesRelativeWithIntrinsicBounds(new Visuals.Icon(owner, "mic", palette.onPrimary, 17), null, null, null);
-        talk.setCompoundDrawablePadding(dp(2));
-        end.setTextColor(Color.WHITE);
-        end.setBackground(owner.pill(0xffac3a4a, Color.TRANSPARENT));
-        handsFree.setBackgroundColor(Color.TRANSPARENT);
-        handsFree.setTextSize(13);
-        handsFree.setTextColor(palette.muted);
+        talk.setCompoundDrawablesRelativeWithIntrinsicBounds(new Visuals.Icon(owner, "mic", palette.onPrimary, 18), null, null, null);
+        talk.setCompoundDrawablePadding(dp(6));
+        type.setImageResource(R.drawable.aura_keyboard);
+        type.setColorFilter(palette.ink);
+        type.setBackground(owner.pill(palette.glass, palette.edge));
+        end.setImageResource(R.drawable.aura_hang_up);
+        end.setBackground(owner.pill(0xffbd3f55, Color.TRANSPARENT));
         controls();
     }
 
@@ -141,8 +156,6 @@ final class AuraCall implements AuraMicrophone.Listener, AuraReschedule.Listener
         boolean listening = mic.active() && !mic.monitoring();
         talk.setText(listening ? "Mute" : playing ? "Interrupt" : "Talk");
         talk.setContentDescription(listening ? "Stop listening" : playing ? "Interrupt and speak" : "Talk to Aura");
-        handsFree.setText(handsFreeEnabled ? "Hands-free on" : "Hands-free off");
-        handsFree.setSelected(handsFreeEnabled);
         orb.setListening(listening);
     }
 
@@ -196,7 +209,7 @@ final class AuraCall implements AuraMicrophone.Listener, AuraReschedule.Listener
         windowReady();
     }
 
-    private void toggleHandsFree() {
+    void toggleHandsFree() {
         if (!handsFreeEnabled && !mic.granted()) {
             requestMicrophone();
             return;
@@ -205,7 +218,7 @@ final class AuraCall implements AuraMicrophone.Listener, AuraReschedule.Listener
         if (handsFreeEnabled) listenAutomatically();
         else {
             mic.cancel();
-            onStatus(playing ? "Speaking · Tap Interrupt to talk" : "Microphone off");
+            onStatus(playing ? "Speaking" : "Microphone off");
         }
         controls();
     }
@@ -215,8 +228,8 @@ final class AuraCall implements AuraMicrophone.Listener, AuraReschedule.Listener
         changes.discard();
         choices.setVisibility(View.GONE);
         script = day.summary();
-        caption.setTextSize(21);
-        caption.setMaxLines(4);
+        caption.setTextSize(17);
+        caption.setMaxLines(3);
         LivingPlan plan = new LivingPlan(owner, store, connections, ZonedDateTime.now());
         CalendarStore.Entry focus = store.find(owner.getIntent().getStringExtra("arete.focus"));
         if (focus == null || focus.done || focus.date.isAfter(day.date)) focus = plan.focus;
@@ -241,12 +254,12 @@ final class AuraCall implements AuraMicrophone.Listener, AuraReschedule.Listener
         playing = state.active();
         switch (state) {
             case SPEAKING -> {
-                onStatus("Speaking · Tap Interrupt to talk");
+                onStatus("Speaking");
                 listenAutomatically();
             }
             case FINISHED -> {
                 mic.cancel();
-                onStatus("Tap Talk or replay the briefing");
+                onStatus("Ready when you are");
                 listenAutomatically();
             }
             case IDLE -> {
@@ -257,7 +270,7 @@ final class AuraCall implements AuraMicrophone.Listener, AuraReschedule.Listener
             case ERROR, UNAVAILABLE -> {
                 main.removeCallbacks(startAutomatic);
                 mic.cancel();
-                onStatus("Voice unavailable · Read or type");
+                onStatus("Voice unavailable");
             }
             default -> {}
         }
@@ -374,7 +387,7 @@ final class AuraCall implements AuraMicrophone.Listener, AuraReschedule.Listener
         interrupt();
         AuraCommand command = AuraCommand.parse(text, changes.awaitingTime());
         choices.setVisibility(View.GONE);
-        caption.setMaxLines(4);
+        caption.setMaxLines(3);
         switch (command.action()) {
             case WAIT -> {
                 onStatus("Paused · Tap Talk to continue");
@@ -453,9 +466,9 @@ final class AuraCall implements AuraMicrophone.Listener, AuraReschedule.Listener
 
     @Override public void reply(String message) {
         script = message;
-        caption.setMaxLines(4);
+        caption.setMaxLines(3);
         caption.setText(message);
-        caption.setTextSize(message.length() > 130 ? 16 : 21);
+        caption.setTextSize(message.length() > 130 ? 15 : 17);
         owner.reply(message);
     }
 

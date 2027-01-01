@@ -22,12 +22,13 @@ public abstract class MistWidgets extends AppWidgetProvider {
     enum Kind {
         WEEK(Week.class,"week",R.string.mist_name_week,R.string.mist_desc_week,332,246),
         TASKS(Tasks.class,"tasks",R.string.mist_name_tasks,R.string.mist_desc_tasks,332,182),
-        HABIT(Habit.class,"habit",R.string.mist_name_habit,R.string.mist_desc_habit,156,154),
+        HABIT(Habit.class,"habit",R.string.mist_name_habit,R.string.mist_desc_habit,332,222),
         AURA(Aura.class,"aura",R.string.mist_name_aura,R.string.mist_desc_aura,332,68),
         REVIEW(Review.class,"review",R.string.mist_name_review,R.string.mist_desc_review,332,96),
         SUNSET(Sunset.class,"sunset",R.string.mist_name_sunset,R.string.mist_desc_sunset,332,154),
         REST(Rest.class,"rest",R.string.mist_name_rest,R.string.mist_desc_rest,332,154),
-        GLANCE(Glance.class,"glance",R.string.mist_name_glance,R.string.mist_desc_glance,332,68);
+        GLANCE(Glance.class,"glance",R.string.mist_name_glance,R.string.mist_desc_glance,332,278),
+        BRIEF(Brief.class,"brief",R.string.mist_name_brief,R.string.mist_desc_brief,156,64);
         final Class<? extends MistWidgets> type;
         final String key;
         final int name,description,width,height;
@@ -37,6 +38,7 @@ public abstract class MistWidgets extends AppWidgetProvider {
         }
     }
 
+    public static final class Brief extends MistWidgets {public Brief(){super(Kind.BRIEF);}}
     public static final class Week extends MistWidgets {public Week(){super(Kind.WEEK);}}
     public static final class Tasks extends MistWidgets {public Tasks(){super(Kind.TASKS);}}
     public static final class Habit extends MistWidgets {public Habit(){super(Kind.HABIT);}}
@@ -90,10 +92,9 @@ public abstract class MistWidgets extends AppWidgetProvider {
         ZonedDateTime now=ZonedDateTime.now();
         for(Kind kind:Kind.values())renderIds(c,m,kind,ids(c,m,kind),now);
     }
-    private static void renderIds(Context c,AppWidgetManager m,Kind kind,int[] ids,ZonedDateTime now) {
+    static void renderIds(Context c,AppWidgetManager m,Kind kind,int[] ids,ZonedDateTime now) {
         if(ids.length==0)return;
-        int theme=c.getSharedPreferences("arete_appearance",Context.MODE_PRIVATE).getInt("mode",0);
-        boolean dark=theme==2||theme==0&&DayTheme.at(now).dark;
+
         for(int id:ids) {
             try {
                 AppWidgetProviderInfo info=m.getAppWidgetInfo(id);
@@ -111,6 +112,7 @@ public abstract class MistWidgets extends AppWidgetProvider {
                         height = Math.round(exact.getHeight());
                     }
                 }
+                boolean dark=WidgetLook.dark(c,id,now);
                 m.updateAppWidget(id,render(c,id,kind,now,dark,width,height,false));
             } catch(RuntimeException unavailable) {
                 Log.w("AreteWidgets","Refresh failed for "+kind.key,unavailable);
@@ -142,11 +144,14 @@ public abstract class MistWidgets extends AppWidgetProvider {
     }
 
     static RemoteViews render(Context c,int id,Kind kind,ZonedDateTime now,boolean dark,int w,int h,boolean preview) {
-        return switch(kind) {
+        RemoteViews views = switch(kind) {
+            case GLANCE -> MistAgenda.render(c,id,now,dark,w,h,preview);
             case WEEK,TASKS,HABIT -> MistPlanner.render(c,id,kind.key,now,dark,w,h,preview);
             case REST,SUNSET -> MistWellness.render(c,id,kind.key,now,dark,w,h,preview);
-            default -> MistAura.render(c,id,kind,now,dark,w,h,preview);
+            case AURA,REVIEW,BRIEF -> MistAura.render(c,id,kind,now,dark,w,h,preview);
         };
+        WidgetLook.apply(c,id,kind,views,dark,w,h);
+        return views;
     }
 
     private static Intent unique(Intent in,int id,String action,String value) {
@@ -180,9 +185,9 @@ public abstract class MistWidgets extends AppWidgetProvider {
             if(info==null)return;
             Kind owner=switch(key) {
                 case "selectDay","weekTask" -> Kind.WEEK;
-                case "task" -> Kind.TASKS;
-                case "checkin","habitNext" -> Kind.HABIT;
-                case "cycle" -> Kind.GLANCE;
+                case "task","taskPage" -> Kind.TASKS;
+                case "checkin","habitPage" -> Kind.HABIT;
+                case "agendaPage" -> Kind.GLANCE;
                 case "hours" -> Kind.SUNSET;
                 case "sleep","steps" -> Kind.REST;
                 default -> null;
@@ -192,7 +197,7 @@ public abstract class MistWidgets extends AppWidgetProvider {
             try {
                 switch(key) {
                     case "hours","sleep","steps" -> data.edit().putBoolean(key,!data.getBoolean(key,false)).apply();
-                    case "cycle" -> data.edit().putInt(key,(data.getInt(key,0)+1)%3).apply();
+                    case "agendaPage" -> MistAgenda.page(c,id,value);
                     default -> MistPlanner.act(c,id,key,value);
                 }
             } catch(IllegalArgumentException stale) {

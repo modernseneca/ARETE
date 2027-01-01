@@ -2,6 +2,8 @@
     android:minWidth="250dp" android:minHeight="52dp"
     android:minResizeWidth="208dp" android:minResizeHeight="48dp" android:maxResizeHeight="88dp"
     android:targetCellWidth="4" android:targetCellHeight="1" android:resizeMode="horizontal|vertical"
+    android:configure="org.arete.discipline.WidgetSettingsActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional"
     android:widgetCategory="home_screen" android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/mist_aura" android:description="@string/mist_desc_aura"
     android:previewImage="@drawable/mist_preview_aura"/>

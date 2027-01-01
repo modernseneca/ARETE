@@ -1,0 +1,22 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/mist_brief_open" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:layoutDirection="ltr">
+    <ImageView android:id="@+id/mist_surface" android:layout_width="match_parent"
+        android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+    <FrameLayout android:id="@+id/mist_brief_mark_inset" android:layout_width="wrap_content"
+        android:layout_height="wrap_content" android:layout_gravity="top|start">
+        <ImageView android:id="@+id/mist_brief_mark" android:layout_width="40dp" android:layout_height="40dp"
+            android:scaleType="fitCenter" android:importantForAccessibility="no"/>
+    </FrameLayout>
+    <LinearLayout android:id="@+id/mist_brief_text" android:layout_width="match_parent"
+        android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical">
+        <TextView android:id="@+id/mist_headline" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1"
+            android:includeFontPadding="false" android:fontFamily="sans-serif-medium"
+            android:letterSpacing="-0.035" android:textSize="18sp"/>
+        <TextView android:id="@+id/mist_subhead" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1"
+            android:includeFontPadding="false" android:layout_marginTop="3dp"
+            android:fontFamily="sans-serif" android:letterSpacing="-0.012" android:textSize="13sp"/>
+    </LinearLayout>
+</FrameLayout>

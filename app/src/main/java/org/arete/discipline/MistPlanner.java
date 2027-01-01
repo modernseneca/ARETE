@@ -6,28 +6,24 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.Typeface;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.format.DateFormat;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
 import android.text.style.StrikethroughSpan;
-import android.text.style.StyleSpan;
 import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 
 import org.json.JSONObject;
 
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.TextStyle;
-import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -38,10 +34,7 @@ import java.util.Set;
 final class MistPlanner {
     private static final int[] DAYS = {R.id.mist_day_0, R.id.mist_day_1, R.id.mist_day_2, R.id.mist_day_3,
         R.id.mist_day_4, R.id.mist_day_5, R.id.mist_day_6};
-    private static final int[] ROWS = {R.id.mist_task_0, R.id.mist_task_1, R.id.mist_task_2};
-    private static final int[] NAMES = {R.id.mist_task_name_0, R.id.mist_task_name_1, R.id.mist_task_name_2};
-    private static final int[] TICKS = {R.id.mist_task_tick_0, R.id.mist_task_tick_1, R.id.mist_task_tick_2};
-    private static final String SELECTED = "selected", OBSERVED = "observed", HABIT = "habit";
+    private static final String SELECTED = "selected", OBSERVED = "observed";
     private static final String RECENT = "recent", RECENT_DAY = "recentDate";
     private static final int SPAN = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE;
 
@@ -68,20 +61,19 @@ final class MistPlanner {
         }
         if ("selectDay".equals(action)) {
             LocalDate selected = "today".equals(value) ? today : date(value);
-            if (selected != null && monday(selected).equals(monday(today))) {
+            if (inStrip(prefs, today, selected)) {
                 prefs.edit().putString(SELECTED, selected.toString()).putString(OBSERVED, today.toString()).apply();
             }
             return;
         }
         String[] fields = value.split("\\|", 3);
         if (!today.toString().equals(fields[0])) return;
-        if (fields.length == 2 && "habitNext".equals(action)) {
-            List<JSONObject> list = new Store(c).active(today);
-            if (list.size() < 2) return;
-            int current = index(list, prefs.getString(HABIT, ""));
-            if (!fields[1].equals(list.get(current).optString("id"))) return;
-            String next = list.get((current + 1) % list.size()).optString("id");
-            prefs.edit().putString(HABIT, next).apply();
+        if ("habitPage".equals(action) || "taskPage".equals(action)) {
+            if (fields.length != 2) return;
+            try {
+                int page = Integer.parseInt(fields[1]);
+                if (page >= 0) prefs.edit().putInt(action, page).putString(action + "Date", fields[0]).apply();
+            } catch (NumberFormatException ignored) { /* Outdated shortcut. */ }
             return;
         }
         if (fields.length != 3 || fields[2].isEmpty() || !("1".equals(fields[1]) || "0".equals(fields[1]))) return;
@@ -93,15 +85,29 @@ final class MistPlanner {
             }
         } else if ("checkin".equals(action)) {
             Store tracker = new Store(c);
-            List<JSONObject> list = tracker.active(today);
-            if (list.isEmpty() || !target.equals(list.get(index(list, prefs.getString(HABIT, ""))).optString("id"))) return;
-            if (tracker.done(target, fields[0]) == expected) tracker.toggle(target, fields[0]);
+            for (JSONObject habit : tracker.active(today)) {
+                if (!target.equals(habit.optString("id"))) continue;
+                if (tracker.done(target, fields[0]) == expected) tracker.toggle(target, fields[0]);
+                return;
+            }
         }
     }
 
-    private static int index(List<JSONObject> list, String selected) {
-        for (int i = 0; i < list.size(); i++) if (list.get(i).optString("id").equals(selected)) return i;
-        return 0;
+    // Each placed copy has its own page. Resizing clamps to the new end and midnight resets to page one.
+    private static int page(Context c, int id, RemoteViews view, int button, String action,
+                            LocalDate today, int pages, boolean dark, boolean preview) {
+        view.setViewVisibility(button, pages > 1 ? View.VISIBLE : View.GONE);
+        if (pages <= 1) return 0;
+        SharedPreferences prefs = MistWidgets.prefs(c,id);
+        int page = !preview && today.toString().equals(prefs.getString(action + "Date", ""))
+            ? Math.max(0, Math.min(pages - 1, prefs.getInt(action,0))) : 0;
+        view.setTextViewText(button, (page + 1) + "/" + pages + "  ›");
+        size(view,button,textSize(c,13,15));
+        view.setTextColor(button,MistWidgets.accent(dark));
+        int next = (page + 1) % pages;
+        view.setContentDescription(button,"Page " + (page + 1) + " of " + pages + ". Show page " + (next + 1));
+        if (!preview) view.setOnClickPendingIntent(button,MistWidgets.action(c,id,action,today+"|"+next));
+        return page;
     }
 
     private static LocalDate date(String text) {
@@ -109,8 +115,12 @@ final class MistPlanner {
         catch (DateTimeParseException invalid) { return null; }
     }
 
-    private static LocalDate monday(LocalDate date) {
-        return date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+    private static int stripRadius(SharedPreferences prefs) {
+        return prefs.getInt("days",5) == 7 ? 3 : 2;
+    }
+
+    private static boolean inStrip(SharedPreferences prefs, LocalDate today, LocalDate day) {
+        return day != null && Math.abs(day.toEpochDay()-today.toEpochDay()) <= stripRadius(prefs);
     }
 
     private static String state(LocalDate today, boolean checked, String target) {
@@ -152,10 +162,65 @@ final class MistPlanner {
         }
     }
 
+    private static void brief(Context c, RemoteViews view, int id, ZonedDateTime now, boolean dark,
+                              int width, boolean preview) {
+        DailyReviewData.Period period = DailyReviewData.Period.at(now);
+        view.setViewVisibility(R.id.mist_action_brief,View.VISIBLE);
+        view.setImageViewBitmap(R.id.mist_action_brief, briefIcon(period, dark));
+        view.setContentDescription(R.id.mist_action_brief, period.title.replace("review","brief"));
+        if (!preview) view.setOnClickPendingIntent(R.id.mist_action_brief, MistWidgets.open(c,id,"review",""));
+        // Keep the wording legible when the launcher only allows a narrow slot.
+        int icons = width >= 272 ? View.VISIBLE : View.GONE;
+        view.setViewVisibility(R.id.mist_action_add_icon, icons);
+        view.setViewVisibility(R.id.mist_action_call_icon, icons);
+    }
+
+    private static Bitmap briefIcon(DailyReviewData.Period period, boolean dark) {
+        Bitmap icon = Bitmap.createBitmap(120, 120, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(icon);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        int fill = switch (period) {
+            case MORNING -> dark ? 0xff674b49 : 0xffffdfc7;
+            case AFTERNOON -> dark ? 0xff304e66 : 0xffd0eafb;
+            case EVENING -> dark ? 0xff50486b : 0xffded9fe;
+        };
+        int ink = switch (period) {
+            case MORNING -> dark ? 0xffffd6b7 : 0xff8b472a;
+            case AFTERNOON -> dark ? 0xffc9eaff : 0xff25506e;
+            case EVENING -> dark ? 0xffe4dcff : 0xff514184;
+        };
+        paint.setColor(fill);
+        canvas.drawCircle(60, 60, 60, paint);
+        paint.setColor(ink);
+        if (period == DailyReviewData.Period.EVENING) {
+            canvas.drawCircle(58,62,29,paint);
+            paint.setColor(fill);
+            canvas.drawCircle(70,51,26,paint);
+            paint.setColor(ink);
+            canvas.drawCircle(79,43,5,paint);
+        } else {
+            boolean dawn = period == DailyReviewData.Period.MORNING;
+            int y = dawn ? 71 : 60;
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeWidth(6);
+            if (dawn) {
+                canvas.drawArc(39,y-21,81,y+21,180,180,true,paint);
+                canvas.drawLine(28,y,92,y,paint);
+                canvas.drawLine(43,y+13,77,y+13,paint);
+            } else canvas.drawCircle(60,y,16,paint);
+            for(int angle=dawn ? 210 : 0; angle<360; angle+=dawn ? 30 : 45) {
+                float x1=(float)Math.cos(Math.toRadians(angle)), y1=(float)Math.sin(Math.toRadians(angle));
+                int r=dawn ? 30 : 25;
+                canvas.drawLine(60+x1*r,y+y1*r,60+x1*(r+6),y+y1*(r+6),paint);
+            }
+        }
+        return icon;
+    }
+
     private static LocalDate selectedDay(SharedPreferences prefs, LocalDate today) {
         if (!today.toString().equals(prefs.getString(OBSERVED, ""))) return today;
         LocalDate last = date(prefs.getString(SELECTED, ""));
-        return last != null && monday(last).equals(monday(today)) ? last : today;
+        return inStrip(prefs,today,last) ? last : today;
     }
 
     private static void weekToggle(Context c, SharedPreferences prefs, LocalDate today, String value) {
@@ -182,14 +247,15 @@ final class MistPlanner {
     private static RemoteViews week(Context c, int id, ZonedDateTime now, boolean dark,
                                     int width, int height, boolean preview) {
         RemoteViews view = new RemoteViews(c.getPackageName(), R.layout.mist_week);
-        boolean header = height >= 148, letters = height >= 132;
+        boolean header = height >= 148, letters = height >= 132 && (height < 148 || height >= 156);
         int rows = capacity(height);
-        background(view, R.id.mist_week_root, MistWidgets.panel(dark));
-        int y = height < 165 ? 4 : height < 230 ? 8 : 12;
-        pad(c, view, R.id.mist_week_root, width < 260 ? 8 : 15, y);
-        LocalDate today = preview ? LocalDate.of(2026, 12, 31) : now.toLocalDate();
+        view.setImageViewResource(R.id.mist_surface, MistWidgets.panel(dark));
+        int y = height < 165 ? 4 : height < 230 ? 6 : 10;
+        pad(c, view, R.id.mist_week_root, width < 260 ? 6 : 14, y);
+        LocalDate today = preview ? LocalDate.of(2027, 1, 1) : now.toLocalDate();
         SharedPreferences prefs = MistWidgets.prefs(c, id);
-        LocalDate first = monday(today), selected = preview ? today : selectedDay(prefs,today);
+        int radius = WidgetLook.number(c,id,"days",5) == 7 ? 3 : 2;
+        LocalDate first = today.minusDays(radius), selected = preview ? today : selectedDay(prefs,today);
         Locale locale = Locale.getDefault();
         String dayKey = selected.toString();
         String recent = !preview && today.toString().equals(prefs.getString(RECENT_DAY, "")) ? prefs.getString(RECENT, "") : "";
@@ -209,10 +275,10 @@ final class MistPlanner {
         view.setViewVisibility(R.id.mist_week_header,header ? View.VISIBLE : View.GONE);
         view.setTextViewText(R.id.mist_week_month,title);
         view.setTextColor(R.id.mist_week_month,ink);
-        size(view,R.id.mist_week_month,textSize(c,narrow ? 15 : 18,narrow ? 16 : 20));
+        size(view,R.id.mist_week_month,textSize(c,narrow ? 17 : 19,narrow ? 18 : 21));
         String stamp = selected.format(DateTimeFormatter.ofPattern(narrow ? "d MMM" : "EEE, d MMM",locale));
         view.setTextViewText(R.id.mist_week_reset, undo != null ? "Undo" : today.equals(selected) ? stamp : "Today");
-        size(view,R.id.mist_week_reset,textSize(c,12,14));
+        size(view,R.id.mist_week_reset,textSize(c,narrow ? 13 : 15,16));
         view.setTextColor(R.id.mist_week_reset,MistWidgets.accent(dark));
         view.setContentDescription(R.id.mist_week_month,"Open agenda for " + stamp);
         view.setContentDescription(R.id.mist_week_reset,undo != null ? "Undo completion of " + undo.title :
@@ -225,15 +291,17 @@ final class MistPlanner {
                 : MistWidgets.action(c,id,"selectDay","today"));
         }
         for (int i=0; i<7; i++) {
+            view.setViewVisibility(DAYS[i],i <= radius*2 ? View.VISIBLE : View.GONE);
+            if (i > radius*2) continue;
             LocalDate day = first.plusDays(i);
             boolean chosen = selected.equals(day);
             view.setViewVisibility(LETTERS[i],letters ? View.VISIBLE : View.GONE);
-            view.setTextViewText(LETTERS[i],day.getDayOfWeek().getDisplayName(TextStyle.NARROW,locale));
+            view.setTextViewText(LETTERS[i],day.getDayOfWeek().getDisplayName(radius == 2 && width >= 270 ? TextStyle.SHORT : TextStyle.NARROW,locale));
             view.setTextColor(LETTERS[i],chosen ? MistWidgets.accent(dark) : muted);
-            size(view,LETTERS[i],textSize(c,11,13));
+            size(view,LETTERS[i],textSize(c,12,13));
             view.setTextViewText(NUMBERS[i],String.valueOf(day.getDayOfMonth()));
             view.setTextColor(NUMBERS[i],chosen ? (dark ? 0xff302648 : 0xffffffff) : ink);
-            size(view,NUMBERS[i],textSize(c,14,18));
+            size(view,NUMBERS[i],textSize(c,radius == 2 ? 20 : 18,20));
             background(view,NUMBERS[i], chosen ? (dark ? R.drawable.mist_plan_pill_night : R.drawable.mist_plan_pill)
                 : android.R.color.transparent);
             view.setContentDescription(DAYS[i],day.format(DateTimeFormatter.ofPattern("EEEE d MMMM",locale))
@@ -242,7 +310,7 @@ final class MistPlanner {
         }
         view.removeAllViews(R.id.mist_week_rows);
         int count = Math.max(1,Math.min(rows,entries.size()));
-        int room = (height - 2*y - 44 - (header ? 26 : 0) - (letters ? 44 : 28))/count;
+        int room = (height - 2*y - 44 - (header ? 26 : 0) - (letters ? 46 : 30))/count;
         for (int i=0;i<count;i++) {
             Appointment item = entries.isEmpty() ? null : entries.get(i);
             RemoteViews row = new RemoteViews(c.getPackageName(),R.layout.mist_week_row);
@@ -251,11 +319,11 @@ final class MistPlanner {
             String detail = item == null ? "+ Event" : item.shortTime;
             row.setTextViewText(R.id.mist_week_title,name);
             row.setTextColor(R.id.mist_week_title,ink);
-            size(row,R.id.mist_week_title,textSize(c,narrow ? 13 : 15,room >= 48 ? 19 : 16));
+            size(row,R.id.mist_week_title,textSize(c,narrow ? 16 : 18,room >= 46 ? 21 : 19));
             row.setInt(R.id.mist_week_title,"setMaxLines",room >= 54 ? 2 : 1);
             row.setTextViewText(R.id.mist_week_detail,detail);
             row.setTextColor(R.id.mist_week_detail, item == null ? MistWidgets.accent(dark) : muted);
-            size(row,R.id.mist_week_detail,textSize(c,12,14));
+            size(row,R.id.mist_week_detail,textSize(c,narrow ? 12 : 14,15));
             if (!header && undo != null && i == 0) {
                 row.setViewVisibility(R.id.mist_week_undo, View.VISIBLE);
                 row.setTextColor(R.id.mist_week_undo, MistWidgets.accent(dark));
@@ -284,6 +352,7 @@ final class MistPlanner {
             view.addView(R.id.mist_week_rows,row);
         }
         actions(c,view,id,today.equals(selected) ? null : selected,dark,preview);
+        brief(c,view,id,now,dark,width,preview);
         return view;
     }
 
@@ -363,10 +432,9 @@ final class MistPlanner {
                                      boolean preview) {
         RemoteViews view = new RemoteViews(c.getPackageName(), R.layout.mist_tasks);
         float scale = c.getResources().getConfiguration().fontScale;
-        boolean compact = height < 148 || width < 260;
         int horizontal = width < 260 ? 10 : 15;
-        int vertical = height < 135 ? 5 : height < 165 ? 9 : 14;
-        background(view, R.id.mist_tasks_root, dark ? R.drawable.mist_plan_plum_night : R.drawable.mist_plan_plum);
+        int vertical = height < 135 ? 4 : height < 165 ? 6 : 9;
+        view.setImageViewResource(R.id.mist_surface, dark ? R.drawable.mist_plan_plum_night : R.drawable.mist_plan_plum);
         pad(c, view, R.id.mist_tasks_root, horizontal, vertical);
         DateTimeFormatter clock = DateTimeFormatter.ofPattern(DateFormat.is24HourFormat(c) ? "HH:mm" : "h:mm a");
         List<CalendarStore.Entry> all = new ArrayList<>();
@@ -376,13 +444,11 @@ final class MistPlanner {
             all.add(new CalendarStore.Entry("sample-c", "Pick up groceries", today, LocalTime.of(19, 15), null, "", false, false));
             all.add(new CalendarStore.Entry("sample-d", "Send the invoice", today, null, null, "", false, true));
         } else {
-            for (CalendarStore.Entry item : new CalendarStore(c).on(today)) if (!item.event) all.add(item);
+            all = new CalendarStore(c).widgetTasks(today);
         }
-
-        // Match Today's first choice and priorities, but only show tasks that can be toggled today.
-        String first = preview ? "" : c.getSharedPreferences("arete_planning", Context.MODE_PRIVATE).getString("firstTask", "");
-        List<CalendarStore.Entry> open = new LivingPlan(all, null, today.atTime(LocalTime.now())
-            .atZone(java.time.ZoneId.systemDefault()), first, clock).open;
+        // Keep the order in which tasks were created. A new task always goes below the existing ones.
+        List<CalendarStore.Entry> open = new ArrayList<>();
+        for (CalendarStore.Entry task : all) if (!task.done) open.add(task);
         int done = all.size() - open.size();
         SharedPreferences prefs = MistWidgets.prefs(c, id);
         String recent = today.toString().equals(prefs.getString(RECENT_DAY, "")) ? prefs.getString(RECENT, "") : "";
@@ -390,11 +456,17 @@ final class MistPlanner {
         for (CalendarStore.Entry task : all) if (task.done && recent.equals(task.id)) undo = task;
 
         int ink = MistWidgets.ink(dark), muted = MistWidgets.muted(dark), accent = MistWidgets.accent(dark);
-        boolean narrow = width / scale < 266;
-        String title = width / scale < 225 ? "One thing" : "One thing at a time";
+        boolean progressVisible = height >= 133 && !all.isEmpty();
+        int available = height - 2 * vertical - 76 - (progressVisible ? 8 : 0);
+        int limit = Math.max(1, Math.min(10, available / 36));
+        int pages = (open.size() + limit - 1) / limit;
+        int offset = limit * page(c,id,view,R.id.mist_task_page,"taskPage",today,pages,dark,preview);
+        int rows = Math.max(1, Math.min(limit, open.size()-offset));
+        boolean narrow = (width - (pages > 1 ? 52 : 0)) / scale < 266;
+        String title = (width - (pages > 1 ? 52 : 0)) / scale < 225 ? "One thing" : "One thing at a time";
         view.setTextViewText(R.id.mist_task_title, title);
         view.setTextColor(R.id.mist_task_title, ink);
-        size(view, R.id.mist_task_title, taskSp(narrow ? 15 : 17, scale, 19));
+        size(view, R.id.mist_task_title, taskSp(narrow ? 16 : 18, scale, 20));
         String counter = done + " of " + all.size() + " done";
         view.setTextViewText(R.id.mist_task_count, all.isEmpty() ? "Today" : narrow ? done + " / " + all.size() : counter);
         view.setTextColor(R.id.mist_task_count, accent);
@@ -402,7 +474,7 @@ final class MistPlanner {
         view.setContentDescription(R.id.mist_task_header, "Open today's tasks, " + counter);
         if (!preview) view.setOnClickPendingIntent(R.id.mist_task_header, MistWidgets.open(c, id, "todo", ""));
         view.setImageViewBitmap(R.id.mist_task_progress, progress(width - 2 * horizontal, done, all.size(), dark));
-        view.setViewVisibility(R.id.mist_task_progress, height < 133 || all.isEmpty() ? View.GONE : View.VISIBLE);
+        view.setViewVisibility(R.id.mist_task_progress, progressVisible ? View.VISIBLE : View.GONE);
 
         // Completing a task advances focus. Keep Undo independently reachable without hiding the new task.
         boolean showUndo = undo != null && !open.isEmpty();
@@ -417,44 +489,38 @@ final class MistPlanner {
             if (!preview) view.setOnClickPendingIntent(R.id.mist_task_undo,
                 MistWidgets.action(c, id, "task", state(today, true, undo.id)));
         }
-        int limit = height >= 270 ? 3 : height >= 220 ? 2 : 1;
-        int rows = Math.max(1, Math.min(limit, open.size()));
-        int room = height - 2 * vertical - 83 - (rows - 1) * 44;
-        boolean detail = room >= (scale > 1.25f ? 51 : 42);
-        boolean multiline = room >= (scale > 1.25f ? 81 : 69);
-        for (int i = 0; i < ROWS.length; i++) {
-            int target = ROWS[i];
-            view.setViewVisibility(target, i < rows ? View.VISIBLE : View.GONE);
-            if (i >= rows) continue;
-            CalendarStore.Entry item = !open.isEmpty() ? open.get(i) : undo != null ? undo
+        boolean details = WidgetLook.flag(c,id,"details",true);
+        int rowHeight = Math.min(46, available / rows);
+        view.removeAllViews(R.id.mist_tasks_rows);
+        for (int i = 0; i < rows; i++) {
+            CalendarStore.Entry item = !open.isEmpty() ? open.get(offset + i) : undo != null ? undo
                 : all.isEmpty() ? null : all.get(all.size() - 1);
             boolean add = item == null;
             boolean checked = !add && item.done;
             String name = add ? "Add a task" : item.title;
+            RemoteViews row = new RemoteViews(c.getPackageName(),R.layout.mist_task_row);
             SpannableString label = new SpannableString(name);
             if (checked) label.setSpan(new StrikethroughSpan(), 0, label.length(), SPAN);
-            view.setTextViewText(NAMES[i], label);
-            view.setTextColor(NAMES[i], checked ? muted : ink);
-            size(view, NAMES[i], taskSp(i > 0 ? 15 : compact ? 17 : 20, scale, i > 0 ? 19 : 23));
-            view.setImageViewBitmap(TICKS[i], tick(checked, add, accent, dark));
-            view.setContentDescription(target, add ? name : (checked ? "Reopen " : "Complete ") + name);
-            if (i == 0) {
-                String at = add || item.start == null ? "Today" : "Today at " + clock.format(item.start);
-                String note = add ? "Nothing planned yet" : checked ? "All done · Tap the check to undo"
-                    : at + "  ·  " + open.size() + " left";
-                view.setInt(NAMES[i], "setMaxLines", multiline ? 2 : 1);
-                view.setViewVisibility(R.id.mist_task_detail, detail ? View.VISIBLE : View.GONE);
-                view.setTextViewText(R.id.mist_task_detail, note);
-                view.setTextColor(R.id.mist_task_detail, muted);
-                size(view, R.id.mist_task_detail, taskSp(12, scale, 15));
-            }
+            row.setTextViewText(R.id.mist_task_name_0, label);
+            row.setTextColor(R.id.mist_task_name_0, checked ? muted : ink);
+            size(row,R.id.mist_task_name_0,textSize(c,width < 260 ? 16 : 18,20));
+            row.setImageViewBitmap(R.id.mist_task_tick_0, tick(checked, add, accent, dark));
+            row.setContentDescription(R.id.mist_task_0, add ? name : (checked ? "Reopen " : "Complete ") + name);
+            // Padding belongs to the title tap target so space above the label never ticks a task.
+            pad(c,row,R.id.mist_task_body,0,Math.max(0,(rowHeight-25)/2));
+            String time = checked ? "Undo" : !add && details && item.start != null ? clock.format(item.start) : "";
+            row.setViewVisibility(R.id.mist_task_detail,time.isEmpty() ? View.GONE : View.VISIBLE);
+            row.setTextViewText(R.id.mist_task_detail,time);
+            row.setTextColor(R.id.mist_task_detail,checked ? accent : muted);
+            size(row,R.id.mist_task_detail,textSize(c,13,15));
             if (!preview) {
-                int body = i == 0 ? R.id.mist_task_body : NAMES[i];
-                view.setOnClickPendingIntent(target, add ? MistWidgets.open(c, id, "addTask", "")
-                    : MistWidgets.action(c, id, "task", state(today, checked, item.id)));
-                view.setOnClickPendingIntent(body, add ? MistWidgets.open(c, id, "addTask", "")
-                    : MistWidgets.open(c, id, "reminder", item.id));
+                android.app.PendingIntent toggle = add ? MistWidgets.open(c,id,"addTask","")
+                    : MistWidgets.action(c,id,"task",state(today, checked, item.id));
+                row.setOnClickPendingIntent(R.id.mist_task_0,toggle);
+                row.setOnClickPendingIntent(R.id.mist_task_body,add ? toggle : MistWidgets.open(c,id,"reminder",item.id));
+                if (checked) row.setOnClickPendingIntent(R.id.mist_task_detail,toggle);
             }
+            view.addView(R.id.mist_tasks_rows,row);
         }
         actions(c, view, id, null, dark, preview);
         return view;
@@ -516,88 +582,103 @@ final class MistPlanner {
     private static RemoteViews habit(Context c, int id, LocalDate today, boolean dark, int width, int height,
                                      boolean preview) {
         RemoteViews view = new RemoteViews(c.getPackageName(), R.layout.mist_habit);
-        float scale = c.getResources().getConfiguration().fontScale;
-        boolean small = height < 148 || width < 140 || scale > 1.18f;
-        background(view, R.id.mist_habit_root, dark ? R.drawable.mist_plan_leaf_night : R.drawable.mist_plan_leaf);
-        pad(c, view, R.id.mist_habit_root, Math.max(small ? 7 : 11, (width - 226) / 2), small ? 5 : 11);
-        String name = "Walk outside", habitId = "";
-        boolean multiple = false, done = false;
-        boolean[] days = {true, true, false, true, false, false, false};
-        if (!preview) {
-            Store store = new Store(c);
-            List<JSONObject> active = store.active(today);
-            multiple = active.size() > 1;
-            if (!active.isEmpty()) {
-                JSONObject chosen = active.get(index(active, MistWidgets.prefs(c, id).getString(HABIT, "")));
-                name = chosen.optString("name", "Habit");
-                habitId = chosen.optString("id");
-                done = store.done(habitId, today.toString());
-            } else name = "Daily habit";
-            LocalDate first = monday(today);
-            for (int i = 0; i < 7; i++) {
-                LocalDate day = first.plusDays(i);
-                days[i] = !habitId.isEmpty() && !day.isAfter(today) && store.done(habitId, day.toString());
-            }
+        view.setImageViewResource(R.id.mist_surface, dark ? R.drawable.mist_plan_leaf_night : R.drawable.mist_plan_leaf);
+        int x = width < 175 ? 8 : 14, y = height < 150 ? 6 : 10;
+        pad(c,view,R.id.mist_habit_root,x,y);
+        int ink = dark ? 0xffeffbf9 : 0xff153832, accent = dark ? 0xff9ee2c9 : 0xff286c5b;
+        Store store = new Store(c);
+        List<JSONObject> habits = new ArrayList<>();
+        if (preview) {
+            String[] examples = {"Morning jog","Drink water","Read a chapter","Stretch"};
+            for (String name : examples) habits.add(Store.obj("name",name));
+        } else habits.addAll(store.active(today));
+        boolean empty = habits.isEmpty();
+        int total = habits.size(), done = 0;
+        boolean[] complete = new boolean[total];
+        for (int i=0; i<total; i++) {
+            complete[i] = preview ? i==0 || i==2 : store.done(habits.get(i).optString("id"),today.toString());
+            if (complete[i]) done++;
         }
-        boolean empty = !preview && habitId.isEmpty();
-        int count = 0;
-        for (boolean logged : days) if (logged) count++;
-        view.setTextViewText(R.id.mist_habit_name, name + (multiple ? "  ›" : ""));
-        view.setTextColor(R.id.mist_habit_name, dark ? 0xffecfaf3 : 0xff193a34);
-        size(view, R.id.mist_habit_name, taskSp(small ? 13 : 15, scale, 19));
-        view.setContentDescription(R.id.mist_habit_switch, name + (multiple ? ", show next habit" : ", open habits"));
-        view.setImageViewBitmap(R.id.mist_habit_dots, dots(days, dark));
-        view.setViewVisibility(R.id.mist_habit_dots, height < 127 || scale > 1.3f
-            ? View.GONE : View.VISIBLE);
-        view.setImageViewBitmap(R.id.mist_habit_progress, ring(count, dark));
-        view.setContentDescription(R.id.mist_habit_progress, count + " of 7 days this week. Open habits");
-        boolean shortLabel = width / scale < 121;
-        String log = empty ? (shortLabel ? "Add habit" : "＋ Add habit") : done
-            ? (shortLabel ? "Undo" : "✓ Logged · Undo") : (shortLabel ? "Log today" : "＋ Log today");
-        view.setTextViewText(R.id.mist_habit_log, log);
-        view.setContentDescription(R.id.mist_habit_log, empty ? "Add habit" : (done ? "Undo " : "Log ") + name);
-        view.setTextColor(R.id.mist_habit_log, dark ? 0xff163e34 : 0xffffffff);
-        background(view, R.id.mist_habit_log, dark ? R.drawable.mist_plan_log_night : R.drawable.mist_plan_log);
-        size(view, R.id.mist_habit_log, taskSp(small ? 12 : 14, scale, width < 136 ? 15 : 17));
-        if (!preview) {
-            view.setOnClickPendingIntent(R.id.mist_habit_switch, multiple
-                ? MistWidgets.action(c, id, "habitNext", today + "|" + habitId)
-                : MistWidgets.open(c, id, "habits", ""));
-            view.setOnClickPendingIntent(R.id.mist_habit_progress, MistWidgets.open(c, id, "habits", ""));
-            view.setOnClickPendingIntent(R.id.mist_habit_log, empty ? MistWidgets.open(c, id, "addHabit", "")
-                : MistWidgets.action(c, id, "checkin", state(today, done, habitId)));
+
+        int available = height - 2*y - 30;
+        int limit = Math.max(1,Math.min(9,available/34));
+        int columns = total>limit && width>=298 ? 2 : 1;
+        int capacity = limit * columns;
+        int pages = (total + capacity - 1) / capacity;
+        int offset = capacity * page(c,id,view,R.id.mist_habit_page,"habitPage",today,pages,dark,preview);
+        int count = Math.max(1,Math.min(capacity,total-offset));
+        int rows = (count + columns - 1) / columns;
+        int rowHeight = Math.min(46, available / rows);
+        int labelWidth = width - 2*x - (pages > 1 ? 50 : 0);
+        boolean tiny = labelWidth < 178;
+        boolean history = WidgetLook.flag(c,id,"history",true) && (width-2*x)/columns >= 240;
+        String counter = done + " of " + total + " done";
+        view.setTextViewText(R.id.mist_habit_title, labelWidth < 74 ? done + "/" + total : "Habits");
+        view.setTextColor(R.id.mist_habit_title,ink);
+        size(view,R.id.mist_habit_title,textSize(c,tiny ? 15 : 19,tiny ? 16 : 21));
+        view.setTextViewText(R.id.mist_habit_count,tiny ? done + "/" + total : counter);
+        view.setViewVisibility(R.id.mist_habit_count,empty || labelWidth<90 ? View.GONE : View.VISIBLE);
+        view.setTextColor(R.id.mist_habit_count,accent);
+        size(view,R.id.mist_habit_count,textSize(c,tiny ? 12 : 14,15));
+        view.setContentDescription(R.id.mist_habit_progress, "Open habits. " + counter);
+        if (!preview) view.setOnClickPendingIntent(R.id.mist_habit_progress,MistWidgets.open(c,id,"habits",""));
+        view.removeAllViews(R.id.mist_habit_rows);
+        for(int r=0; r<rows; r++) {
+            RemoteViews group = new RemoteViews(c.getPackageName(),R.layout.mist_habit_group);
+            for(int col=0; col<columns; col++) {
+                int position = r*columns+col;
+                if(position>=count) break;
+                int i = offset + position;
+                RemoteViews cell = new RemoteViews(c.getPackageName(),R.layout.mist_habit_cell);
+                JSONObject habit = empty ? null : habits.get(i);
+                String name = empty ? "Add habit" : habit.optString("name","Habit");
+                String key = empty ? "" : habit.optString("id");
+                boolean checked = !empty && complete[i];
+                pad(c,cell,R.id.mist_habit_log,columns>1 ? 3 : 0, Math.max(0,(rowHeight-22)/2));
+                cell.setTextViewText(R.id.mist_habit_name,name);
+                cell.setTextColor(R.id.mist_habit_name, checked ? accent : ink);
+                size(cell,R.id.mist_habit_name,textSize(c,width<160 ? 14 : columns>1 ? 15 : 17,18));
+                cell.setImageViewBitmap(R.id.mist_habit_check,tick(checked,empty,accent,dark));
+                cell.setViewVisibility(R.id.mist_habit_dots,history && !empty ? View.VISIBLE : View.GONE);
+                String description = empty ? "Add habit" : (checked ? "Undo " : "Log ") + name;
+                if (history && !empty) {
+                    boolean[] days = new boolean[7];
+                    int recorded = 0;
+                    for (int j=0; j<7; j++) {
+                        days[j] = j==6 ? checked : preview ? (j+2*i)%5<3 :
+                            store.done(key,today.minusDays(6-j).toString());
+                        if(days[j]) recorded++;
+                    }
+                    cell.setImageViewBitmap(R.id.mist_habit_dots,dots(days,dark));
+                    description += ". " + recorded + " of the last seven days";
+                }
+                cell.setContentDescription(R.id.mist_habit_log,description);
+                if (!preview) cell.setOnClickPendingIntent(R.id.mist_habit_log,empty ?
+                    MistWidgets.open(c,id,"addHabit","") : MistWidgets.action(c,id,"checkin",state(today,checked,key)));
+                group.addView(R.id.mist_habit_pair,cell);
+            }
+            view.addView(R.id.mist_habit_rows,group);
         }
         return view;
     }
 
     private static Bitmap dots(boolean[] days, boolean dark) {
-        Bitmap dots = Bitmap.createBitmap(196, 20, Bitmap.Config.ARGB_8888);
+        Bitmap dots = Bitmap.createBitmap(303,42,Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(dots);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        for (int i = 0; i < 7; i++) {
-            p.setColor(days[i] ? (dark ? 0xff93dac0 : 0xff538d78) : (dark ? 0xff49645e : 0xffcfdbd7));
-            canvas.drawCircle(11 + i * 29, 10, 9, p);
+        int accent = dark ? 0xff9ee2c9 : 0xff286c5b;
+        for (int i=0; i<7; i++) {
+            int x = 16 + i*45;
+            if (i==6) {
+                p.setColor(accent);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(3);
+                canvas.drawCircle(x,21,16,p);
+            }
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(days[i] ? accent : dark ? 0xff516965 : 0xffccdcd9);
+            canvas.drawCircle(x,21,10,p);
         }
         return dots;
-    }
-
-    private static Bitmap ring(int count, boolean dark) {
-        Bitmap icon = Bitmap.createBitmap(288, 288, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(icon);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setColor(dark ? 0xff39574f : 0xffd7e6e0);
-        p.setStrokeWidth(21);
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeCap(Paint.Cap.ROUND);
-        canvas.drawCircle(144, 144, 127, p);
-        p.setColor(dark ? 0xff9ee2c9 : 0xff50917e);
-        if (count > 0) canvas.drawArc(17, 17, 271, 271, -90, 360f * count / 7, false, p);
-        p.setStyle(Paint.Style.FILL);
-        p.setTextAlign(Paint.Align.CENTER);
-        p.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        p.setTextSize(77);
-        p.setColor(dark ? 0xfff4fffa : 0xff1e3334);
-        canvas.drawText(count + " / 7", 144, 144 - (p.ascent() + p.descent()) / 2, p);
-        return icon;
     }
 }

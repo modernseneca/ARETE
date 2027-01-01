@@ -1,7 +1,9 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:minWidth="250dp" android:minHeight="52dp"
-    android:minResizeWidth="208dp" android:minResizeHeight="48dp" android:maxResizeHeight="88dp"
-    android:targetCellWidth="4" android:targetCellHeight="1" android:resizeMode="horizontal|vertical"
+    android:minWidth="250dp" android:minHeight="190dp"
+    android:minResizeWidth="208dp" android:minResizeHeight="112dp" android:maxResizeHeight="580dp"
+    android:targetCellWidth="4" android:targetCellHeight="3" android:resizeMode="horizontal|vertical"
+    android:configure="org.arete.discipline.WidgetSettingsActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional"
     android:widgetCategory="home_screen" android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/mist_glance" android:description="@string/mist_desc_glance"
     android:previewImage="@drawable/mist_preview_glance"/>

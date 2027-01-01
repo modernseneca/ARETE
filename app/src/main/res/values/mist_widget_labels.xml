@@ -1,18 +1,24 @@
 <resources>
     <string name="mist_name_week">Day ahead</string>
-    <string name="mist_desc_week">Pick a day, check off tasks, add a task or call Aura. Resize for more items.</string>
+    <string name="mist_desc_week">Pick a date, check tasks, add a task, call Aura or play your brief.</string>
     <string name="mist_name_tasks">One thing at a time</string>
-    <string name="mist_desc_tasks">Finish your next task, undo a check, add a task or call Aura.</string>
-    <string name="mist_name_habit">Little by little</string>
-    <string name="mist_desc_habit">Log your daily habit. Tap its name to switch habits.</string>
-    <string name="mist_name_aura">A voice shortcut</string>
-    <string name="mist_desc_aura">Call Aura or dictate a quick task.</string>
-    <string name="mist_name_review">Afterglow</string>
-    <string name="mist_desc_review">Hear a morning, afternoon or evening review.</string>
+    <string name="mist_desc_tasks">Your tasks in the order you added them. Check them off or undo a check.</string>
+    <string name="mist_name_habit">Habit tracker</string>
+    <string name="mist_desc_habit">Check off your daily habits together and see your recent progress.</string>
+    <string name="mist_name_aura">Call Aura</string>
+    <string name="mist_desc_aura">Tap the orb or microphone to start a conversation with Aura.</string>
+    <string name="mist_name_review">Daily review</string>
+    <string name="mist_desc_review">Play a spoken review for the morning, afternoon or evening.</string>
     <string name="mist_name_sunset">Before sunset</string>
-    <string name="mist_desc_sunset">Switch between the daylight arc and the hourly forecast.</string>
+    <string name="mist_desc_sunset">Follow the sun in your city or tap the sky for an hourly forecast.</string>
     <string name="mist_name_rest">Rest and movement</string>
     <string name="mist_desc_rest">Tap to reveal or hide sleep and steps separately.</string>
-    <string name="mist_name_glance">Just enough</string>
-    <string name="mist_desc_glance">Cycle through your day, movement and habits.</string>
+    <string name="mist_name_glance">Calendar agenda</string>
+    <string name="mist_desc_glance">See events grouped by day. Tap the plus to add an event.</string>
+    <string name="mist_name_brief">Aura brief</string>
+    <string name="mist_desc_brief">Tap for a quick briefing. Make it larger to see highlights.</string>
+    <string name="mist_agenda_previous_label">Previous events</string>
+    <string name="mist_agenda_next_label">Next events</string>
+    <string name="mist_agenda_plus_label">Add event today</string>
+    <string name="mist_opacity">%1$d%%</string>
 </resources>

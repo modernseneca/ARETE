@@ -23,15 +23,15 @@ final class WidgetRenderChecks {
         Set<ComponentName> registered=new HashSet<>();
         for(AppWidgetProviderInfo info:AppWidgetManager.getInstance(c).getInstalledProviders())
             if(info.provider.getPackageName().equals(c.getPackageName()))registered.add(info.provider);
-        if(registered.size()!=8)throw new AssertionError("Unexpected widget count "+registered);
+        if(registered.size()!=9)throw new AssertionError("Unexpected widget count "+registered);
         for(MistWidgets.Kind k:MistWidgets.Kind.values()) {
             if(!registered.contains(new ComponentName(c,k.type)))throw new AssertionError("Missing "+k.key);
             for(int sample=0;sample<10;sample++) {
                 boolean preview=sample<2||sample>=4,dark=sample%2==1;
-                int w=sample>=6?350:sample<2?k.width:k==MistWidgets.Kind.HABIT?118:234;
+                int w=sample>=6?350:sample<2?k.width:k==MistWidgets.Kind.HABIT?118:k==MistWidgets.Kind.BRIEF?114:234;
                 int h=sample>=8?222:sample>=6?330:sample<2?k.height:k.height>100?121:52;
                 ZonedDateTime now=ZonedDateTime.now();
-                if(preview)now=now.withHour(19).withMinute(0);
+                if(preview)now=now.withHour(dark ? 19 : 9).withMinute(0);
                 RemoteViews rv=MistWidgets.render(c,-8000-k.ordinal(),k,now,dark,w,h,preview);
                 FutureTask<Bitmap> draw=new FutureTask<>(()->{
                     View view=rv.apply(c,new FrameLayout(c));
@@ -52,7 +52,7 @@ final class WidgetRenderChecks {
                         android.widget.LinearLayout list=view.findViewById(R.id.mist_week_rows);
                         if(preview&&list.getChildCount()!=(h>=310?5:h>=222?3:1))
                             throw new AssertionError("Agenda did not adapt at "+h);
-                        View day=view.findViewById(R.id.mist_date_3);
+                        View day=view.findViewById(R.id.mist_date_2);
                         if(day.getWidth()!=day.getHeight() || day.getWidth()<dp*27)
                             throw new AssertionError("Distorted date");
                         if(list.getChildAt(0).getHeight()<dp*26)throw new AssertionError("Empty agenda row");

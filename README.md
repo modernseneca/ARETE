@@ -23,7 +23,7 @@ Aretē is a native daily planner for Android 8.0 and newer. Bring your calendar,
 - **Calendar** opens within Plan and includes a swipeable week, expandable month, search, and a daily agenda. The Aretē date picker offers Today, month navigation, and a jump to year. Pull down on the agenda handle or tap Show day brief to see your day at a glance.
 - **Tasks** supports local tasks, due dates, edits and completion. The calendar supports timed and untimed events. Existing Aretē tasks appear automatically.
 - **Habits** lets you create, edit, archive or delete a habit. Set or clear a daily alert in the habit editor. Archiving keeps check-ins. Deleting removes check-ins and scheduled reminders.
-- **Home-screen widgets** open under **You → Settings → Home-screen widgets**. Tap a name to request placement on supported launchers, or long-press an empty spot on your home screen and choose Widgets → Aretē. The eight widgets use the same launcher identities as 0.17.0. Long-press a widget and drag its handles to resize it. If a launcher keeps an old size, remove just that widget from the home screen and add it again.
+- **Home-screen widgets** open under **You → Settings → Home-screen widgets**. Tap a name to request placement on supported launchers, or long-press an empty spot on your home screen and choose Widgets → Aretē. Nine widgets are available. Long-press a placed widget to resize it or choose **Settings**. You can also customize individual copies from the app’s Home-screen widgets page. Each has a live sample preview, a background switch, an opacity slider, four appearance modes and five tint choices. Save applies your choices to that copy. Cancel discards them.
 - **Spoken review** starts when opened. Morning covers the agenda, afternoon checks progress and remaining events, and evening recaps completions. Tap the glowing ring to stop or replay. Choose **Phone voice** to hear available sleep, step and workout totals locally through an installed offline speech voice. A verified account can enable online narration with Helios, Draco or Pandora. It uses the part of day, a wording variation, meeting, task and habit counts, plus the next timed event's time if available. Health Connect totals and event titles stay on your phone. When online narration is unavailable, the selected voice falls back to its phone style. In the evening, **Carry forward** moves selected unfinished tasks to tomorrow and clears their time and reminder.
 - **Aura** can draft an item locally or use the Aretē Cloudflare Worker when you sign in with a verified Aretē account. Cloud planning sends your typed request or transcribed dictation with the selected date and time zone. When automatic briefing is enabled and AI is connected, a separate request uses the meeting, open task and remaining habit counts, the date, time zone and previous wording style if available. Switch it off in **You → Settings → Aura settings**. [Cloudflare Worker](cloudflare/README.md)
 
@@ -31,16 +31,19 @@ Aretē is a native daily planner for Android 8.0 and newer. Bring your calendar,
 
 | Widget | What to tap |
 | --- | --- |
-| Day ahead | Pick a date in the week strip. Drag the bottom edge down to see up to one, three or five tasks and events. Tick a task, tap its title for details, or use Call Aura and Add task. New tasks use the selected day. |
-| One thing at a time | Tick the circle to advance, tap Undo to bring the task back, or tap the heading for the list. A taller widget shows up to three tasks. Call Aura and Add task stay at the bottom. |
-| Little by little | Switch between active habits, log today or undo the check-in. |
-| A voice shortcut | Tap the orb to call Aura or the microphone for a quick draft. |
-| Afterglow | Tap to open the current spoken review. Use Carry forward in the evening to choose tasks for tomorrow. |
-| Before sunset | Choose a city, then tap the sky to switch between daylight and four hourly temperatures. Tap the city to change it. |
-| Rest and movement | Independently reveal or hide sleep and steps. Open Aretē to refresh permitted Health Connect totals. |
-| Just enough | Tap the right-hand pill to cycle through the next item, progress and habits. Tap the main text to open the relevant screen. |
+| Day ahead | Pick one of five dates centered on today, or enable seven in Widget settings. Resize to see one, three or five entries. Check tasks, open details, call Aura, add a task on the selected date or press the round button for your current brief. |
+| One thing at a time | Tasks start at the top, in the order you added them. Tap a circle to complete, Undo to restore, or a title for details. The page counter reveals more tasks. |
+| Habit tracker | Tap any habit to check it off or undo. Seven dots show recent days when space allows. Resize to see more habits or tap the page counter for overflow. |
+| Call Aura | Both the orb and microphone open the call. Use the keyboard for text, the middle control to talk or interrupt, and the red handset to end the call. |
+| Daily review | Tap Play to hear the current morning, afternoon or evening review. In the evening you can choose tasks to carry forward. |
+| Aura brief | Tap the compact shortcut for the current briefing. Expand it into a tile for the title and an optional task summary. |
+| Before sunset | Choose a city to follow the sun and moon as Android refreshes the widget. Tap the sky to switch to an hourly forecast, or the city to change it. |
+| Rest and movement | Reveal or hide sleep and steps separately. Open Aretē to refresh permitted Health Connect totals. |
+| Calendar agenda | Tap a date to open its calendar, a local event for details or the plus button to create an event. Arrows page through events. Pick all, local or linked calendars and 7, 14 or 30 days in Widget settings. |
 
-Home-screen details can be seen by anyone with access to the launcher. Rest and movement hides both totals initially. Revealing steps lets Just enough show the current step count in place of task progress. Weather uses the selected city, with forecasts from [Open-Meteo](https://open-meteo.com/en/docs) and [NOAA solar calculations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). Data may lag while Android throttles background updates.
+Calendar agenda replaces Just enough in its existing slot. Enlarge an old one-row copy to see the list. If your launcher keeps the old size, remove that widget and add Calendar agenda again.
+
+Home-screen details can be seen by anyone with access to the launcher. Rest and movement hides both totals initially. Weather uses the selected city, with forecasts from [Open-Meteo](https://open-meteo.com/en/docs) and [NOAA solar calculations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). Data may lag while Android throttles background updates.
 
 ## About and support
 
