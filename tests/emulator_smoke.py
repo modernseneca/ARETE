@@ -142,7 +142,7 @@ def check_planner():
     tap('Plan')
     rows=('Important','To-do','Calendar','Habits','Meetings','Aura')
     overview=dump()
-    for detail in ('New task','Show month','New habit'):
+    for detail in ('New task','Add a task','Show month','New habit','Create a habit'):
         assert find_node(detail,overview) is None, f'Unexpected expanded Plan control: {detail}'
     screenshot('00-plan')
     for row in rows:
@@ -158,8 +158,9 @@ def check_planner():
     reveal('This week')
     screenshot('00-you')
     touch(reveal('My habits',go_down=False))
-    reveal('There are no habits for this day.')
-    touch(reveal('New habit',go_down=False))
+    reveal('Great days start with small rituals')
+    screenshot('00-habits-empty')
+    touch(reveal('Create a habit'))
     enter_task_title('Read philosophy')
     tap('Save habit')
     reveal('Check in Read philosophy')
