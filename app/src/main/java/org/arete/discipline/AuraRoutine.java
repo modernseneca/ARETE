@@ -14,7 +14,7 @@ final class AuraRoutine {
     private static final Typeface MEDIUM=Typeface.create("sans-serif-medium",Typeface.NORMAL);
 
     static void show(CalendarActivity a, LinearLayout parent, AuraMemory.Suggestion hint,
-                     String action, Runnable accept, Runnable settings, Runnable skip, Runnable done, Runnable open) {
+                     String action, Runnable accept, Runnable settings, Runnable skip, Runnable done, Runnable open, CalendarStore.Entry task) {
         LinearLayout note=a.column();
         note.setTag("aura-suggestion");
         note.setBackground(a.fill(a.d(23),a.dark()?0xff1f212e:0xfff3f5fb,Color.TRANSPARENT));
@@ -41,7 +41,17 @@ final class AuraRoutine {
         TextView name=a.text(hint.title,21,a.ink(),MEDIUM);
         name.setLetterSpacing(-.025f);
         if(open!=null)a.click(name,open);
-        a.add(note,name,3);
+        if(task==null)a.add(note,name,3);
+        else {
+            LinearLayout titleRow=a.row();
+            if(task.style!=null) {
+                titleRow.addView(ItemStyle.tile(a,task.style,36));
+                a.pad(name,9,0,0,0);
+            }
+            titleRow.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+            if(task.important)titleRow.addView(a.priorityMark());
+            a.add(note,titleRow,3);
+        }
         String reasonText=hint.message.replace("“"+hint.title+"”",hint.habit?"this habit":"this task");
         TextView reason=a.text(reasonText,15,a.muted(),Typeface.DEFAULT);
         reason.setLineSpacing(a.d(2),1f);

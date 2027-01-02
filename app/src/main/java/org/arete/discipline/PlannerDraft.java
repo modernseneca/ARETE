@@ -43,12 +43,17 @@ final class PlannerDraft {
     }
     void keep(Context c,String name,String notes,LocalDate day,LocalTime start,LocalTime end,
               boolean event,boolean meeting,int interval,boolean priority) {
+        keep(c,name,notes,day,start,end,event,meeting,interval,priority,entry==null?null:entry.style);
+    }
+    void keep(Context c,String name,String notes,LocalDate day,LocalTime start,LocalTime end,
+              boolean event,boolean meeting,int interval,boolean priority,ItemStyle style) {
         SharedPreferences store=prefs(c);
         if(store.getInt("generation",0)!=generation)return;
         if(name.trim().isEmpty()&&notes.trim().isEmpty()) {discard(c);return;}
         JSONObject row=Store.obj("title",name,"notes",notes,"date",day.toString(),
             "start",start==null?"":start.toString(),"end",end==null?"":end.toString(),
             "event",event,"priority",priority,"meeting",meeting,"repeat",event?0:interval,"saved",System.currentTimeMillis());
+        if(style!=null)style.write(row);
         store.edit().putString(key,row.toString()).apply();
     }
     void discard(Context c) {prefs(c).edit().remove(key).apply();}
@@ -70,7 +75,8 @@ final class PlannerDraft {
                 if(now-updated<LIFE) {
                     CalendarStore.Entry entry=new CalendarStore.Entry(null,obj.getString("title"),
                         LocalDate.parse(obj.getString("date")),time(obj.getString("start")),time(obj.getString("end")),
-                        obj.getString("notes"),obj.getBoolean("event"),false);
+                        obj.getString("notes"),obj.getBoolean("event"),false)
+                        .withStyle(ItemStyle.saved(obj,obj.getBoolean("event")));
                     PlannerDraft draft=new PlannerDraft(raw.getKey(),entry,obj.optInt("repeat"),
                         obj.optBoolean("meeting"),updated,generation);
                     draft.priority=obj.optBoolean("priority");

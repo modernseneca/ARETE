@@ -7,4 +7,5 @@
     <string name="plan_reminder_outside">That would put the reminder outside this day or in the past. Edit the reminder or choose a later time.</string>
     <string name="plan_changed">Your schedule changed. Check again for a fresh time.</string>
     <string name="plan_check_again">Check again</string>
+    <string name="item_style_preview">%1$s\u00a0 · \u00a0%2$s</string>
 </resources>

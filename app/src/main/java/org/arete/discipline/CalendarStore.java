@@ -30,6 +30,7 @@ final class CalendarStore {
     private static final Object LOCK = new Object();
     // Only the visible Undo action owns this snapshot. No task data is kept after it goes away.
     private static WeakReference<CompletionUndo> pendingUndo = new WeakReference<>(null);
+    private WeakReference<CompletionUndo> lastCompletion;
     private static final Comparator<Entry> ORDER = Comparator
             .comparing((Entry entry) -> entry.date)
             .thenComparing(entry -> entry.start, Comparator.nullsFirst(Comparator.naturalOrder()))
@@ -53,14 +54,20 @@ final class CalendarStore {
         final boolean done;
         final boolean important;
         final LocalDate completedOn;
+        // null for legacy entries and callers which only change the schedule.
+        final ItemStyle style;
 
         Entry(String id, String title, LocalDate date, LocalTime start, LocalTime end,
                 String notes, boolean event, boolean done) {
-            this(id,title,date,start,end,notes,event,done,false,null);
+            this(id,title,date,start,end,notes,event,done,false,null,null);
+        }
+
+        Entry withStyle(ItemStyle chosen) {
+            return new Entry(id,title,date,start,end,notes,event,done,important,completedOn,chosen);
         }
 
         private Entry(String id,String title,LocalDate date,LocalTime start,LocalTime end,
-                String notes,boolean event,boolean done,boolean important,LocalDate completedOn) {
+                String notes,boolean event,boolean done,boolean important,LocalDate completedOn,ItemStyle style) {
             this.id = id;
             this.title = title;
             this.date = date;
@@ -71,6 +78,7 @@ final class CalendarStore {
             this.done = done;
             this.important=important;
             this.completedOn=completedOn;
+            this.style=style;
         }
     }
 
@@ -142,7 +150,7 @@ final class CalendarStore {
             && original.important == current.important && Objects.equals(original.completedOn, current.completedOn)
             && Objects.equals(original.date, current.date) && Objects.equals(original.start, current.start)
             && Objects.equals(original.end, current.end) && Objects.equals(original.title, current.title)
-            && Objects.equals(original.notes, current.notes);
+            && Objects.equals(original.notes, current.notes) && Objects.equals(original.style, current.style);
     }
 
     Entry save(Entry entry, int repeatMinutes) {
@@ -190,6 +198,7 @@ final class CalendarStore {
             }
             Store.put(value, "name", Store.clip(entry.title.trim(), 180));
             Store.put(value, "due", date);
+            if (entry.style != null) entry.style.write(value);
             updateTaskCompletion(value,!entry.event&&entry.done);
             if (entry.event) clearRepeat(value);
             else if (setRepeat) writeRepeat(value, entry, repeatMinutes);
@@ -209,7 +218,8 @@ final class CalendarStore {
     }
 
     static final class CompletionUndo {
-        private final String id, completed;
+        private final String id;
+        private String completed;
         private final int minutes;
         private final long anchor;
 
@@ -233,6 +243,7 @@ final class CalendarStore {
             AuraMemory.completion(context, id, true);
             CompletionUndo token = new CompletionUndo(id, row.value.toString(), minutes, anchor);
             pendingUndo = new WeakReference<>(token);
+            lastCompletion = pendingUndo;
             return token;
         }
     }
@@ -379,8 +390,13 @@ final class CalendarStore {
             Store store=new Store(context);
             Row row=locate(store,id);
             if(row==null)return;
+            // Only an in-place bookmark toggle in the same editor can accompany Undo.
+            // A separate editor, or any intervening change, invalidates the snapshot as before.
+            CompletionUndo undo = lastCompletion == pendingUndo ? pendingUndo.get() : null;
+            boolean keep = undo != null && undo.id.equals(id) && undo.completed.equals(row.value.toString());
             Store.put(row.value,"calendarImportant",value);
             store.save();
+            if (keep) undo.completed = row.value.toString();
         }
     }
 
@@ -492,7 +508,7 @@ final class CalendarStore {
         return new Entry(value.optString("id"), value.optString("name", event ? "Event" : "Task"),
                 date, readTime(value.optString(START)), readTime(value.optString(END)),
                 value.optString(NOTES), event, done,important,
-                done&&DailyMath.validDate(completed)?LocalDate.parse(completed):null);
+                done&&DailyMath.validDate(completed)?LocalDate.parse(completed):null, ItemStyle.saved(value,event));
     }
 
     private static LocalTime readTime(String value) {

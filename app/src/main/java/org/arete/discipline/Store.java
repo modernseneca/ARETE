@@ -257,6 +257,7 @@ final class Store {
             if(!id.matches("[A-Za-z0-9_-]{1,70}")||!ids.add(id))continue;
             JSONObject v=obj("id",id,"name",clip(h.optString("name","Habit"),100),"target",clip(h.optString("target"),120),"icon",clip(h.optString("icon","check"),24),"time",DailyMath.validTime(h.optString("time"))?h.optString("time"):"","start",DailyMath.validDate(h.optString("start"))?h.optString("start"):today());
             if(DailyMath.validDate(h.optString("end")))put(v,"end",h.optString("end"));
+            ItemStyle.restore(h,v);
             array(next,"habits").put(v);
         }
         JSONObject logs=src.optJSONObject("logs");
@@ -298,6 +299,7 @@ final class Store {
                     }
                     put(item,"calendarNotes",clip(o.optString("calendarNotes"),5000));
                     if(o.has("calendarImportant"))put(item,"calendarImportant",o.optBoolean("calendarImportant"));
+                    ItemStyle.restore(o,item);
                     if(item.optBoolean("done")&&DailyMath.validDate(o.optString("completedOn")))
                         put(item,"completedOn",o.optString("completedOn"));
                     int repeat=o.optInt(RepeatReminder.MINUTES);

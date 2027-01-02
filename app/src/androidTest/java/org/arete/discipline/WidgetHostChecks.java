@@ -230,11 +230,11 @@ final class WidgetHostChecks {
         destination(Kind.WEEK, R.id.mist_week_month, "Show month");
         editor(Kind.WEEK,selected);
         editor(Kind.TASKS,today);
-        destination(Kind.WEEK, R.id.mist_week_appointment, "Mark important");
-        destination(Kind.TASKS, R.id.mist_task_body, "Mark important");
+        destination(Kind.WEEK, R.id.mist_week_appointment, "Mark as important");
+        destination(Kind.TASKS, R.id.mist_task_body, "Mark as important");
         destination(Kind.TASKS, R.id.mist_task_header, "New task");
         destination(Kind.HABIT, R.id.mist_habit_progress, "New habit");
-        destination(Kind.GLANCE, R.id.mist_agenda_event, "Mark important");
+        destination(Kind.GLANCE, R.id.mist_agenda_event, "Mark as important");
         destination(Kind.GLANCE, R.id.mist_agenda_day, "Show month");
         destination(Kind.GLANCE, R.id.mist_agenda_add, "New item");
         visible("Event",true);
@@ -356,7 +356,11 @@ final class WidgetHostChecks {
             android.view.accessibility.AccessibilityNodeInfo root = tests.getUiAutomation().getRootInActiveWindow();
             if (root != null) {
                 for (android.view.accessibility.AccessibilityNodeInfo node : root.findAccessibilityNodeInfosByText(label)) {
-                    if (label.contentEquals(String.valueOf(node.getText())) && (!selected || node.isSelected())) return;
+                    // The refreshed detail view exposes the bookmark as an accessible icon button.
+                    if ("Mark as important".equals(label)) {
+                        if (label.contentEquals(String.valueOf(node.getContentDescription())) && node.isClickable()
+                                && node.isEnabled() && node.isVisibleToUser()) return;
+                    } else if (label.contentEquals(String.valueOf(node.getText())) && (!selected || node.isSelected())) return;
                 }
             }
             SystemClock.sleep(120);

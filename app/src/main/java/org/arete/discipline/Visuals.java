@@ -444,6 +444,74 @@ final class Visuals {
             p.setStrokeJoin(Paint.Join.ROUND);
             p.setStrokeCap(Paint.Cap.ROUND);
             switch(name) {
+                case "bookmark":
+                case "bookmark-on": {
+                    Path mark=new Path();
+                    mark.moveTo(7.5f,3);
+                    mark.lineTo(16.5f,3);
+                    mark.quadTo(19,3,19,5.5f);
+                    mark.lineTo(19,21.1f);
+                    mark.lineTo(12,16.8f);
+                    mark.lineTo(5,21.1f);
+                    mark.lineTo(5,5.5f);
+                    mark.quadTo(5,3,7.5f,3);
+                    mark.close();
+                    if("bookmark-on".equals(name))p.setStyle(Paint.Style.FILL_AND_STROKE);
+                    c.drawPath(mark,p);
+                    break;
+                }
+                case "briefcase":
+                    rect(c,2.5f,6.5f,21.5f,20,2.5f);
+                    line(c,8.5f,6.5f,8.5f,3.5f,15.5f,3.5f,15.5f,6.5f);
+                    line(c,2.5f,11,10,13,14,13,21.5f,11);
+                    line(c,12,12,12,14.5f);
+                    break;
+                case "cart":
+                    line(c,2,4,5,4,7.7f,15.3f,18.8f,15.3f,21.5f,7.5f,6,7.5f);
+                    circ(c,9,19.5f,1.35f);
+                    circ(c,18,19.5f,1.35f);
+                    break;
+                case "drop": {
+                    Path drop=new Path();
+                    drop.moveTo(12,2);
+                    drop.cubicTo(10,5.5f,5,9.5f,5,14.2f);
+                    drop.cubicTo(5,23.7f,19,23.7f,19,14.2f);
+                    drop.cubicTo(19,9.5f,14,5.5f,12,2);
+                    c.drawPath(drop,p);
+                    c.drawArc(8.5f,11,15.5f,18,100,75,false,p);
+                    break;
+                }
+                case "coffee":
+                    line(c,3,8.5f,17,8.5f,17,13);
+                    c.drawArc(3,7,17,19,0,180,false,p);
+                    line(c,3,13,3,8.5f);
+                    c.drawArc(13,9,21,15,-90,180,false,p);
+                    line(c,2.5f,20,18,20);
+                    line(c,7.5f,3.5f,7.5f,5.5f);
+                    line(c,12.5f,3.5f,12.5f,5.5f);
+                    break;
+                case "music":
+                    line(c,9,17.5f,9,5.5f,20,3,20,15);
+                    line(c,9,9.5f,20,7);
+                    c.drawOval(3,15,9,20,p);
+                    c.drawOval(14,12.5f,20,17.5f,p);
+                    break;
+                case "phone": {
+                    Path call=new Path();
+                    call.moveTo(8.5f,3);
+                    call.lineTo(5,3);
+                    call.quadTo(2.5f,3,3,6.2f);
+                    call.cubicTo(4.2f,13,11,19.8f,17.8f,21);
+                    call.quadTo(21,21.5f,21,19);
+                    call.lineTo(21,15.5f);
+                    call.lineTo(16,13.5f);
+                    call.lineTo(13.5f,16);
+                    call.quadTo(10,14,8,10.5f);
+                    call.lineTo(10.5f,8);
+                    call.close();
+                    c.drawPath(call,p);
+                    break;
+                }
                 case "memory":
                     c.drawArc(3,3,21,21,-144,290,false,p);
                     line(c,2.9f,3.3f,3.3f,8,8,7.6f);

@@ -21,11 +21,12 @@ public final class NativeChecks extends Instrumentation {
     @Override public void onCreate(Bundle args) {
         super.onCreate(args);
         healthFixture=args!=null&&"true".equals(args.getString("healthFixture"));
+        calendarMovement=args!=null&&"true".equals(args.getString("calendarMovement"));
         dashboard=args!=null&&"true".equals(args.getString("dashboard"));
         host=args!=null&&"true".equals(args.getString("widgetHost"));
         start();
     }
-    private boolean host,dashboard,healthFixture;
+    private boolean host,dashboard,healthFixture,calendarMovement;
     void check(boolean v,String message) {
         if(!v)throw new AssertionError(message);
     }
@@ -383,8 +384,17 @@ public final class NativeChecks extends Instrumentation {
     @Override public void onStart() {
         Bundle results=new Bundle();
         try {
+            if(calendarMovement) {
+                CalendarMovementChecks.run(this);
+                results.putString("stream","\nARETE_CALENDAR_CHECKS: PASS\n");
+                finish(Activity.RESULT_OK,results);
+                return;
+            }
             if(dashboard) {
+                ItemStyleDeviceChecks.run(getTargetContext());
+                ItemPanelChecks.run(this);
                 new TodayChecks(this).run(healthFixture);
+                CalendarMovementChecks.run(this);
                 results.putString("stream","\nARETE_TODAY_CHECKS: PASS\n");
                 finish(Activity.RESULT_OK,results);
                 return;

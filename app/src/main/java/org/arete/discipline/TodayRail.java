@@ -22,7 +22,7 @@ final class TodayRail extends LinearLayout {
     private final CalendarActivity a;
     private final ZonedDateTime now;
     private final DateTimeFormatter clock;
-    private record Row(String title, Instant start, Instant end, boolean done, boolean free, Runnable action) {}
+    private record Row(String title, Instant start, Instant end, boolean done, boolean free, Runnable action, boolean important, ItemStyle style) {}
     private final List<Row> timed=new ArrayList<>(),allDay=new ArrayList<>();
 
     TodayRail(CalendarActivity a,ZonedDateTime now) {
@@ -38,21 +38,21 @@ final class TodayRail extends LinearLayout {
     private Instant time(LocalTime t) {return now.toLocalDate().atTime(t).atZone(now.getZone()).toInstant();}
 
     void local(CalendarStore.Entry e,Runnable action) {
-        if(e.start==null)allDay.add(new Row(e.title,null,null,e.done,false,action));
+        if(e.start==null)allDay.add(new Row(e.title,null,null,e.done,false,action,e.important,e.style));
         else {
             Instant start=time(e.start);
             Instant end=e.end==null?start.plusSeconds((e.event?30:TimePlanning.DEFAULT_MINUTES)*60L):time(e.end);
-            timed.add(new Row(e.title,start,end,e.done,false,action));
+            timed.add(new Row(e.title,start,end,e.done,false,action,e.important,e.style));
         }
     }
 
     void linked(DeviceCalendar.Occurrence e,Runnable action) {
-        if(e.allDay)allDay.add(new Row(e.title,null,null,false,false,action));
-        else timed.add(new Row(e.title,Instant.ofEpochMilli(e.beginMillis),Instant.ofEpochMilli(e.endMillis),false,false,action));
+        if(e.allDay)allDay.add(new Row(e.title,null,null,false,false,action,a.importantOccurrences().contains(e.key()),null));
+        else timed.add(new Row(e.title,Instant.ofEpochMilli(e.beginMillis),Instant.ofEpochMilli(e.endMillis),false,false,action,a.importantOccurrences().contains(e.key()),null));
     }
 
     void free(TimePlanning.Slot slot,Runnable action) {
-        timed.add(new Row(slot.minutes(now.getZone())+" min free",time(slot.start),time(slot.end),false,true,action));
+        timed.add(new Row(slot.minutes(now.getZone())+" min free",time(slot.start),time(slot.end),false,true,action,false,null));
     }
 
     void finish(Runnable calendar,Runnable addEvent) {
@@ -70,7 +70,7 @@ final class TodayRail extends LinearLayout {
             visible.add(item);
         }
         if(past!=null&&!ongoing)visible.add(0,past);
-        if(!ongoing)visible.add(past!=null?1:0,new Row("Now",at,at,false,false,calendar));
+        if(!ongoing)visible.add(past!=null?1:0,new Row("Now",at,at,false,false,calendar,false,null));
         int hidden=Math.max(0,visible.size()-4);
         visible=new ArrayList<>(visible.subList(0,Math.min(4,visible.size())));
         if(!allDay.isEmpty()&&visible.size()<4)visible.add(allDay.remove(0));
@@ -100,7 +100,9 @@ final class TodayRail extends LinearLayout {
             line.addView(new Point(a,i>0,i<visible.size()-1,active,lit),new LayoutParams(a.d(28),-1));
             TextView text=a.text(title,16,item.free?lit:color,Typeface.create("sans-serif-medium",Typeface.NORMAL));
             a.pad(text,6,5,2,5);
+            if(!marker&&item.style!=null)line.addView(ItemStyle.tile(a,item.style,28));
             line.addView(text,new LayoutParams(0,-2,1));
+            if(!marker&&item.important)line.addView(a.priorityMark());
             a.click(line,action);
             if(item.free||marker&&visible.size()==1) {
                 TextView arrow=a.text("↗",18,lit,Typeface.DEFAULT);

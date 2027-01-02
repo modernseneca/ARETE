@@ -755,7 +755,7 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost, P
                     :(appearance.dark?0x38aecad2:0x33466068);
                 chip.setBackground(ripple(this,outlinedGradient(14,background,background,border),14));
                 chip.setCompoundDrawablesRelativeWithIntrinsicBounds(
-                    new Icon(this,done?"check":habit.optString("icon","check"),done?SUCCESS:AEGEAN,15),
+                    ItemStyle.drawable(this,done?"check":habit.optString("icon","check"),done?SUCCESS:AEGEAN,15),
                     null,null,null);
                 chip.setCompoundDrawablePadding(d(3));
                 chip.setContentDescription(name+(done?", completed":", incomplete"));
@@ -1017,7 +1017,7 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost, P
         Runnable update=()-> {
             boolean done=store.done(id,date);
             badge.setBackground(glass(this,23,done?0xffb4d6cb:0xffdfe9e8,done?0xffd0e6dc:0xfff7faf8));
-            badge.setImageDrawable(new Icon(this,done?"check":h.optString("icon","check"),done?SUCCESS:AEGEAN,21));
+            badge.setImageDrawable(ItemStyle.drawable(this,done?"check":h.optString("icon","check"),done?SUCCESS:AEGEAN,21));
             badge.setContentDescription(h.optString("name")+(done?", completed":", incomplete"));
         };
         update.run();

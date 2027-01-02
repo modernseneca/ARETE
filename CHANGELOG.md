@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.21.1
+
+2 January 2027 · Android version code 41
+
+- In Plan, the calendar keeps its arrows in place while you swipe, tap dates or move between weeks and months. Long task titles above the grid now use short counts.
+- In the editor, tap **Icon, emoji & color** to personalize a task, event or habit. Choose a symbol or emoji, or paste one from your keyboard. Your choices follow the item through edits, drafts, rescheduling and backup restores.
+- Tap the bookmark on an item to change its priority. A filled bookmark means Important. Undoing completion keeps a later bookmark change.
+- Task and habit details put the date and main action up front. Habits show the past seven days of check-ins. Archive and delete are separate from the main action.
+- The editors explain when names or notes are too long to save.
+
 ## 0.21.0
 
 2 January 2027 · Android version code 40
