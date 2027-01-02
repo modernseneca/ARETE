@@ -85,6 +85,11 @@ final class AreteAccounts {
                 result.setException(error==null?new IllegalStateException("Account deletion was interrupted"):error);
                 return;
             }
+            // Clear private suggestions and the unfinished draft only after confirmed deletion.
+            if(auth.getCurrentUser()==null||isCurrent(auth,expected)) {
+                AuraMemory.clear(app);
+                PlannerDraft.clear(app);
+            }
             ProfileUi.removePhoto(app,owner,removed->{
                 // A different account may have signed in while the server request was pending.
                 if(auth.getCurrentUser()==null)clearCredentialState(app,()->{});

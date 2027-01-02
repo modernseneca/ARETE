@@ -91,10 +91,12 @@ final class Store {
         for(int i=0;i<a.length();i++)if(id.equals(a.optString(i))) {
             a.remove(i);
             save();
+            AuraMemory.checkIn(context,id,date,false);
             return;
         }
         a.put(id);
         save();
+        AuraMemory.checkIn(context,id,date,true);
     }
     int[] stats(LocalDate date) {
         ArrayList<JSONObject> a=active(date);
@@ -118,7 +120,10 @@ final class Store {
         return null;
     }
     void remove(String key,String id) {
-        if(removeEntry(key,id))save();
+        if(removeEntry(key,id)) {
+            save();
+            if("tasks".equals(key)||"habits".equals(key))AuraMemory.forget(context,id);
+        }
     }
     boolean deleteHabit(String id) {
         if(!removeEntry("habits",id))return false;
@@ -135,6 +140,7 @@ final class Store {
             if(removed&&checkins.length()==0)dates.remove();
         }
         save();
+        AuraMemory.forget(context,id);
         context.getSystemService(NotificationManager.class).cancel("h-"+id,1);
         return true;
     }
@@ -323,5 +329,6 @@ final class Store {
         put(next,"books",get("books"));
         data=next;
         save();
+        AuraMemory.clear(context);
     }
 }

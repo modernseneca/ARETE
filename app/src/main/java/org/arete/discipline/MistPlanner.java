@@ -167,7 +167,7 @@ final class MistPlanner {
         DailyReviewData.Period period = DailyReviewData.Period.at(now);
         view.setViewVisibility(R.id.mist_action_brief,View.VISIBLE);
         view.setImageViewBitmap(R.id.mist_action_brief, briefIcon(period, dark));
-        view.setContentDescription(R.id.mist_action_brief, period.title.replace("review","brief"));
+        view.setContentDescription(R.id.mist_action_brief, "Read " + period.title.replace("review","brief"));
         if (!preview) view.setOnClickPendingIntent(R.id.mist_action_brief, MistWidgets.open(c,id,"dailyBrief",""));
         // Keep the wording legible when the launcher only allows a narrow slot.
         int icons = width >= 272 ? View.VISIBLE : View.GONE;
@@ -320,7 +320,7 @@ final class MistPlanner {
             row.setTextViewText(R.id.mist_week_title,name);
             row.setTextColor(R.id.mist_week_title,ink);
             size(row,R.id.mist_week_title,textSize(c,narrow ? 16 : 18,room >= 46 ? 21 : 19));
-            row.setInt(R.id.mist_week_title,"setMaxLines",room >= 54 ? 2 : 1);
+            row.setInt(R.id.mist_week_title,"setMaxLines",room >= 84 ? 3 : room >= 54 ? 2 : 1);
             row.setTextViewText(R.id.mist_week_detail,detail);
             row.setTextColor(R.id.mist_week_detail, item == null ? MistWidgets.accent(dark) : muted);
             size(row,R.id.mist_week_detail,textSize(c,narrow ? 12 : 14,15));
@@ -491,6 +491,8 @@ final class MistPlanner {
         }
         boolean details = WidgetLook.flag(c,id,"details",true);
         int rowHeight = Math.min(46, available / rows);
+        int spare = available - rows * rowHeight;
+        int titleSize = textSize(c,width < 260 ? 16 : 18,20);
         view.removeAllViews(R.id.mist_tasks_rows);
         for (int i = 0; i < rows; i++) {
             CalendarStore.Entry item = !open.isEmpty() ? open.get(offset + i) : undo != null ? undo
@@ -503,12 +505,17 @@ final class MistPlanner {
             if (checked) label.setSpan(new StrikethroughSpan(), 0, label.length(), SPAN);
             row.setTextViewText(R.id.mist_task_name_0, label);
             row.setTextColor(R.id.mist_task_name_0, checked ? muted : ink);
-            size(row,R.id.mist_task_name_0,textSize(c,width < 260 ? 16 : 18,20));
+            size(row,R.id.mist_task_name_0,titleSize);
+            row.setContentDescription(R.id.mist_task_body,add ? name : "Open task " + name);
             row.setImageViewBitmap(R.id.mist_task_tick_0, tick(checked, add, accent, dark));
             row.setContentDescription(R.id.mist_task_0, add ? name : (checked ? "Reopen " : "Complete ") + name);
             // Padding belongs to the title tap target so space above the label never ticks a task.
-            pad(c,row,R.id.mist_task_body,0,Math.max(0,(rowHeight-25)/2));
             String time = checked ? "Undo" : !add && details && item.start != null ? clock.format(item.start) : "";
+            int titleWidth = width - 2 * horizontal - 34 - (time.isEmpty() ? 0 : 75);
+            boolean wrap = spare + rowHeight >= 58 && needsWrap(c,name,titleSize,titleWidth);
+            row.setInt(R.id.mist_task_name_0,"setMaxLines",wrap ? 2 : 1);
+            if (wrap) spare -= 58 - rowHeight;
+            pad(c,row,R.id.mist_task_body,0,wrap ? 3 : Math.max(0,(rowHeight-25)/2));
             row.setViewVisibility(R.id.mist_task_detail,time.isEmpty() ? View.GONE : View.VISIBLE);
             row.setTextViewText(R.id.mist_task_detail,time);
             row.setTextColor(R.id.mist_task_detail,checked ? accent : muted);
@@ -524,6 +531,15 @@ final class MistPlanner {
         }
         actions(c, view, id, null, dark, preview);
         return view;
+    }
+
+    // Only spend extra height on titles likely to truncate. Compact rows still open the full item.
+    static boolean needsWrap(Context c, String title, int sp, int widthDp) {
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));
+        android.util.DisplayMetrics metrics = c.getResources().getDisplayMetrics();
+        paint.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,sp,metrics));
+        return title.indexOf('\n') >= 0 || paint.measureText(title) > widthDp * metrics.density;
     }
 
     private static int taskSp(int preferred, float scale, int limit) {

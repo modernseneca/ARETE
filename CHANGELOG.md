@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.21.0
+
+2 January 2027 · Android version code 40
+
+- Aura memory spots repeated postponements, task completion times and habit check-ins on this phone. Today explains one suggestion at a time. Choose **Skip today** or open **You → Settings → Aura memory** to review, pause or clear learning. The optional daily reminder can flag a suggestion privately.
+- Resume unfinished task, event and meeting forms from **Add** for up to seven days. Back or leaving the app keeps a draft with a title or notes. Cancel discards it.
+- Plan offers a first action in empty sections. Completion messages offer Undo and celebrate finishing the day’s tasks and habits.
+- Reminder confirmations show the next queued alert, repeat interval or delivery warning. **View reminder** opens the saved item.
+- Daily brief shows progress and offers retries for missing readings and failed checks. Narration still waits for **Listen to Aura**.
+- Sign-in links to the privacy policy and terms. Calendar access has its own explanation and calendar choices can be cleared together.
+- Longer titles can wrap in Day ahead, One thing at a time and Calendar agenda. Screen readers distinguish reading a brief from playing a review.
+
 ## 0.20.1
 
 - Today shares the Mist theme with Plan and You. The greeting, seven dates and current priority sit above the timeline. Short fades replace the launch wave and spring effects.

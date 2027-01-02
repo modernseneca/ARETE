@@ -33,13 +33,17 @@ final class AuraDailyBrief {
     private final Dialog dialog;
     private EveningReview voice;
     private final Handler main=new Handler(Looper.getMainLooper());
-    private final Runnable deadline=()->present();
+    private final Runnable deadline=this::finishGuidance;
+    private final Runnable readTimeout=this::failedRead;
+    private ScrollView scroll;
+    private TextView loading;
+    private int generation;
     private LinearLayout body;
     private TextView listen,status;
     private AuraInsights.Report data;
     private Future<?> coaching;
     private String script="",choice="";
-    private boolean calendarReady,ready,paused,closed;
+    private boolean scheduleRead,calendarFailed,deadlinePassed,ready,paused,closed;
 
     AuraDailyBrief(CalendarActivity a,LifeConnections connections,LocalDate selected,
                    ExecutorService executor) {
@@ -79,16 +83,13 @@ final class AuraDailyBrief {
         header.addView(a.iconControl("close","Close daily brief",this::dismiss),new LinearLayout.LayoutParams(a.d(48),a.d(48)));
         a.add(surface,header,0);
         divider(surface,11);
-        ScrollView scroll=new ScrollView(a);
+        scroll=new ScrollView(a);
         scroll.setTag("brief-scroll");
         scroll.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_OVERLAY);
         body=a.column();
         a.pad(body,1,17,5,16);
         scroll.addView(body,new ScrollView.LayoutParams(-1,-2));
         surface.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        TextView loading=a.text("Looking over your day…",16,a.muted(),MEDIUM);
-        loading.setGravity(Gravity.CENTER);
-        a.add(body,loading,24);
         status=a.text("",12,a.muted(),MEDIUM);
         status.setGravity(Gravity.CENTER);
         status.setVisibility(View.GONE);
@@ -114,21 +115,86 @@ final class AuraDailyBrief {
             surface.setAlpha(.25f);
             surface.animate().alpha(1).setDuration(145).start();
         }
-        AuraInsights.read(a,today,selected,report->{
-            if(!visible())return;
-            data=report;
-            if(calendarReady)present();
-        });
+        beginRead();
+    }
+
+    private void beginRead() {
+        if(!visible())return;
+        int ticket=++generation;
+        ready=paused=scheduleRead=calendarFailed=deadlinePassed=false;
+        if(voice!=null){voice.close();voice=null;}
+        if(coaching!=null){coaching.cancel(true);coaching=null;}
+        data=null;
+        meetings=0;
+        script=schedule=choice="";
+        status.setVisibility(View.GONE);
+        listen.setText(R.string.aura_listen);
+        listen.setEnabled(false);
+        listen.setAlpha(.5f);
+        listen.setVisibility(View.VISIBLE);
+        scroll.scrollTo(0,0);
+        body.removeAllViews();
+        loading=a.text("Looking over your day…",16,a.muted(),MEDIUM);
+        loading.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        a.add(body,loading,4);
+        // Static placeholders keep the wait calm, including with reduced motion enabled.
+        for(float fraction:new float[]{.95f,.86f,.6f}) {
+            LinearLayout line=a.row();
+            line.setWeightSum(1f);
+            View mark=new View(a);
+            mark.setBackground(fill(a.dark()?0x17ffffff:0x102f274b,5));
+            line.addView(mark,new LinearLayout.LayoutParams(0,a.d(10),fraction));
+            a.add(body,line,13);
+        }
         main.postDelayed(deadline,2500);
+        main.postDelayed(readTimeout,8000);
+        AuraInsights.read(a,today,selected,report->{
+            if(!visible()||ticket!=generation||ready)return;
+            data=report;
+            continueRead(ticket);
+        });
         connections.planningEvents(selected,selected,ZoneId.systemDefault(),linked->{
-            if(!visible()||ready||calendarReady)return;
+            if(!visible()||ticket!=generation||ready||scheduleRead)return;
             readSchedule(linked);
-            if(selected.equals(today)&&linked!=null&&onlineEnabled())requestGuidance();
-            else present();
+            continueRead(ticket);
         });
     }
 
+    private void continueRead(int ticket) {
+        if(data==null) {
+            loading.setText(R.string.aura_check_plan);
+        } else if(data.plannerFailed) {
+            failedRead();
+        } else if(!scheduleRead) {
+            loading.setText(R.string.aura_check_calendar);
+        } else if(!deadlinePassed&&!calendarFailed&&selected.equals(today)&&onlineEnabled()) {
+            loading.setText(R.string.aura_prepare_advice);
+            requestGuidance(ticket);
+        } else present();
+    }
+
+    // Fall back to local guidance without cutting off Health Connect's separate read.
+    private void finishGuidance() {
+        if(!visible()||ready)return;
+        deadlinePassed=true;
+        if(!scheduleRead)readSchedule(null);
+        if(data!=null)present();
+    }
+
+    private void failedRead() {
+        if(!visible()||ready)return;
+        ready=true;
+        main.removeCallbacks(deadline);
+        main.removeCallbacks(readTimeout);
+        body.removeAllViews();
+        paragraph("I couldn’t read your plan this time.",0);
+        a.add(body,a.button("Retry brief",false,this::beginRead),14);
+        listen.setVisibility(View.GONE);
+    }
+
     private void readSchedule(java.util.List<DeviceCalendar.Occurrence> linked) {
+        scheduleRead=true;
+        calendarFailed=linked==null;
         boolean current=selected.equals(today);
         LocalTime now=LocalTime.now(), upcoming=null;
         String title="";
@@ -142,6 +208,7 @@ final class AuraDailyBrief {
                 }
             }
         } catch(RuntimeException unavailable) {
+            calendarFailed=true;
             schedule="I couldn’t check your calendar this time.";
             return;
         }
@@ -166,8 +233,8 @@ final class AuraDailyBrief {
         if(linked==null)schedule=(schedule+" I couldn’t check your linked calendars.").trim();
     }
 
-    private void requestGuidance() {
-        AuraInsights.Day d=AuraInsights.local(a,today).day(today);
+    private void requestGuidance(int ticket) {
+        AuraInsights.Day d=data.day(today);
         // Only a planner strategy code comes back. Names, health and history never enter this prompt.
         String request="Pick a coaching approach for my "+DailyReviewData.Period.at(java.time.ZonedDateTime.now()).title+
             " with "+meetings+" calendar events, "+d.tasksOpen+" open tasks due today and "+d.habitsOpen+
@@ -180,7 +247,7 @@ final class AuraDailyBrief {
             catch(IOException|RuntimeException ignored) {}
             String strategy=answer.matches("[ABCD][.]?")?answer.substring(0,1):"";
             main.post(()->{
-                if(!visible()||ready)return;
+                if(!visible()||ticket!=generation||ready)return;
                 if(onlineEnabled())choice=strategy;
                 present();
             });
@@ -192,18 +259,13 @@ final class AuraDailyBrief {
     }
 
     private void present() {
-        calendarReady=true;
         if(ready||!visible()||data==null)return;
         ready=true;
         main.removeCallbacks(deadline);
+        main.removeCallbacks(readTimeout);
         if(coaching!=null&&!coaching.isDone())coaching.cancel(true);
         AuraInsights.Brief b=data.brief(selected);
         body.removeAllViews();
-        if(data.plannerFailed) {
-            paragraph("I couldn’t read your plan. Reopen your brief to try again.",0);
-            listen.setVisibility(View.GONE);
-            return;
-        }
         boolean current=today.equals(selected);
         DailyReviewData.Period period=DailyReviewData.Period.at(java.time.ZonedDateTime.now());
         String name=connections.name().trim();
@@ -222,6 +284,11 @@ final class AuraDailyBrief {
         }
         for(String part:note.split("\n\n"))paragraph(part,10);
         if(!schedule.isEmpty())paragraph(schedule,10);
+        if(calendarFailed) {
+            if(connections.calendarNeedsAccess())
+                a.add(body,a.button("Reconnect calendar",false,()->{dismiss();connections.connectCalendar();}),12);
+            else a.add(body,a.button("Retry calendar",false,this::beginRead),12);
+        }
         String advice=b.coaching(data,selected,choice,meetings,period==DailyReviewData.Period.EVENING);
         subheading(body,"In short",17);
         paragraph(b.takeaway,4);
@@ -239,7 +306,13 @@ final class AuraDailyBrief {
         metric("Avg. steps",reading(b.steps));
         metric("Habits",b.habits);
         metric("Tasks",b.tasks);
-        if(data.healthFailed)paragraph("Some readings were unavailable. Open the brief again to retry.",12);
+        AuraInsights.Day day=data.day(selected);
+        boolean missingSleep=data.sleepConnected&&((!data.nightInProgress&&day.sleepMinutes==null)||b.sleep.startsWith("No readings"));
+        boolean missingSteps=data.stepsConnected&&(day.steps==null||b.steps.startsWith("No readings"));
+        if(data.healthFailed||missingSleep||missingSteps) {
+            if(data.healthFailed)paragraph("Some readings were unavailable.",12);
+            a.add(body,a.button("Retry readings",false,this::beginRead),12);
+        }
         if((!data.stepsConnected||!data.sleepConnected)&&connections.healthAvailable()) {
             String label=data.healthUnavailable?"Connect steps and sleep":data.stepsConnected?"Connect sleep":"Connect steps";
             a.add(body,a.button(label,false,()->{dismiss();connections.connectHealth();}),14);
@@ -313,7 +386,12 @@ final class AuraDailyBrief {
 
     private void toggleVoice() {
         if(!ready||!visible()||script.isEmpty())return;
-        if(voice==null)voice=new EveningReview(a,this::voiceChanged);
+        if(voice==null) {
+            int ticket=generation;
+            voice=new EveningReview(a,(state,message)->{
+                if(ticket==generation&&ready)voiceChanged(state,message);
+            });
+        }
         if(voice.active()) {
             paused=true;
             voice.pauseBriefing();

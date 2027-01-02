@@ -182,6 +182,7 @@ final class CalendarStore {
                     || originalRepeat != repeatMinutes(row))) {
                 throw new IllegalArgumentException("This item changed. Reopen it in Plan to edit the latest version.");
             }
+            Entry before = row == null ? null : read(row.value, row.event);
             JSONObject value = row == null ? Store.obj("id", Store.id()) : row.value;
             String date = entry.date.toString();
             if (row != null && (row.event != entry.event || !date.equals(value.optString("due")))) {
@@ -201,7 +202,9 @@ final class CalendarStore {
                 store.get(entry.event ? EVENTS : TASKS).put(value);
             }
             store.save();
-            return read(value, entry.event);
+            Entry saved = read(value, entry.event);
+            AuraMemory.edited(context, before, saved);
+            return saved;
         }
     }
 
@@ -227,6 +230,7 @@ final class CalendarStore {
             long anchor = row.value.optLong(RepeatReminder.ANCHOR);
             updateTaskCompletion(row.value, true);
             store.save();
+            AuraMemory.completion(context, id, true);
             CompletionUndo token = new CompletionUndo(id, row.value.toString(), minutes, anchor);
             pendingUndo = new WeakReference<>(token);
             return token;
@@ -248,6 +252,7 @@ final class CalendarStore {
                 Store.put(row.value, RepeatReminder.ANCHOR, token.anchor);
             }
             store.save();
+            AuraMemory.completion(context, token.id, false);
             return true;
         }
     }
@@ -280,6 +285,7 @@ final class CalendarStore {
                 Store.put(task, RepeatReminder.ANCHOR, undo.optLong("anchor"));
             }
             store.save();
+            AuraMemory.completion(context, id, !expectedDone);
             return true;
         }
     }
@@ -292,6 +298,7 @@ final class CalendarStore {
             if (!row.event && row.value.optBoolean("done") != done) {
                 updateTaskCompletion(row.value,done);
                 store.save();
+                AuraMemory.completion(context, id, done);
             }
             return read(row.value, row.event);
         }
@@ -329,6 +336,7 @@ final class CalendarStore {
                 clearRepeat(task);
             }
             store.save();
+            for (JSONObject task : selected) AuraMemory.moved(context, task.optString("id"), 1);
             return true;
         }
     }
@@ -361,6 +369,7 @@ final class CalendarStore {
             if (row == null) return false;
             row.source.remove(row.index);
             store.save();
+            if (!row.event) AuraMemory.forget(context, id);
             return true;
         }
     }

@@ -172,6 +172,8 @@ public final class DailyPlanningReminder extends BroadcastReceiver {
     }
 
     private static String cue(Context context, ZonedDateTime now) {
+        if (AuraMemory.read(context, now).suggestion != null)
+            return "Aura has a suggestion for today. Open Aretē to see it.";
         LivingPlan plan = new LivingPlan(context, new CalendarStore(context), now);
         if (plan.missed) return "One task could use a new time. Find a spot for it today.";
         if (plan.chosen) return "You picked a first task for today. Ready to start?";

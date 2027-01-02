@@ -90,6 +90,7 @@ final class LifeConnections {
     HealthTilesData.Snapshot health() {return health;}
     String account() {return preferences.getString("googleAccount","");}
     boolean calendarLinked() {return calendar.hasPermission()&&!selection().isEmpty();}
+    boolean calendarNeedsAccess() {return !calendar.hasPermission()&&!selection().isEmpty();}
     boolean healthAvailable() {return HealthTilesData.isAvailable(owner);}
 
     String name() {return displayName(owner);}
@@ -228,7 +229,13 @@ final class LifeConnections {
 
     void connectCalendar() {
         if(!calendar.hasPermission()) {
-            owner.requestPermissions(new String[]{Manifest.permission.READ_CALENDAR},READ_CALENDAR);
+            new AlertDialog.Builder(owner).setTitle("Connect your calendar?")
+                .setMessage("Aretē can read events to show what’s coming up and find free time. "
+                    +"After you allow access, choose which calendars to use. You can keep planning without connecting one.")
+                .setNegativeButton("Not now",null)
+                .setPositiveButton("Continue",(dialog,which)->
+                    owner.requestPermissions(new String[]{Manifest.permission.READ_CALENDAR},READ_CALENDAR))
+                .show();
             return;
         }
         showCalendars();
@@ -290,8 +297,9 @@ final class LifeConnections {
                     labels[i]=entry.name;
                     chosen[i]=current.contains(entry.id);
                 }
-                new AlertDialog.Builder(owner).setTitle("Choose calendars")
+                AlertDialog picker=new AlertDialog.Builder(owner).setTitle("Choose calendars")
                     .setMultiChoiceItems(labels,chosen,(dialog,which,checked)->chosen[which]=checked)
+                    .setNeutralButton("Clear all",null)
                     .setNegativeButton("Cancel",null).setPositiveButton("Connect",(dialog,which)-> {
                         Set<String> ids=new HashSet<>();
                         for(int i=0;i<chosen.length;i++)if(chosen[i])ids.add(Long.toString(sources.get(i).id));
@@ -302,6 +310,12 @@ final class LifeConnections {
                         foreground(day);
                         changed.run();
                     }).show();
+                picker.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{
+                    for(int i=0;i<chosen.length;i++) {
+                        chosen[i]=false;
+                        picker.getListView().setItemChecked(i,false);
+                    }
+                });
             });
         });
     }

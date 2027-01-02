@@ -1,6 +1,15 @@
 
 # Verification
 
+## Aretē 0.21.0
+
+- The Android 16 test device accepted an upgrade from the previous GitHub APK. Both APK signatures verified with the same certificate. The installed 0.21.0 package matched the tested file by SHA-256.
+- On a new profile the first dashboard check stopped at Welcome. After going through Start, name and Continue on this device, TodayChecks passed at 822 × 1840, density 328, with animations on. It exercised a repeated reschedule, reviewing a time without saving it, opening memory, Skip today, silent Daily brief, recent history, navigation and both themes.
+- The editor test left a new task using Back, resumed it in Add with its 20-minute interval, saved the reminder, checked the scheduled time, then used Undo and verified the task remained. The completion check covered the full-day message, Undo, a habit check-in and the empty Important section.
+- 30 Aura memory logic checks passed. Separate isolated Android checks covered persistence, pausing, clear, expiry, undo and draft recovery. Core, planning, Aura command, 35 insight checks and the calendar Worker tests passed.
+- NativeChecks with the widget host passed. The timed alert arrived 1,016 ms after its target on this emulator. Repeat and snooze passed. Android lint reported zero errors and 127 warnings.
+- These runs used synthetic data. They do not verify a physical Samsung device, live account sign-in, a real linked calendar, live Health Connect data, hosted voice playback or notification delivery on other devices.
+
 ## Aretē 0.20.1
 
 - The Android 16 emulator accepted an update from 0.20.0. The final package also opened Welcome after a clean installation. The installed checksum matched the local test APK. Both installers used the same test certificate.

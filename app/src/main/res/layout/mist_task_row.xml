@@ -8,7 +8,7 @@
         android:layout_weight="1" android:layout_height="wrap_content" android:baselineAligned="false"
         android:orientation="horizontal" android:gravity="center_vertical">
         <TextView android:id="@+id/mist_task_name_0" android:layout_width="0dp" android:layout_weight="1"
-            android:layout_height="24dp" android:fontFamily="sans-serif-medium"
+            android:layout_height="wrap_content" android:minHeight="24dp" android:fontFamily="sans-serif-medium"
             android:letterSpacing="-0.024" android:includeFontPadding="false" android:maxLines="1"
             android:gravity="center_vertical" android:ellipsize="end"/>
         <TextView android:id="@+id/mist_task_detail" android:layout_width="wrap_content"

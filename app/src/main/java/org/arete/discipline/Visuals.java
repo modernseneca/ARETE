@@ -444,6 +444,11 @@ final class Visuals {
             p.setStrokeJoin(Paint.Join.ROUND);
             p.setStrokeCap(Paint.Cap.ROUND);
             switch(name) {
+                case "memory":
+                    c.drawArc(3,3,21,21,-144,290,false,p);
+                    line(c,2.9f,3.3f,3.3f,8,8,7.6f);
+                    line(c,12,7,12,12,15.5f,14.3f);
+                    break;
                 case "star":
                     line(c,12,2.5f,15,8.5f,21.6f,9.5f,16.8f,14.3f,18,21,12,17.9f,6,21,7.2f,14.3f,2.4f,9.5f,9,8.5f,12,2.5f);
                     break;

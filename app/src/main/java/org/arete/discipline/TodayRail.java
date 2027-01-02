@@ -3,7 +3,6 @@ package org.arete.discipline;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Typeface;
-import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -100,8 +99,6 @@ final class TodayRail extends LinearLayout {
             line.addView(hour,new LayoutParams(a.d(66),a.d(46)));
             line.addView(new Point(a,i>0,i<visible.size()-1,active,lit),new LayoutParams(a.d(28),-1));
             TextView text=a.text(title,16,item.free?lit:color,Typeface.create("sans-serif-medium",Typeface.NORMAL));
-            text.setMaxLines(2);
-            text.setEllipsize(TextUtils.TruncateAt.END);
             a.pad(text,6,5,2,5);
             line.addView(text,new LayoutParams(0,-2,1));
             a.click(line,action);

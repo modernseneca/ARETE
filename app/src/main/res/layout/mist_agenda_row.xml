@@ -1,11 +1,11 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/mist_agenda_event" android:layout_width="match_parent" android:layout_height="34dp"
+    android:id="@+id/mist_agenda_event" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="34dp"
     android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="false">
     <ImageView android:id="@+id/mist_agenda_stripe" android:importantForAccessibility="no"
         android:layout_width="5dp" android:layout_height="19dp" android:layout_marginStart="1dp"
         android:layout_marginEnd="9dp" android:src="@drawable/mist_agenda_stripe"/>
     <TextView android:id="@+id/mist_agenda_title"
-        android:layout_height="match_parent" android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="wrap_content" android:layout_width="0dp" android:paddingVertical="3dp" android:layout_weight="1"
         android:fontFamily="sans-serif-medium" android:letterSpacing="-0.015"
         android:gravity="start|center_vertical" android:includeFontPadding="false"
         android:ellipsize="end" android:maxLines="1"/>

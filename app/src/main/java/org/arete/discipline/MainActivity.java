@@ -1046,7 +1046,10 @@ public final class MainActivity extends Activity implements Visuals.ThemeHost, P
         b.setContentDescription(t.optString("name")+(done?", completed":", incomplete"));
         r.addView(b,new LinearLayout.LayoutParams(d(44),d(44)));
         tap(b,()-> {
-            CalendarStore.updateTaskCompletion(t,!done);store.save();render(true);
+            CalendarStore.updateTaskCompletion(t,!done);
+            store.save();
+            AuraMemory.completion(this,t.optString("id"),!done);
+            render(true);
         });
         LinearLayout words=col();
         add(words,text(t.optString("name"),15,INK,MEDIUM),0);

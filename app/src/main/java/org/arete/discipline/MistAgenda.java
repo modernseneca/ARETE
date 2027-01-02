@@ -155,7 +155,8 @@ final class MistAgenda {
             Math.round((edge - 5) * dp), Math.round(vertical * dp));
 
         String scope = scope(c, id, today);
-        List<Integer> starts = pageStarts(entries, height - 2 * vertical - HEADER - 2);
+        int available = height - 2 * vertical - HEADER - 2;
+        List<Integer> starts = pageStarts(entries, available);
         int index = preview || compact || !scope.equals(prefs.getString(SCOPE, "")) ? 0 : prefs.getInt(PAGE, 0);
         if (index < 0 || index >= starts.size()) index = 0;
         int begin = starts.get(index), end = index + 1 < starts.size() ? starts.get(index + 1) : entries.size();
@@ -191,6 +192,10 @@ final class MistAgenda {
             return view;
         }
 
+        // Keep every event and date heading on its original page, even at compact launcher sizes.
+        int spare = available - (end - begin) * ROW;
+        for (int i = begin + 1; i < end; i++)
+            if (!entries.get(i - 1).day.equals(entries.get(i).day)) spare -= DATE;
         DateTimeFormatter clock = DateTimeFormatter.ofPattern(DateFormat.is24HourFormat(c) ? "HH:mm" : "h:mm a");
         for (int i = begin; i < end; i++) {
             Event event = entries.get(i);
@@ -208,8 +213,13 @@ final class MistAgenda {
             row.setInt(R.id.mist_agenda_stripe, "setColorFilter", event.color);
             row.setTextViewText(R.id.mist_agenda_title, event.title);
             row.setTextColor(R.id.mist_agenda_title, ink);
-            size(c, row, R.id.mist_agenda_title, width < 255 ? 15 : 17);
+            int titleSize = width < 255 ? 15 : 17;
+            size(c, row, R.id.mist_agenda_title, titleSize);
             String time = event.time == null ? "" : clock.format(event.time);
+            int titleWidth = width - 2 * edge - 10 - (time.isEmpty() ? 0 : 80);
+            boolean wrap = spare >= 26 && MistPlanner.needsWrap(c,event.title,titleSize,titleWidth);
+            if (wrap) spare -= 26;
+            row.setInt(R.id.mist_agenda_title, "setMaxLines", wrap ? 2 : 1);
             row.setViewVisibility(R.id.mist_agenda_time, time.isEmpty() ? View.GONE : View.VISIBLE);
             row.setTextViewText(R.id.mist_agenda_time, time);
             row.setTextColor(R.id.mist_agenda_time, muted);

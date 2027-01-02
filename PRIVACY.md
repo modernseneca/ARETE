@@ -1,12 +1,22 @@
 # Aretē Privacy Policy
 
-Last updated December 10, 2026
+Last updated January 2, 2027
 
 Modern Seneca Studio operates Aretē, an Android app for calendars, tasks, habits, reminders, and spoken daily reviews. For privacy questions or requests, email modernsenecastudio.support@gmail.com.
 
 ## Information on your device
 
 You can use the planner without an account. Aretē stores your tasks, habits, reminders, journals, app preferences, and any photo you pick for your profile in the app's storage on your device. If you connect a calendar, Aretē reads the calendar entries you allow so it can show your schedule and send any linked reminders you enable. Aretē does not sync your planner data to an Aretē account. If you export a backup, you choose where to store or share that copy.
+
+## Aura memory and drafts
+
+From version 0.21.0, Aura memory is on by default. It looks for patterns in the last 28 days of local task completions, rescheduling and habit check-ins. On first use it can use existing check-in dates and scheduled hours of completed tasks. A scheduled time is kept separate from the hour you checked something off. Older samples are removed when memory is read.
+
+Memory stores local item identifiers, dates, hours where known, postponements and your learning and skip choices. To display a suggestion, Aretē reads the current item name from your planner. When finding time for a task, it checks your schedule and any linked calendar availability on this phone. The memory store excludes titles, notes, profile details, linked calendar events and health records. Routine history stays on your device and is separate from hosted AI. If you enable Daily reminder, the notification can tell you a suggestion is ready without displaying its details.
+
+Open You → Settings → Aura memory to review patterns, pause learning or clear memory. Pausing stops new learning and suggestions. Clearing leaves your planner and habit history intact. If learning is on, it starts again with future activity. Restoring a tracking backup also clears learned routines.
+
+When you leave a new task, event or meeting form with a title or notes, Aretē can save an unfinished draft on this phone. A draft can contain the title, notes, date, times, item type, repeat interval and time saved. Drafts expire seven days after the last save and are removed when the draft list is checked. Saving the item or choosing Cancel removes its draft. Signing in or signing out clears unfinished drafts. Saved plans and routine memory stay on this device across sign-ins. On a shared phone, clear the information you do not want another user to see.
 
 ## Optional sign-in
 
@@ -38,6 +48,6 @@ Aretē uses Firebase Authentication, Cloudflare Workers AI, and Open-Meteo to pr
 
 ## Your choices and account deletion
 
-In the app, open Settings → Profile → Manage account → Delete account. You may need to confirm your sign-in before deletion. This deletes your Aretē sign-in account, its Firebase account profile, and its saved profile photo on that device. If you cannot access the app, see https://modernseneca.github.io/ARETE/delete-account/ or email modernsenecastudio.support@gmail.com with the subject “Delete my Aretē account.”
+In the app, open Settings → Profile → Manage account → Delete account. You may need to confirm your sign-in before deletion. This deletes your Aretē sign-in account, its Firebase account profile, and its saved profile photo on that device. From version 0.21.0, completing deletion in the app also clears Aura memory and unfinished planner drafts on that device. If you cannot access the app, see https://modernseneca.github.io/ARETE/delete-account/ or email modernsenecastudio.support@gmail.com with the subject “Delete my Aretē account.”
 
 Planner records are stored separately on the device. To remove them, clear Aretē's storage in Android Settings. Delete any previously exported copies separately. Deleting an Aretē account does not delete your Google account or records stored by your calendar provider or Health Connect.

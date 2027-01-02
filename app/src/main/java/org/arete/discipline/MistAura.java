@@ -92,7 +92,7 @@ final class MistAura {
         v.setViewVisibility(R.id.mist_subhead,subtitle?View.VISIBLE:View.GONE);
         v.setTextColor(R.id.mist_subhead,MistWidgets.muted(dark));
         if(subtitle)text(v,R.id.mist_subhead,line,space,w>=210?14:13,scale);
-        v.setContentDescription(R.id.mist_brief_open,"Play "+title+(subtitle?". "+line:""));
+        v.setContentDescription(R.id.mist_brief_open,"Read "+title+(subtitle?". "+line:""));
         if(!preview)v.setOnClickPendingIntent(R.id.mist_brief_open,MistWidgets.open(c,id,"dailyBrief",""));
         return v;
     }

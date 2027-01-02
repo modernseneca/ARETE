@@ -12,6 +12,14 @@ Today shares the other tabs’ Mist header. Call Aura sits beside the date. A gr
 
 Settings is a full page. Appearance and the daily reminder sit above grouped rows. Profile, membership and About use the same spacing, surface colors and back navigation.
 
+### Small actions in Mist
+
+Today shows at most one routine suggestion. **Aura noticed** links to the evidence and privacy controls. The suggested action and **Skip today** stack at larger font sizes. The existing daily reminder can flag a suggestion without repeating a task or habit name on the lock screen.
+
+An empty Plan section pairs a small line drawing with one useful action. Completion and reminder confirmations sit above the dock and keep Undo or View reminder reachable when the text scrolls. A completed day gets a single summary. New forms can be resumed from Add after Back or leaving the app. Cancel remains an explicit discard.
+
+Daily brief uses still placeholders while it reads the plan, calendar and permitted activity. The label follows the outstanding work. Retry stays inside the panel and never starts the voice. On the launcher, task and agenda rows spend any extra height on longer titles while preserving the page controls and tap targets.
+
 ## Previous experience
 
 The five supplied Pinterest screens are references, not assets to redistribute. Their names, original UI, photography, logos, and commercial content are not included in this repository. The first supplied screenshot documents the V3 Today-card stretching defect. This design deliberately changes the information architecture and interaction model, rather than re-skinning V4.

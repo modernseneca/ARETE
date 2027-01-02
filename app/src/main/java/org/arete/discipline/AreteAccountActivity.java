@@ -198,6 +198,11 @@ public final class AreteAccountActivity extends Activity {
         heading.setLetterSpacing(-.035f);
         if(Build.VERSION.SDK_INT>=28)heading.setAccessibilityHeading(true);
         add(heading,onboarding?16:26);
+        if(user==null&&auth!=null) {
+            add(label("Your plans stay on this phone. You choose which calendars to connect separately from signing in.",14,muted,false),8);
+            if(!PlannerDraft.pending(this).isEmpty())
+                add(label("Signing in clears unsaved drafts. Save any plans you want to keep first.",14,accent,true),8);
+        }
         notice=label("",14,muted,false);
         notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         showStatus(status);
@@ -212,6 +217,14 @@ public final class AreteAccountActivity extends Activity {
         if(onboarding&&user==null) {
             continueButton=actionLink("Continue on this device",this::completeOnboarding,Gravity.CENTER);
             add(continueButton,10);
+        }
+        if(user==null) {
+            LinearLayout links=new LinearLayout(this);
+            links.addView(actionLink("Privacy Policy",()->AreteAboutActivity.openPrivacyPolicy(this),Gravity.CENTER),
+                new LinearLayout.LayoutParams(0,-2,1));
+            links.addView(actionLink("Terms of use",()->AreteAboutActivity.openTerms(this),Gravity.CENTER),
+                new LinearLayout.LayoutParams(0,-2,1));
+            add(links,6);
         }
         if(!onboarding)add(actionLink("Account deletion help",this::openDeletionHelp,Gravity.CENTER),8);
         FrameLayout surface=new FrameLayout(this);
@@ -403,6 +416,8 @@ public final class AreteAccountActivity extends Activity {
             continueButton=button("Continue to Aretē",true,this::completeOnboarding);
             add(continueButton,16);
         }
+        if(!PlannerDraft.pending(this).isEmpty())
+            add(label("Signing out clears unsaved drafts. Your saved plans stay on this phone.",14,muted,false),12);
         signOut=button("Sign out",false,this::signOut);
         add(signOut,16);
         if(!onboarding) {
@@ -425,7 +440,7 @@ public final class AreteAccountActivity extends Activity {
         String email=expected.getEmail();
         String identity=email==null||email.isEmpty()?"your signed-in account":email;
         accountDialog("Delete your Aretē account?")
-            .setMessage("This permanently deletes the Aretē account for "+identity+" and removes its profile photo from this device. "
+            .setMessage("This permanently deletes the Aretē account for "+identity+" and removes its profile photo, Aura’s memory and unsaved planner drafts from this device. "
                 +"Your device-only planner, calendar links, journals, and settings stay on this phone.\n\n"+CLEAR_DEVICE_DATA)
             .setNegativeButton("Cancel",null)
             .setPositiveButton("Delete account",(dialog,which)->beginDeletion(expected,true))
@@ -566,6 +581,7 @@ public final class AreteAccountActivity extends Activity {
         Task<?> request=create?auth.createUserWithEmailAndPassword(address,pass):
             auth.signInWithEmailAndPassword(address,pass);
         request.addOnCompleteListener(main,result->{
+            if(result.isSuccessful())PlannerDraft.clear(getApplicationContext());
             if(!active())return;
             if(!result.isSuccessful()) {
                 setBusy(false,message(result.getException(),create?"Couldn’t create the account. Try again or sign in.":
@@ -701,6 +717,7 @@ public final class AreteAccountActivity extends Activity {
     private void signInWithGoogle(AuthCredential credential) {
         showStatus("Signing in with Google…");
         auth.signInWithCredential(credential).addOnCompleteListener(main,result->{
+            if(result.isSuccessful())PlannerDraft.clear(getApplicationContext());
             if(!active())return;
             if(!result.isSuccessful()) {
                 setBusy(false,message(result.getException(),"Couldn’t complete Google sign-in. Try again."));
@@ -715,6 +732,7 @@ public final class AreteAccountActivity extends Activity {
     private void signOut() {
         busy=true;
         auth.signOut();
+        PlannerDraft.clear(getApplicationContext());
         emailDraft="";
         creating=false;
         lastVerificationSent=0;

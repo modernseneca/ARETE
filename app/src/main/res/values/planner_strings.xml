@@ -1,0 +1,10 @@
+<resources>
+    <string name="aura_listen">Listen to Aura</string>
+    <string name="aura_check_plan">Checking your plan and activity…</string>
+    <string name="aura_check_calendar">Checking your calendar…</string>
+    <string name="aura_prepare_advice">Preparing Aura’s advice…</string>
+    <string name="plan_retry">I couldn’t check your calendar. Your schedule is unchanged.</string>
+    <string name="plan_reminder_outside">That would put the reminder outside this day or in the past. Edit the reminder or choose a later time.</string>
+    <string name="plan_changed">Your schedule changed. Check again for a fresh time.</string>
+    <string name="plan_check_again">Check again</string>
+</resources>

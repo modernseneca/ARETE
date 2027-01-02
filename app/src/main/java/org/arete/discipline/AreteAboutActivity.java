@@ -65,6 +65,10 @@ public final class AreteAboutActivity extends Activity {
         context.startActivity(new Intent(context, AreteAboutActivity.class));
     }
 
+    static void openTerms(Context context) {
+        context.startActivity(new Intent(context, AreteAboutActivity.class).putExtra(DOCUMENT, Document.TERMS.ordinal()));
+    }
+
     static void openPrivacyPolicy(Context context) {
         context.startActivity(new Intent(context, AreteAboutActivity.class).putExtra(DOCUMENT, Document.PRIVACY.ordinal()));
     }

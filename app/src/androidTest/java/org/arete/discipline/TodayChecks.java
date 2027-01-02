@@ -86,7 +86,62 @@ final class TodayChecks {
         check(main(()->((ViewGroup)control(root,"recent-progress")).getChildCount()==7),"seven dates");
     }
 
+    private View popupControl(String label) {
+        for(View window:android.view.inspector.WindowInspector.getGlobalWindowViews()) {
+            if(window==root||!window.hasWindowFocus())continue;
+            View v=control(window,label);
+            if(v!=null)return v;
+        }
+        return null;
+    }
+
+    private void popup(String label) throws Exception {
+        for(int i=0;i<30;i++) {
+            if(main(()->{
+                View v=popupControl(label);
+                while(v!=null&&!v.isClickable())v=v.getParent() instanceof View p?p:null;
+                return v!=null&&v.performClick();
+            })) {
+                SystemClock.sleep(380);
+                return;
+            }
+            SystemClock.sleep(100);
+        }
+        throw new AssertionError("Missing popup action "+label);
+    }
+
+    private void checkDraft(CalendarStore calendar) throws Exception {
+        String title="A quiet walk by the sea";
+        press("Add");
+        popup("Task");
+        main(()->{((android.widget.EditText)popupControl("planner-title")).setText(title);return null;});
+        popup("Repeat reminder · Off");
+        popup("Every 20 minutes");
+        t.getUiAutomation().performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
+        SystemClock.sleep(650);
+        check(calendar.search(title).isEmpty()&&PlannerDraft.pending(c).stream()
+            .anyMatch(d->title.equals(d.entry.title)&&d.interval==20),"Back saves a draft only");
+        press("Add");
+        popup("Resume "+title);
+        check(main(()->popupControl("Repeat reminder · Every 20 minutes")!=null),"interval restored");
+        popup("Add task");
+        check(PlannerDraft.pending(c).stream().noneMatch(d->title.equals(d.entry.title)),"saved draft gone");
+        CalendarStore.Entry added=calendar.search(title).get(0);
+        check(calendar.repeatReminder(added.id)==20&&calendar.nextRepeatReminder(added.id)>System.currentTimeMillis(),
+            "saved repeat scheduled");
+        if(AlarmOptions.exact(c)&&AlarmOptions.notifications(c)) {
+            check(main(()->control(root,"View reminder")!=null),"View reminder available");
+            screen("reminder");
+            press("Undo");
+            check(calendar.repeatReminder(added.id)==0&&calendar.find(added.id)!=null,"undo only removes reminder");
+        }
+        calendar.remove(added.id);
+    }
+
     void run(boolean healthFixture) throws Exception {
+        AuraMemoryDeviceChecks.run(c);
+        SharedPreferences memory=c.getSharedPreferences("arete_aura_memory",0);
+        java.util.Map<String,?> savedMemory=memory.getAll();
         Store before=new Store(c);
         SharedPreferences look=c.getSharedPreferences("arete_appearance",0);
         SharedPreferences profile=LifeConnections.preferences(c);
@@ -94,6 +149,7 @@ final class TodayChecks {
         String oldName=profile.getString("displayName",null);
         LocalDate today=LocalDate.now();
         try {
+            memory.edit().clear().commit();
             look.edit().putInt("mode",1).commit();
             profile.edit().putString("displayName","Alex").commit();
             Store data=new Store(c);
@@ -107,8 +163,24 @@ final class TodayChecks {
             CalendarStore.Entry task=calendar.save(new CalendarStore.Entry(null,"Sketch the next chapter",today,null,null,"",false,false));
             calendar.save(new CalendarStore.Entry(null,"Catch up with Sam",today,LocalTime.of(18,30),LocalTime.of(19,0),"",true,false));
             calendar.save(new CalendarStore.Entry(null,"Dinner with friends",today,LocalTime.of(19,45),LocalTime.of(20,30),"",true,false));
+            memory.edit().putInt(AuraMemory.key('M',today.minusDays(1).toEpochDay(),task.id),1)
+                .putInt(AuraMemory.key('M',today.minusDays(2).toEpochDay(),task.id),1).commit();
             open();
+            check(main(()->control(root,"aura-suggestion")!=null),"Aura notices repeated rescheduling");
             screen("today");
+            press("routine-action");
+            expect("Review new time");
+            t.getUiAutomation().performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
+            SystemClock.sleep(520);
+            check(calendar.find(task.id).start==null,"Aura waits for confirmation");
+            press("Review Aura memory");
+            expect("Pause learning");
+            screen("memory");
+            t.getUiAutomation().performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
+            SystemClock.sleep(520);
+            press("routine-skip");
+            check(main(()->control(root,"aura-suggestion")==null),"skip suppresses suggestion");
+            screen("dashboard");
             press("today-daily-brief");
             expect("In short");
             expect("Listen to Aura");
@@ -168,11 +240,24 @@ final class TodayChecks {
             if(DayTheme.current()==DayTheme.DAY||DayTheme.current()==DayTheme.MORNING) {
                 press("Done");
                 check(calendar.find(task.id).done,"focus completed");
-                press("✦  All tasks done   ·   Undo");
+                press("Undo");
                 check(!calendar.find(task.id).done,"undo");
             }
             press("Check in Evening walk");
             check(new Store(c).done("walk",today.toString()),"dashboard habit check-in");
+            if(DayTheme.current()==DayTheme.DAY||DayTheme.current()==DayTheme.MORNING) {
+                press("Done");
+                check(main(()->control(root,"A day well lived.")!=null),"completed day");
+                screen("success");
+                press("Undo");
+            }
+            if(android.os.Build.VERSION.SDK_INT>=29)checkDraft(calendar);
+            press("Plan");
+            SystemClock.sleep(500);
+            main(()->((View)control(root,"Important").getParent()).performClick());
+            SystemClock.sleep(480);
+            check(main(()->control(root,"mist-empty-important")!=null),"important empty state");
+            screen("empty");
             t.runOnMainSync(a::finish);
             SystemClock.sleep(530);
             look.edit().putInt("mode",2).commit();
@@ -187,6 +272,14 @@ final class TodayChecks {
             if(previous==-1)look.edit().remove("mode").commit();else look.edit().putInt("mode",previous).commit();
             profile.edit().putString("displayName",oldName).commit();
             before.save();
+            SharedPreferences.Editor restore=memory.edit().clear();
+            savedMemory.forEach((k,v)->{
+                if(v instanceof Boolean b)restore.putBoolean(k,b);
+                else if(v instanceof Integer i)restore.putInt(k,i);
+                else if(v instanceof Long l)restore.putLong(k,l);
+                else if(v instanceof String s)restore.putString(k,s);
+            });
+            restore.commit();
         }
     }
 }
